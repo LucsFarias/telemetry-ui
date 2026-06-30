@@ -1,0 +1,23 @@
+{
+  "name": "telemetry-ui",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Self-contained Node/TypeScript telemetry monitor + web UI (replicates the Python telemetry_monitor).",
+  "scripts": {
+    "monitor": "tsx src/monitor.ts",
+    "serve": "tsx src/server.ts",
+    "build:web": "npm --prefix web install && npm --prefix web run build",
+    "dev": "concurrently -n api,web -c blue,green \"tsx watch src/server.ts\" \"npm --prefix web run dev\"",
+    "start": "npm run build:web && npm run serve"
+  },
+  "dependencies": {
+    "protobufjs": "^7.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "concurrently": "^9.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

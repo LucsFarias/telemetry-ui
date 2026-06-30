@@ -1,0 +1,180 @@
+/**
+ * server.ts
+ * Minimal self-contained HTTP + SSE server (Node built-in http, no framework).
+ * Routes:
+ *   GET /api/state   -> one-shot JSON snapshot of all robots
+ *   GET /api/config  -> thresholds + multicast info (so the UI matches the backend)
+ *   GET /stream      -> Server-Sent Events: pushes a JSON snapshot at PUSH_HZ
+ *   GET /            -> tiny built-in dev page (replaced by the React build later)
+ */
+
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { HTTP_PORT, PUSH_HZ } from "./config";
+import { Collector } from "./collector";
+import { serializeConfig, serializeState } from "./serialize";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
+
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".json": "application/json",
+  ".map": "application/json",
+  ".woff2": "font/woff2",
+};
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+};
+
+function sendJson(res: http.ServerResponse, body: unknown, status = 200): void {
+  res.writeHead(status, { "Content-Type": "application/json", ...CORS });
+  res.end(JSON.stringify(body));
+}
+
+/**
+ * Serves the built React app from web/dist when present. Returns false if dist
+ * doesn't exist yet (dev mode — Vite serves the UI instead). Unknown paths fall
+ * back to index.html so client-side routing works.
+ */
+function tryServeStatic(url: string, res: http.ServerResponse): boolean {
+  if (!fs.existsSync(DIST)) return false;
+
+  const rel = url === "/" ? "/index.html" : url;
+  let filePath = path.join(DIST, path.normalize(rel));
+
+  if (!filePath.startsWith(DIST)) {
+    res.writeHead(403, { ...CORS });
+    res.end("forbidden");
+    return true;
+  }
+  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    filePath = path.join(DIST, "index.html"); // SPA fallback
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  res.writeHead(200, { "Content-Type": MIME[ext] ?? "application/octet-stream", ...CORS });
+  fs.createReadStream(filePath).pipe(res);
+  return true;
+}
+
+const DEV_PAGE = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>telemetry-ui dev probe</title>
+<style>
+  body { font: 14px monospace; background:#111; color:#ddd; margin:16px; }
+  h1 { font-size:16px; } .meta { color:#888; margin-bottom:12px; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .card { border:1px solid #333; border-radius:6px; padding:8px; }
+  .card.off { opacity:.4; } .card.alert { border-color:#a33; }
+  .bar { height:8px; background:#333; border-radius:4px; overflow:hidden; margin:4px 0; }
+  .fill { height:100%; }
+</style></head>
+<body>
+  <h1>telemetry-ui — dev probe (SSE)</h1>
+  <div class="meta" id="meta">connecting…</div>
+  <div class="grid" id="grid"></div>
+<script>
+  const grid = document.getElementById("grid");
+  const meta = document.getElementById("meta");
+  const es = new EventSource("/stream");
+  es.onmessage = (e) => {
+    const s = JSON.parse(e.data);
+    meta.textContent = "packets=" + s.summary.packets + "  errors=" + s.summary.errors +
+      "  robots=" + s.summary.robots + "  online=" + s.summary.online;
+    grid.innerHTML = s.robots.map(r => {
+      const batPct = Math.min(100, r.battery / 12.6 * 100);
+      const col = r.battery < 8 ? "#e44" : r.battery < 9.5 ? "#ea3" : "#3c6";
+      const cls = !r.online ? "card off" : (r.alerts.length ? "card alert" : "card");
+      return '<div class="' + cls + '"><b>#' + r.id + '</b> ' +
+        (r.online ? (r.alerts.length ? "\u26a0 " + r.alerts.length : "\u2713") : "offline") +
+        '<div class="bar"><div class="fill" style="width:' + batPct + '%;background:' + col + '"></div></div>' +
+        r.battery.toFixed(2) + "V · kick " + r.kickLoad.toFixed(0) + "%</div>";
+    }).join("");
+  };
+  es.onerror = () => { meta.textContent = "disconnected — retrying…"; };
+</script>
+</body></html>`;
+
+async function main(): Promise<void> {
+  const collector = new Collector();
+  await collector.start();
+
+  const server = http.createServer((req, res) => {
+    const url = (req.url ?? "/").split("?")[0];
+
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, CORS);
+      res.end();
+      return;
+    }
+
+    if (url === "/api/state") {
+      sendJson(res, serializeState(collector.view(), collector.summary()));
+      return;
+    }
+
+    if (url === "/api/config") {
+      sendJson(res, serializeConfig());
+      return;
+    }
+
+    if (url === "/stream") {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+        ...CORS,
+      });
+
+      const tick = () => {
+        const payload = serializeState(collector.view(), collector.summary());
+        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      };
+      tick(); // send immediately so the client doesn't wait a full interval
+      const interval = setInterval(tick, 1000 / PUSH_HZ);
+      req.on("close", () => clearInterval(interval));
+      return;
+    }
+
+    // built React app (production single-process mode)
+    if (tryServeStatic(url, res)) return;
+
+    // dev fallback: tiny built-in probe page when web/dist isn't built yet
+    if (url === "/") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", ...CORS });
+      res.end(DEV_PAGE);
+      return;
+    }
+
+    res.writeHead(404, { "Content-Type": "text/plain", ...CORS });
+    res.end("not found");
+  });
+
+  server.listen(HTTP_PORT, () => {
+    const mode = fs.existsSync(DIST) ? "serving built UI" : "dev (use Vite :5173)";
+    console.log(`HTTP + SSE on http://localhost:${HTTP_PORT}  (iface ${collector.interface}) — ${mode}`);
+    console.log(`  GET /api/state   GET /api/config   GET /stream   GET / (UI)`);
+    console.log("Ctrl+C to stop");
+  });
+
+  process.on("SIGINT", () => {
+    collector.stop();
+    server.close();
+    console.log("\nStopped.");
+    process.exit(0);
+  });
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

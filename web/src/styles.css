@@ -1,0 +1,274 @@
+:root {
+  --bg: #0e0f13;
+  --panel: #171922;
+  --panel-2: #1d2030;
+  --border: #2a2e3e;
+  --text: #d7dae3;
+  --muted: #7c8194;
+  --green: #33c46a;
+  --yellow: #e0a92e;
+  --red: #e4484a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.app {
+  padding: 12px 16px 24px;
+}
+
+/* top bar */
+.topbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+
+.topbar h1 {
+  font-size: 16px;
+  margin: 0;
+  letter-spacing: 0.5px;
+}
+
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--muted);
+}
+
+.stats b {
+  color: var(--text);
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.dot.on {
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+}
+.dot.off {
+  background: var(--red);
+}
+
+/* grid: 4 columns -> 16 robots in a 4x4 block; fixed row height = fixed cards */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 250px;
+  gap: 8px;
+}
+
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* card — fixed size, never reflows with data */
+.card {
+  height: 100%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.card.ok {
+  border-left-color: var(--green);
+}
+.card.alert {
+  border-left-color: var(--red);
+}
+.card.offline {
+  opacity: 0.45;
+}
+.card.empty {
+  opacity: 0.3;
+  border-style: dashed;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.pattern {
+  display: inline-block;
+  flex: none;
+  background-repeat: no-repeat;
+  border-radius: 4px;
+}
+.rid {
+  font-weight: 700;
+  font-size: 13px;
+  margin-right: auto;
+}
+.badge {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--muted);
+}
+.card.alert .badge {
+  background: rgba(228, 72, 74, 0.18);
+  color: var(--red);
+}
+.card.ok .badge {
+  background: rgba(51, 196, 106, 0.16);
+  color: var(--green);
+}
+.empty-note {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+/* bars (battery / kick) */
+.bar-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 48px;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0;
+}
+.bar-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+.bar-track {
+  height: 8px;
+  background: var(--panel-2);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.bar-track.signed {
+  position: relative;
+}
+.bar-track.signed::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.08s linear, margin-left 0.08s linear;
+}
+.bar-val {
+  text-align: right;
+  color: var(--text);
+  font-size: 11px;
+}
+
+/* meta */
+.meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  margin: 5px 0 2px;
+}
+.ir {
+  white-space: nowrap;
+}
+.ir-light {
+  font-size: 13px;
+}
+.ir-light.off {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+.kine {
+  color: var(--text);
+  white-space: nowrap;
+}
+.kine em {
+  font-style: normal;
+  color: var(--muted);
+  margin-left: 6px;
+}
+.kine em:first-child {
+  margin-left: 0;
+}
+
+/* motors: two compact columns (Vel | Cur) to keep the card short */
+.motors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 2px;
+}
+.motors .bar-row {
+  grid-template-columns: 20px 1fr 38px;
+  gap: 4px;
+  margin: 1px 0;
+}
+.motors .bar-track {
+  height: 7px;
+}
+.motors .bar-label,
+.motors .bar-val {
+  font-size: 10px;
+}
+
+.section {
+  color: var(--muted);
+  margin: 4px 0 2px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* alerts: scroll inside the fixed card so card size never changes */
+.alerts {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 5px 0 0;
+  border-top: 1px solid var(--border);
+  font-size: 10px;
+}
+.alerts li {
+  margin: 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alerts li.critical {
+  color: var(--red);
+}
+.alerts li.warn {
+  color: var(--yellow);
+}
