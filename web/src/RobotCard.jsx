@@ -48,7 +48,7 @@ function RobotCard({ id, data, thresholds: t }) {
   return (
     <div className={cls}>
       <div className="card-head">
-        <RobotPattern id={id} size={22} />
+        <RobotPattern id={id} size={29} />
         <span className="rid">#{id}</span>
         <span className="badge">{badge}</span>
       </div>
@@ -65,7 +65,7 @@ function RobotCard({ id, data, thresholds: t }) {
             color={batteryColor(data.battery, t)}
           />
           <Bar
-            label="⚡"
+            label={<span className={`bolt ${data.kickLoad > 40 ? "hot" : ""}`}>⚡</span>}
             value={data.kickLoad}
             max={100}
             unit="%"
