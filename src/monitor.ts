@@ -21,7 +21,7 @@ function f(n: number, d = 2): string {
 
 function renderRow(view: RobotView): string {
   const r = view.snapshot;
-  const v = r.velocity;
+  const v = r.speed;
   const c = r.current;
   const status = view.online
     ? view.alerts.length
@@ -32,7 +32,7 @@ function renderRow(view: RobotView): string {
     `#${String(r.robotId).padStart(2)} [${status.padEnd(7)}] ` +
     `bat=${f(r.battery)}V kick=${f(r.kickLoad, 0)}% ball=${r.irBall ? "●" : "○"} ` +
     `vxyw=(${f(r.vx)},${f(r.vy)},${f(r.w)}) ` +
-    `vel=[${f(v.m1)},${f(v.m2)},${f(v.m3)},${f(v.m4)}] ` +
+    `spd=[${f(v.m1, 0)},${f(v.m2, 0)},${f(v.m3, 0)},${f(v.m4, 0)}] ` +
     `cur=[${f(c.m1)},${f(c.m2)},${f(c.m3)},${f(c.m4)}]`;
   const alertLines = view.alerts.map(
     (a) => `      ${a.level === "critical" ? "🔴" : "🟡"} ${a.message}`,

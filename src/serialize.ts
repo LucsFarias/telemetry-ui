@@ -8,6 +8,7 @@ import {
   MAX_ROBOTS,
   MULTICAST_GROUP,
   RECEIVE_PORT,
+  SCALES,
   STALE_MS,
   THRESHOLDS,
 } from "./config";
@@ -25,8 +26,8 @@ export interface RobotJson {
   vx: number;
   vy: number;
   w: number;
-  velocity: [number, number, number, number];
-  current: [number, number, number, number];
+  speed: [number, number, number, number]; // rad/s
+  current: [number, number, number, number]; // A
   alerts: Alert[];
 }
 
@@ -50,7 +51,7 @@ export function serializeRobot(v: RobotView): RobotJson {
     vx: r3(s.vx),
     vy: r3(s.vy),
     w: r3(s.w),
-    velocity: [r3(s.velocity.m1), r3(s.velocity.m2), r3(s.velocity.m3), r3(s.velocity.m4)],
+    speed: [r3(s.speed.m1), r3(s.speed.m2), r3(s.speed.m3), r3(s.speed.m4)],
     current: [r3(s.current.m1), r3(s.current.m2), r3(s.current.m3), r3(s.current.m4)],
     alerts: v.alerts,
   };
@@ -67,6 +68,7 @@ export function serializeState(views: RobotView[], summary: Summary): StateJson 
 export function serializeConfig() {
   return {
     thresholds: THRESHOLDS,
+    scales: SCALES,
     staleMs: STALE_MS,
     maxRobots: MAX_ROBOTS,
     multicast: { group: MULTICAST_GROUP, port: RECEIVE_PORT },

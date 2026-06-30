@@ -8,11 +8,11 @@
 import { memo } from "react";
 import { Bar, SignedBar } from "./Bar.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
-import { batteryColor, magnitudeColor, kickColor } from "./colors.js";
+import { batteryColor, capacityColor, currentColor, speedColor } from "./colors.js";
 
 const s1 = (n) => `${n >= 0 ? "+" : ""}${n.toFixed(1)}`;
 
-function MotorColumn({ title, values, max, warn, crit }) {
+function MotorColumn({ title, values, max, unit, digits, colorFn }) {
   return (
     <div className="motor-col">
       <div className="section">{title}</div>
@@ -22,14 +22,16 @@ function MotorColumn({ title, values, max, warn, crit }) {
           label={`M${i + 1}`}
           value={v}
           max={max}
-          color={magnitudeColor(v, warn, crit)}
+          unit={unit}
+          digits={digits}
+          color={colorFn(v)}
         />
       ))}
     </div>
   );
 }
 
-function RobotCard({ id, data, thresholds: t }) {
+function RobotCard({ id, data, thresholds: t, scales: sc }) {
   const offline = !data || !data.online;
   const empty = !data;
   const cls = `card ${empty ? "empty" : offline ? "offline" : data.alerts.length ? "alert" : "ok"}`;
@@ -41,9 +43,8 @@ function RobotCard({ id, data, thresholds: t }) {
         ? `⚠ ${data.alerts.length}`
         : "✓ OK";
 
-  // generous scales so normal motion sits mid-bar and criticals peg the ends
-  const velMax = t.velocityCritical * 1.4;
-  const curMax = t.currentCritical * 1.5;
+  const overVx = data && Math.abs(data.vx) > sc.bodySpeedMax ? "over" : "";
+  const overVy = data && Math.abs(data.vy) > sc.bodySpeedMax ? "over" : "";
 
   return (
     <div className={cls}>
@@ -60,16 +61,19 @@ function RobotCard({ id, data, thresholds: t }) {
           <Bar
             label={data.battery <= t.batteryWarn ? "🪫" : "🔋"}
             value={data.battery}
-            max={12.6}
+            min={sc.batteryEmpty}
+            max={sc.batteryFull}
             unit="V"
+            digits={2}
             color={batteryColor(data.battery, t)}
           />
           <Bar
-            label={<span className={`bolt ${data.kickLoad > 40 ? "hot" : ""}`}>⚡</span>}
+            label={<span className={`bolt ${data.kickLoad >= t.capacityWarn ? "hot" : ""}`}>⚡</span>}
             value={data.kickLoad}
             max={100}
             unit="%"
-            color={kickColor(data.kickLoad, t)}
+            digits={0}
+            color={capacityColor(data.kickLoad, t)}
           />
 
           <div className="meta-row">
@@ -77,24 +81,28 @@ function RobotCard({ id, data, thresholds: t }) {
               IR <span className={`ir-light ${data.irBall ? "on" : "off"}`}>💡</span>
             </span>
             <span className="kine">
-              <em>vx</em> {s1(data.vx)} <em>vy</em> {s1(data.vy)} <em>w</em> {s1(data.w)}
+              <em>vx</em> <b className={overVx}>{s1(data.vx)}</b>
+              <em>vy</em> <b className={overVy}>{s1(data.vy)}</b>
+              <i>m/s</i> <em>w</em> {s1(data.w)} <i>rad/s</i>
             </span>
           </div>
 
           <div className="motors">
             <MotorColumn
-              title="Vel"
-              values={data.velocity}
-              max={velMax}
-              warn={t.velocityWarn}
-              crit={t.velocityCritical}
+              title="Speed (rad/s)"
+              values={data.speed}
+              max={sc.motorSpeedMax}
+              unit=""
+              digits={0}
+              colorFn={speedColor}
             />
             <MotorColumn
-              title="Cur"
+              title="Current (A)"
               values={data.current}
-              max={curMax}
-              warn={t.currentWarn}
-              crit={t.currentCritical}
+              max={sc.currentMax}
+              unit=""
+              digits={1}
+              colorFn={(v) => currentColor(v, t)}
             />
           </div>
 

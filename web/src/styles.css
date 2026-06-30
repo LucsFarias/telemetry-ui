@@ -246,6 +246,19 @@ body {
 .kine em:first-child {
   margin-left: 0;
 }
+.kine b {
+  font-weight: 400;
+  margin-left: 2px;
+}
+.kine b.over {
+  color: var(--red);
+  font-weight: 700;
+}
+.kine i {
+  font-style: normal;
+  color: var(--muted);
+  margin-left: 3px;
+}
 
 /* motors: two compact columns (Vel | Cur) to keep the card short */
 .motors {

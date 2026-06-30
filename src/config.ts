@@ -17,13 +17,21 @@ export const HTTP_PORT = 8080;
 export const PUSH_HZ = 10; // SSE snapshots pushed per second
 export const MAX_ROBOTS = 16;
 
-// alert thresholds
+// scales / physical limits — full-scale for bars and over-limit checks
+export const SCALES = {
+  batteryFull: 16.8, // V at 100% battery bar
+  batteryEmpty: 14.0, // V at 0% battery bar
+  currentMax: 40, // A  — motor current bar full-scale (|x|)
+  motorSpeedMax: 200, // rad/s — motor speed bar full-scale (|x|)
+  bodySpeedMax: 5, // m/s — vx / vy limit
+} as const;
+
+// alert thresholds — battery: LOWER is worse; capacity & current: HIGHER is worse
 export const THRESHOLDS = {
-  batteryWarn: 9.5, // V  — below this -> warn
-  batteryCritical: 8.0, // V  — below this -> critical
-  currentWarn: 5.0, // A  — per motor
-  currentCritical: 8.0, // A  — per motor
-  velocityWarn: 3.0, // u/s — per motor
-  velocityCritical: 5.0, // u/s — per motor
-  kickloadWarn: 90.0, // %  — kick charge
+  batteryWarn: 16.0, // V  — at/below -> warn
+  batteryCritical: 15.5, // V  — at/below -> critical
+  capacityWarn: 40.0, // %  — at/above -> warn
+  capacityCritical: 70.0, // %  — at/above -> critical
+  currentWarn: 20.0, // A  — |x| at/above -> warn
+  currentCritical: 32.0, // A  — |x| at/above -> critical
 } as const;

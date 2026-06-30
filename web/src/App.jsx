@@ -9,19 +9,26 @@ import RobotCard from "./RobotCard.jsx";
 
 // used until /api/config arrives, so colors are sane on first paint
 const DEFAULT_THRESHOLDS = {
-  batteryWarn: 9.5,
-  batteryCritical: 8,
-  currentWarn: 5,
-  currentCritical: 8,
-  velocityWarn: 3,
-  velocityCritical: 5,
-  kickloadWarn: 90,
+  batteryWarn: 16.0,
+  batteryCritical: 15.5,
+  capacityWarn: 40,
+  capacityCritical: 70,
+  currentWarn: 20,
+  currentCritical: 32,
+};
+const DEFAULT_SCALES = {
+  batteryFull: 16.8,
+  batteryEmpty: 14.0,
+  currentMax: 40,
+  motorSpeedMax: 200,
+  bodySpeedMax: 5,
 };
 
 export default function App() {
   const { robots, summary, config, connected } = useTelemetry();
   const maxRobots = config?.maxRobots ?? 16;
   const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
+  const scales = config?.scales ?? DEFAULT_SCALES;
   const ids = Array.from({ length: maxRobots }, (_, i) => i);
 
   return (
@@ -41,7 +48,7 @@ export default function App() {
 
       <main className="grid">
         {ids.map((id) => (
-          <RobotCard key={id} id={id} data={robots[id]} thresholds={thresholds} />
+          <RobotCard key={id} id={id} data={robots[id]} thresholds={thresholds} scales={scales} />
         ))}
       </main>
     </div>

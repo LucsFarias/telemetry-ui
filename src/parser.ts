@@ -28,17 +28,19 @@ export function parseFeedback(
     vx: num(fb.vx),
     vy: num(fb.vy),
     w: num(fb.w),
-    velocity: {
-      m1: num(fb.d_speed_m1),
-      m2: num(fb.d_speed_m2),
-      m3: num(fb.d_speed_m3),
-      m4: num(fb.d_speed_m4),
-    },
-    current: {
+    // measured motor speed (rad/s)
+    speed: {
       m1: num(fb.c_speed_m1),
       m2: num(fb.c_speed_m2),
       m3: num(fb.c_speed_m3),
       m4: num(fb.c_speed_m4),
+    },
+    // motor current (A)
+    current: {
+      m1: num(fb.current_m1),
+      m2: num(fb.current_m2),
+      m3: num(fb.current_m3),
+      m4: num(fb.current_m4),
     },
   };
 }

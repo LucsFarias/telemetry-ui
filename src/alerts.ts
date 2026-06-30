@@ -15,14 +15,14 @@ const signed = (n: number): string => `${n >= 0 ? "+" : ""}${n.toFixed(2)}`;
 export function evaluateAlerts(s: RobotSnapshot, t: Thresholds = THRESHOLDS): Alert[] {
   const alerts: Alert[] = [];
 
-  // battery
+  // battery — lower is worse
   if (s.battery <= t.batteryCritical) {
     alerts.push({ level: "critical", message: `BATERIA CRÍTICA: ${s.battery.toFixed(2)}V` });
   } else if (s.battery <= t.batteryWarn) {
     alerts.push({ level: "warn", message: `Bateria baixa: ${s.battery.toFixed(2)}V` });
   }
 
-  // motor currents
+  // motor currents (A) — higher |x| is worse
   [s.current.m1, s.current.m2, s.current.m3, s.current.m4].forEach((c, i) => {
     const ac = Math.abs(c);
     if (ac >= t.currentCritical) {
@@ -32,19 +32,11 @@ export function evaluateAlerts(s: RobotSnapshot, t: Thresholds = THRESHOLDS): Al
     }
   });
 
-  // motor velocities
-  [s.velocity.m1, s.velocity.m2, s.velocity.m3, s.velocity.m4].forEach((v, i) => {
-    const av = Math.abs(v);
-    if (av >= t.velocityCritical) {
-      alerts.push({ level: "critical", message: `VELOCIDADE CRÍTICA M${i + 1}: ${signed(v)}` });
-    } else if (av >= t.velocityWarn) {
-      alerts.push({ level: "warn", message: `Velocidade elevada M${i + 1}: ${signed(v)}` });
-    }
-  });
-
-  // kick load
-  if (s.kickLoad >= t.kickloadWarn) {
-    alerts.push({ level: "warn", message: `Carga de chute alta: ${s.kickLoad.toFixed(0)}%` });
+  // capacitor / kick charge (%) — higher is worse
+  if (s.kickLoad >= t.capacityCritical) {
+    alerts.push({ level: "critical", message: `CAPACITOR CRÍTICO: ${s.kickLoad.toFixed(0)}%` });
+  } else if (s.kickLoad >= t.capacityWarn) {
+    alerts.push({ level: "warn", message: `Capacitor carregado: ${s.kickLoad.toFixed(0)}%` });
   }
 
   return alerts;

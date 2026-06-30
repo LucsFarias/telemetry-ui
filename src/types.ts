@@ -13,14 +13,14 @@ export interface MotorGroup {
 
 export interface RobotSnapshot {
   robotId: number;
-  battery: number;
-  kickLoad: number;
+  battery: number; // V
+  kickLoad: number; // % (capacitor charge)
   irBall: boolean;
-  vx: number;
-  vy: number;
-  w: number;
-  velocity: MotorGroup;
-  current: MotorGroup;
+  vx: number; // m/s
+  vy: number; // m/s
+  w: number; // rad/s
+  speed: MotorGroup; // measured motor speed, rad/s
+  current: MotorGroup; // motor current, A
 }
 
 export type AlertLevel = "warn" | "critical";

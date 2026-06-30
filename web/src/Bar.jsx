@@ -7,8 +7,8 @@
  *                (motor velocity & current, which are signed)
  */
 
-export function Bar({ label, value, max, unit = "", color }) {
-  const pct = Math.max(0, Math.min(100, (value / max) * 100));
+export function Bar({ label, value, max, min = 0, unit = "", digits = 2, color }) {
+  const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
   return (
     <div className="bar-row">
       <span className="bar-label">{label}</span>
@@ -16,14 +16,14 @@ export function Bar({ label, value, max, unit = "", color }) {
         <div className="bar-fill" style={{ width: `${pct}%`, background: color }} />
       </div>
       <span className="bar-val">
-        {value.toFixed(2)}
+        {value.toFixed(digits)}
         {unit}
       </span>
     </div>
   );
 }
 
-export function SignedBar({ label, value, max, color }) {
+export function SignedBar({ label, value, max, unit = "", digits = 2, color }) {
   const half = Math.min(100, (Math.abs(value) / max) * 100) / 2; // half-width per side
   const negative = value < 0;
   const style = {
@@ -39,7 +39,8 @@ export function SignedBar({ label, value, max, color }) {
       </div>
       <span className="bar-val">
         {value >= 0 ? "+" : ""}
-        {value.toFixed(2)}
+        {value.toFixed(digits)}
+        {unit}
       </span>
     </div>
   );
