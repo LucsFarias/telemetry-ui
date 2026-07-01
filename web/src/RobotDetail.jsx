@@ -9,6 +9,7 @@ import { useParams } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
 import { StatTile } from "./StatTile.jsx";
+import { MotorChartCard } from "./MotorChartCard.jsx";
 import { robotStatus } from "./status.js";
 import { batteryColor, capacityColor, CYAN } from "./colors.js";
 import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
@@ -110,7 +111,11 @@ export default function RobotDetail() {
         </div>
 
         <div className="detail-charts">
-          <div className="charts-placeholder">Per-motor charts — Phase 4</div>
+          <div className="motor-charts">
+            {[0, 1, 2, 3].map((m) => (
+              <MotorChartCard key={m} motor={m} hist={hist} thresholds={t} scales={sc} />
+            ))}
+          </div>
         </div>
       </div>
     </div>
