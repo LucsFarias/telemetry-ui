@@ -51,10 +51,11 @@ export interface Endpoint {
 }
 
 export interface Network {
-  telemetry: Endpoint; // robot Feedback in
-  vision: Endpoint;    // SSL-Vision in
-  control: Endpoint;   // WrapperMessage.command out
-  httpPort: number;    // read-only in the running process, but stored for reference / next start
+  telemetry: Endpoint;      // robot Feedback in
+  vision: Endpoint;         // SSL-Vision in
+  control: Endpoint;        // WrapperMessage.command out
+  gameController: Endpoint; // SSL Game-Controller referee in
+  httpPort: number;         // read-only in the running process, but stored for reference / next start
 }
 
 export interface Settings {
@@ -90,9 +91,10 @@ function defaults(): Settings {
     names: { ...DEFAULT_NAMES },
     team: "blue",
     network: {
-      telemetry: { group: MULTICAST_GROUP, port: RECEIVE_PORT },
-      vision:    { group: VISION_GROUP,    port: VISION_PORT },
-      control:   { group: CONTROL_GROUP,   port: CONTROL_PORT },
+      telemetry:      { group: MULTICAST_GROUP, port: RECEIVE_PORT },
+      vision:         { group: VISION_GROUP,    port: VISION_PORT },
+      control:        { group: CONTROL_GROUP,   port: CONTROL_PORT },
+      gameController: { group: "224.5.23.1",    port: 10003 },
       httpPort:  HTTP_PORT,
     },
     gameOn: false,
@@ -150,9 +152,10 @@ function normalize(input: Partial<Settings> | undefined, base: Settings): Settin
     names: { ...base.names, ...(input?.names ?? {}) },
     team: input?.team === "yellow" || input?.team === "blue" ? input.team : base.team,
     network: {
-      telemetry: normEndpoint(input?.network?.telemetry, base.network.telemetry),
-      vision:    normEndpoint(input?.network?.vision,    base.network.vision),
-      control:   normEndpoint(input?.network?.control,   base.network.control),
+      telemetry:      normEndpoint(input?.network?.telemetry,      base.network.telemetry),
+      vision:         normEndpoint(input?.network?.vision,         base.network.vision),
+      control:        normEndpoint(input?.network?.control,        base.network.control),
+      gameController: normEndpoint(input?.network?.gameController, base.network.gameController),
       httpPort:  clampInt(input?.network?.httpPort, 1, 65535, base.network.httpPort),
     },
     gameOn: typeof input?.gameOn === "boolean" ? input.gameOn : base.gameOn,
@@ -206,5 +209,6 @@ export function networkChanged(a: Settings, b: Settings): boolean {
   const eqEp = (x: Endpoint, y: Endpoint) => x.group === y.group && x.port === y.port;
   return !eqEp(a.network.telemetry, b.network.telemetry)
       || !eqEp(a.network.vision,    b.network.vision)
-      || !eqEp(a.network.control,   b.network.control);
+      || !eqEp(a.network.control,   b.network.control)
+      || !eqEp(a.network.gameController, b.network.gameController);
 }

@@ -10,11 +10,13 @@
 
 import { loadFeedbackType } from "./proto";
 import { loadVisionWrapperType } from "./visionProto";
+import { loadRefereeType } from "./gcProto";
 import { parseFeedback } from "./parser";
 import { evaluateAlerts } from "./alerts";
 import { MulticastReceiver } from "./receiver";
 import { RobotRegistry, type RobotView } from "./registry";
 import { FieldRegistry, type FieldSnapshot } from "./field";
+import { GcRegistry, type GcSnapshot } from "./gc";
 import { CommandSender } from "./sender";
 import { getSettings, onSettingsChange, networkChanged, type Endpoint } from "./settings";
 
@@ -25,6 +27,8 @@ export interface Summary {
   online: number;
   visionPackets: number;
   visionOnline: boolean;
+  gcPackets: number;
+  gcOnline: boolean;
   controlActive: number;
   controlPackets: number;
   controlBlocked: number;
@@ -33,12 +37,15 @@ export interface Summary {
 export class Collector {
   private readonly registry = new RobotRegistry();
   private readonly field = new FieldRegistry();
+  private readonly gc = new GcRegistry();
   private readonly Feedback = loadFeedbackType();
   private readonly VisionWrapper = loadVisionWrapperType();
+  private readonly Referee = loadRefereeType();
   private readonly commander = new CommandSender();
 
   private telemetryReceiver: MulticastReceiver | null = null;
   private visionReceiver: MulticastReceiver | null = null;
+  private gcReceiver: MulticastReceiver | null = null;
 
   private packets = 0;
   private errors = 0;
@@ -50,6 +57,7 @@ export class Collector {
 
     this.telemetryReceiver = await this.openTelemetry(net.telemetry);
     this.visionReceiver = await this.openVision(net.vision);
+    this.gcReceiver = await this.openGc(net.gameController);
 
     // outbound control (fail-safe: stops if the browser stops setting commands)
     await this.commander.start();
@@ -94,23 +102,47 @@ export class Collector {
     }
   }
 
+  private async openGc(ep: Endpoint): Promise<MulticastReceiver | null> {
+    const rx = new MulticastReceiver(ep.group, ep.port);
+    try {
+      await rx.open((data) => {
+        try {
+          const msg = this.Referee.decode(data);
+          // enums as string so the UI shows readable stage/command names
+          const pkt = this.Referee.toObject(msg, { defaults: true, enums: String });
+          this.gc.ingest(pkt);
+        } catch {
+          /* ignore malformed referee packets */
+        }
+      });
+      return rx;
+    } catch (e) {
+      console.warn("game-controller receiver unavailable:", (e as Error).message);
+      return null;
+    }
+  }
+
   /** Re-open every receiver + retarget the sender to the current settings. */
   private async applyNetwork(): Promise<void> {
     const net = getSettings().network;
     try { this.telemetryReceiver?.close(); } catch { /* ignore */ }
     try { this.visionReceiver?.close(); } catch { /* ignore */ }
+    try { this.gcReceiver?.close(); } catch { /* ignore */ }
     this.telemetryReceiver = null;
     this.visionReceiver = null;
+    this.gcReceiver = null;
     try {
       this.telemetryReceiver = await this.openTelemetry(net.telemetry);
     } catch (e) {
       console.error("telemetry re-bind failed:", (e as Error).message);
     }
     this.visionReceiver = await this.openVision(net.vision);
+    this.gcReceiver = await this.openGc(net.gameController);
     this.commander.setEndpoint(net.control.group, net.control.port);
     console.log(
       `net re-bound: telemetry=${net.telemetry.group}:${net.telemetry.port}` +
         ` vision=${net.vision.group}:${net.vision.port}` +
+        ` gc=${net.gameController.group}:${net.gameController.port}` +
         ` control=${net.control.group}:${net.control.port}`,
     );
   }
@@ -119,6 +151,7 @@ export class Collector {
     if (this.unsubscribeSettings) this.unsubscribeSettings();
     try { this.telemetryReceiver?.close(); } catch { /* ignore */ }
     try { this.visionReceiver?.close(); } catch { /* ignore */ }
+    try { this.gcReceiver?.close(); } catch { /* ignore */ }
     this.commander.stop();
   }
 
@@ -130,6 +163,10 @@ export class Collector {
     return this.field.view();
   }
 
+  gcView(): GcSnapshot {
+    return this.gc.view();
+  }
+
   get commands(): CommandSender {
     return this.commander;
   }
@@ -137,6 +174,7 @@ export class Collector {
   summary(): Summary {
     const views = this.registry.view();
     const field = this.field.view();
+    const gc = this.gc.view();
     const cmd = this.commander.status();
     return {
       packets: this.packets,
@@ -145,6 +183,8 @@ export class Collector {
       online: views.filter((v) => v.online).length,
       visionPackets: this.field.packetCount,
       visionOnline: field.online,
+      gcPackets: this.gc.packetCount,
+      gcOnline: gc.online,
       controlActive: cmd.active,
       controlPackets: cmd.packets,
       controlBlocked: cmd.blocked,

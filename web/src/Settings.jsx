@@ -32,13 +32,15 @@ const S_FIELDS = [
 const NET_ROWS = [
   ["telemetry", "Robot telemetry in (multicast)"],
   ["vision", "SSL-Vision in (multicast)"],
+  ["gameController", "SSL Game-Controller in (multicast)"],
   ["control", "Command out (multicast)"],
 ];
 
 const DEFAULT_NETWORK = {
-  telemetry: { group: "224.0.1.99", port: 19903 },
-  vision:    { group: "224.5.23.2", port: 10006 },
-  control:   { group: "224.0.1.99", port: 19901 },
+  telemetry:      { group: "224.0.1.99", port: 19903 },
+  vision:         { group: "224.5.23.2", port: 10006 },
+  gameController: { group: "224.5.23.1", port: 10003 },
+  control:        { group: "224.0.1.99", port: 19901 },
   httpPort: 8080,
 };
 
@@ -83,9 +85,10 @@ export default function Settings() {
           maxRobots: Number(maxRobots),
           names,
           network: {
-            telemetry: { group: network.telemetry.group, port: Number(network.telemetry.port) || 0 },
-            vision:    { group: network.vision.group,    port: Number(network.vision.port)    || 0 },
-            control:   { group: network.control.group,   port: Number(network.control.port)   || 0 },
+            telemetry:      { group: network.telemetry.group,      port: Number(network.telemetry.port)      || 0 },
+            vision:         { group: network.vision.group,         port: Number(network.vision.port)         || 0 },
+            gameController: { group: network.gameController.group, port: Number(network.gameController.port) || 0 },
+            control:        { group: network.control.group,        port: Number(network.control.port)        || 0 },
             httpPort:  Number(network.httpPort) || 0,
           },
         }),

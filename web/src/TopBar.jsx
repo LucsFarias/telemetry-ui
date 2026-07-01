@@ -9,6 +9,7 @@
 
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { useHeaderState } from "./PageHeaderContext.jsx";
+import { GameControllerBar } from "./GameControllerBar.jsx";
 
 function GameToggle() {
   const { gameOn, setGameOn } = useTelemetry();
@@ -35,6 +36,9 @@ export function TopBar() {
       <div className="topbar-left">
         <div className="topbar-title">{title || "\u00A0"}</div>
         {subtitle ? <div className="topbar-subtitle">{subtitle}</div> : null}
+      </div>
+      <div className="topbar-center">
+        <GameControllerBar />
       </div>
       <div className="topbar-right">
         {right ? <div className="topbar-slot">{right}</div> : null}

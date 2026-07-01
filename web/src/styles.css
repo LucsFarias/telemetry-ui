@@ -505,6 +505,13 @@ body {
   gap: 12px;
   flex: none;
 }
+.topbar-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 auto;
+  min-width: 0;
+}
 .topbar-slot {
   display: flex;
   align-items: center;
@@ -1418,4 +1425,114 @@ body {
 .control-pill.locked {
   background: rgba(228, 72, 74, 0.20);
   color: #ffb0b1;
+}
+
+/* Game-Controller bar in TopBar center */
+.gcbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  font-size: 12px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.gcbar.off {
+  opacity: 0.55;
+}
+.gc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+.gc-dot.on {
+  background: var(--green);
+  box-shadow: 0 0 6px rgba(51, 196, 106, 0.6);
+}
+.gc-label {
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+}
+.gc-scores {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+.gc-team {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.gc-team-name {
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.3px;
+  color: var(--muted);
+}
+.gc-team.blue .gc-team-score { color: #4f8ef0; }
+.gc-team.yellow .gc-team-score { color: var(--yellow); }
+.gc-team-score {
+  font-weight: 700;
+  font-size: 14px;
+}
+.gc-sep {
+  color: var(--muted);
+}
+.gc-cmd {
+  font-weight: 700;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(124, 129, 148, 0.18);
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.gc-cmd.halt {
+  background: rgba(228, 72, 74, 0.25);
+  color: var(--red);
+}
+.gc-cmd.stop {
+  background: rgba(224, 169, 46, 0.22);
+  color: var(--yellow);
+}
+.gc-cmd.run {
+  background: rgba(51, 196, 106, 0.22);
+  color: var(--green);
+}
+.gc-cmd.prep, .gc-cmd.placement, .gc-cmd.timeout {
+  background: rgba(79, 142, 240, 0.20);
+  color: #8ab8ff;
+}
+.gc-cmd.blue { color: #8ab8ff; }
+.gc-cmd.yellow { color: var(--yellow); }
+.gc-stage {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.gc-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+  min-width: 42px;
+  text-align: right;
+}
+
+/* narrow viewports — hide stage/label to keep things readable */
+@media (max-width: 1300px) {
+  .gc-label { display: none; }
+  .gc-stage { display: none; }
 }

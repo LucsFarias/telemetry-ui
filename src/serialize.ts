@@ -10,6 +10,7 @@ import type { Summary } from "./collector";
 import type { Alert } from "./types";
 import type { RobotView } from "./registry";
 import type { FieldSnapshot } from "./field";
+import type { GcSnapshot } from "./gc";
 
 export interface RobotJson {
   id: number;
@@ -34,6 +35,7 @@ export interface StateJson {
   summary: Summary;
   robots: RobotJson[];
   field: FieldSnapshot;
+  gameController: GcSnapshot;
   gameOn: boolean;
 }
 
@@ -68,12 +70,13 @@ export function serializeRobot(v: RobotView): RobotJson {
   };
 }
 
-export function serializeState(views: RobotView[], summary: Summary, field: FieldSnapshot): StateJson {
+export function serializeState(views: RobotView[], summary: Summary, field: FieldSnapshot, gc: GcSnapshot): StateJson {
   return {
     ts: Date.now(),
     summary,
     robots: views.map(serializeRobot),
     field: serializeField(field),
+    gameController: gc,
     gameOn: getSettings().gameOn,
   };
 }
