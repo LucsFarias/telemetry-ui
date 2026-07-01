@@ -6,7 +6,7 @@
 
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import RobotCard from "./RobotCard.jsx";
-import { DEFAULT_THRESHOLDS, DEFAULT_SCALES, robotName } from "./defaults.js";
+import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
 
 export default function Overview() {
   const { robots, summary, config, connected } = useTelemetry();
@@ -39,7 +39,7 @@ export default function Overview() {
             data={robots[id]}
             thresholds={thresholds}
             scales={scales}
-            name={robotName(names, id)}
+            name={names?.[id]}
           />
         ))}
       </main>

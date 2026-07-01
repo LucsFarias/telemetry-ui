@@ -50,7 +50,10 @@ function RobotCard({ id, data, thresholds: t, scales: sc, name }) {
     <div className={cls}>
       <div className="card-head">
         <RobotPattern id={id} size={29} />
-        <span className="rid" title={name || `#${id}`}>{name || `#${id}`}</span>
+        <span className="rid" title={name ? `#${id} - ${name}` : `#${id}`}>
+          #{id}
+          {name ? ` - ${name}` : ""}
+        </span>
         <span className="badge">{badge}</span>
       </div>
 

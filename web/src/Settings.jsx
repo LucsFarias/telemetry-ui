@@ -75,47 +75,51 @@ export default function Settings() {
         <span className="save-status">{status}</span>
       </header>
 
-      <div className="settings-grid">
-        <section className="settings-card">
-          <h2>Fleet</h2>
-          <label className="field">
-            <span>Max robots (ids 0…{count - 1})</span>
-            <input
-              type="number"
-              min="1"
-              max="64"
-              value={maxRobots}
-              onChange={(e) => setMaxRobots(e.target.value)}
-            />
-          </label>
-        </section>
-
-        <section className="settings-card">
-          <h2>Thresholds</h2>
-          {T_FIELDS.map(([k, label]) => (
-            <label className="field" key={k}>
-              <span>{label}</span>
-              <input type="number" step="0.1" value={thresholds[k]} onChange={numHandler(thresholds, setThresholds, k)} />
+      <div className="settings-layout">
+        <div className="settings-left">
+          <section className="settings-card">
+            <h2>Fleet</h2>
+            <label className="field">
+              <span>Max robots (ids 0…{count - 1})</span>
+              <input
+                type="number"
+                min="1"
+                max="64"
+                value={maxRobots}
+                onChange={(e) => setMaxRobots(e.target.value)}
+              />
             </label>
-          ))}
-        </section>
+          </section>
 
-        <section className="settings-card">
-          <h2>Scales</h2>
-          {S_FIELDS.map(([k, label]) => (
-            <label className="field" key={k}>
-              <span>{label}</span>
-              <input type="number" step="0.1" value={scales[k]} onChange={numHandler(scales, setScales, k)} />
-            </label>
-          ))}
-        </section>
+          <div className="ts-row">
+            <section className="settings-card">
+              <h2>Thresholds</h2>
+              {T_FIELDS.map(([k, label]) => (
+                <label className="field" key={k}>
+                  <span>{label}</span>
+                  <input type="number" step="0.1" value={thresholds[k]} onChange={numHandler(thresholds, setThresholds, k)} />
+                </label>
+              ))}
+            </section>
+
+            <section className="settings-card">
+              <h2>Scales</h2>
+              {S_FIELDS.map(([k, label]) => (
+                <label className="field" key={k}>
+                  <span>{label}</span>
+                  <input type="number" step="0.1" value={scales[k]} onChange={numHandler(scales, setScales, k)} />
+                </label>
+              ))}
+            </section>
+          </div>
+        </div>
 
         <section className="settings-card names-card">
           <h2>Robot names</h2>
           <div className="names-list">
             {ids.map((id) => (
-              <label className="field name-field" key={id}>
-                <span>#{id}</span>
+              <label className="name-field" key={id}>
+                <span>#{id} -</span>
                 <input
                   type="text"
                   value={names[id] ?? ""}

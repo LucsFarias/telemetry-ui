@@ -34,7 +34,7 @@ export default function RobotRail() {
               className={({ isActive }) => `rail-item ${st}${isActive ? " selected" : ""}`}
             >
               <RobotPattern id={id} size={34} />
-              <span className="rail-id">{id}</span>
+              <span className="rail-id">#{id}</span>
             </NavLink>
           );
         })}

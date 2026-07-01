@@ -668,12 +668,23 @@ body {
   color: var(--muted);
   font-size: 12px;
 }
-.settings-grid {
+.settings-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 16px;
   margin-top: 16px;
   align-items: start;
+}
+.settings-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: stretch;
 }
 .settings-card {
   background: var(--panel);
@@ -711,12 +722,20 @@ body {
   text-align: right;
 }
 .names-card {
-  grid-column: 1 / -1;
+  align-self: stretch;
 }
 .names-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 6px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 74vh;
+  overflow-y: auto;
+}
+.name-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
 }
 .name-field input {
   width: auto;
@@ -726,6 +745,7 @@ body {
 }
 .name-field > span {
   color: var(--muted);
-  width: 34px;
+  width: 40px;
   flex: none;
+  font-size: 12px;
 }
