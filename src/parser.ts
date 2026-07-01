@@ -35,12 +35,33 @@ export function parseFeedback(
       m3: num(fb.c_speed_m3),
       m4: num(fb.c_speed_m4),
     },
+    // commanded motor speed (rad/s)
+    desiredSpeed: {
+      m1: num(fb.d_speed_m1),
+      m2: num(fb.d_speed_m2),
+      m3: num(fb.d_speed_m3),
+      m4: num(fb.d_speed_m4),
+    },
+    // speed error (rad/s)
+    error: {
+      m1: num(fb.error_m1),
+      m2: num(fb.error_m2),
+      m3: num(fb.error_m3),
+      m4: num(fb.error_m4),
+    },
     // motor current (A)
     current: {
       m1: num(fb.current_m1),
       m2: num(fb.current_m2),
       m3: num(fb.current_m3),
       m4: num(fb.current_m4),
+    },
+    // pwm / command (≈ desired torque)
+    pwm: {
+      m1: num(fb.pwm_m1),
+      m2: num(fb.pwm_m2),
+      m3: num(fb.pwm_m3),
+      m4: num(fb.pwm_m4),
     },
   };
 }

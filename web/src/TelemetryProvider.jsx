@@ -5,15 +5,20 @@
  * the Overview and per-robot Detail pages share a single stream.
  */
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 const TelemetryContext = createContext(null);
+
+const HISTORY_LEN = 300; // ~30 s at 10 Hz
 
 export function TelemetryProvider({ children }) {
   const [robots, setRobots] = useState({}); // { [id]: robotJson }
   const [summary, setSummary] = useState({ packets: 0, errors: 0, robots: 0, online: 0 });
   const [config, setConfig] = useState(null);
   const [connected, setConnected] = useState(false);
+
+  // rolling per-robot history (kept in a ref; components re-render via `robots`)
+  const historyRef = useRef({}); // { [id]: Array<{ t, r }> }
 
   useEffect(() => {
     fetch("/api/config")
@@ -27,7 +32,12 @@ export function TelemetryProvider({ children }) {
     es.onmessage = (e) => {
       const state = JSON.parse(e.data);
       const byId = {};
-      for (const r of state.robots) byId[r.id] = r;
+      for (const r of state.robots) {
+        byId[r.id] = r;
+        const buf = historyRef.current[r.id] ?? (historyRef.current[r.id] = []);
+        buf.push({ t: state.ts, r });
+        if (buf.length > HISTORY_LEN) buf.shift();
+      }
       setRobots(byId);
       setSummary(state.summary);
       setConnected(true);
@@ -36,8 +46,10 @@ export function TelemetryProvider({ children }) {
     return () => es.close();
   }, []);
 
+  const getHistory = useCallback((id) => historyRef.current[id] ?? [], []);
+
   return (
-    <TelemetryContext.Provider value={{ robots, summary, config, connected }}>
+    <TelemetryContext.Provider value={{ robots, summary, config, connected, getHistory }}>
       {children}
     </TelemetryContext.Provider>
   );

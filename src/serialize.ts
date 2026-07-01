@@ -26,8 +26,11 @@ export interface RobotJson {
   vx: number;
   vy: number;
   w: number;
-  speed: [number, number, number, number]; // rad/s
+  speed: [number, number, number, number]; // rad/s (measured)
+  desiredSpeed: [number, number, number, number]; // rad/s (commanded)
+  error: [number, number, number, number]; // rad/s (speed error)
   current: [number, number, number, number]; // A
+  pwm: [number, number, number, number]; // pwm / command
   alerts: Alert[];
 }
 
@@ -38,6 +41,13 @@ export interface StateJson {
 }
 
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
+
+const mg = (g: { m1: number; m2: number; m3: number; m4: number }): [number, number, number, number] => [
+  r3(g.m1),
+  r3(g.m2),
+  r3(g.m3),
+  r3(g.m4),
+];
 
 export function serializeRobot(v: RobotView): RobotJson {
   const s = v.snapshot;
@@ -51,8 +61,11 @@ export function serializeRobot(v: RobotView): RobotJson {
     vx: r3(s.vx),
     vy: r3(s.vy),
     w: r3(s.w),
-    speed: [r3(s.speed.m1), r3(s.speed.m2), r3(s.speed.m3), r3(s.speed.m4)],
-    current: [r3(s.current.m1), r3(s.current.m2), r3(s.current.m3), r3(s.current.m4)],
+    speed: mg(s.speed),
+    desiredSpeed: mg(s.desiredSpeed),
+    error: mg(s.error),
+    current: mg(s.current),
+    pwm: mg(s.pwm),
     alerts: v.alerts,
   };
 }

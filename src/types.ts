@@ -20,7 +20,10 @@ export interface RobotSnapshot {
   vy: number; // m/s
   w: number; // rad/s
   speed: MotorGroup; // measured motor speed, rad/s
+  desiredSpeed: MotorGroup; // commanded motor speed, rad/s
+  error: MotorGroup; // speed error, rad/s
   current: MotorGroup; // motor current, A
+  pwm: MotorGroup; // pwm / command (≈ desired torque)
 }
 
 export type AlertLevel = "warn" | "critical";
