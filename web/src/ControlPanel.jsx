@@ -54,19 +54,28 @@ async function postControl(payload) {
 export function ControlPanel({ robotId, robotName, robotOnline }) {
   const [speed, setSpeed] = useState(1.0);       // m/s (vx / vy magnitude)
   const [rotSpeed, setRotSpeed] = useState(2.0); // rad/s (w magnitude)
+  const [kickStrength, setKickStrength] = useState(0.5); // 0..1 (Speed.kickStrength)
+  const [charge, setCharge] = useState(false);       // persistent toggle
+  const [dribbler, setDribbler] = useState(false);   // persistent toggle
   const [active, setActive] = useState(false);
   const [pressed, setPressed] = useState(new Set());
+  const [pulse, setPulse] = useState(null); // {type: 'front'|'chip', at: ts} - visual flash only
 
   // refs so the send loop always sees the latest values without re-subscribing
   const activeRef = useRef(active);
   const speedRef = useRef(speed);
   const rotSpeedRef = useRef(rotSpeed);
   const pressedRef = useRef(pressed);
-  const focusedRef = useRef(false); // any editable field is focused?
+  const kickStrengthRef = useRef(kickStrength);
+  const chargeRef = useRef(charge);
+  const dribblerRef = useRef(dribbler);
   useEffect(() => { activeRef.current = active; }, [active]);
   useEffect(() => { speedRef.current = speed; }, [speed]);
   useEffect(() => { rotSpeedRef.current = rotSpeed; }, [rotSpeed]);
   useEffect(() => { pressedRef.current = pressed; }, [pressed]);
+  useEffect(() => { kickStrengthRef.current = kickStrength; }, [kickStrength]);
+  useEffect(() => { chargeRef.current = charge; }, [charge]);
+  useEffect(() => { dribblerRef.current = dribbler; }, [dribbler]);
 
   const computeVelocity = useCallback(() => {
     const v = { vx: 0, vy: 0, w: 0 };
@@ -76,14 +85,35 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
       const mag = m.axis === "w" ? rotSpeedRef.current : speedRef.current;
       v[m.axis] += m.dir * mag;
     }
-    // if two opposite arrows are held they cancel — send exactly 0
     return v;
   }, []);
 
   const sendNow = useCallback((extra = {}) => {
     const v = computeVelocity();
-    postControl({ id: robotId, vx: v.vx, vy: v.vy, w: v.w, active: true, ...extra });
+    postControl({
+      id: robotId,
+      vx: v.vx,
+      vy: v.vy,
+      w: v.w,
+      active: true,
+      charge: chargeRef.current,
+      dribbler: dribblerRef.current,
+      kickStrength: kickStrengthRef.current,
+      ...extra,
+    });
   }, [computeVelocity, robotId]);
+
+  const fireKick = useCallback((kind /* 'front' | 'chip' */) => {
+    sendNow({ [kind]: true });
+    setPulse({ type: kind, at: Date.now() });
+  }, [sendNow]);
+
+  // clear the pulse flash after a moment (purely visual)
+  useEffect(() => {
+    if (!pulse) return;
+    const t = setTimeout(() => setPulse(null), 250);
+    return () => clearTimeout(t);
+  }, [pulse]);
 
   // key handlers (global, so the user doesn't have to click the panel first).
   // Ignore keys while typing in an input.
@@ -108,6 +138,13 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
         });
         return;
       }
+
+      const k = e.key.toLowerCase();
+      // C = toggle charge, D = toggle dribbler, X = kick front, Z = chip
+      if (k === "c") { e.preventDefault(); if (e.repeat) return; setCharge((p) => !p); return; }
+      if (k === "d") { e.preventDefault(); if (e.repeat) return; setDribbler((p) => !p); return; }
+      if (k === "x") { e.preventDefault(); if (e.repeat) return; fireKick("front"); return; }
+      if (k === "z") { e.preventDefault(); if (e.repeat) return; fireKick("chip"); return; }
 
       if (AXIS_KEYS[e.key]) {
         e.preventDefault();
@@ -144,11 +181,12 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, [robotId]);
+  }, [robotId, fireKick]);
 
   // push immediately when the pressed set changes (feels instant), then keep
   // pushing at POST_HZ so a held key keeps the robot moving even if a single
-  // fetch is lost.
+  // fetch is lost. Also re-push whenever charge/dribbler/kickStrength change so
+  // toggles take effect right away.
   useEffect(() => {
     if (!active) return;
     sendNow();
@@ -156,12 +194,12 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
       if (activeRef.current) sendNow();
     }, Math.round(1000 / POST_HZ));
     return () => clearInterval(t);
-  }, [active, pressed, sendNow]);
+  }, [active, pressed, charge, dribbler, kickStrength, sendNow]);
 
   // on unmount (route change), stop the robot for safety
   useEffect(() => {
     return () => {
-      postControl({ id: robotId, vx: 0, vy: 0, w: 0, active: false });
+      postControl({ id: robotId, vx: 0, vy: 0, w: 0, charge: false, dribbler: false, active: false });
     };
   }, [robotId]);
 
@@ -213,6 +251,18 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
           />
           <span className="control-unit">rad/s</span>
         </label>
+        <label className="control-row">
+          <span>Kick str</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={kickStrength}
+            onChange={(e) => setKickStrength(Number(e.target.value))}
+          />
+          <span className="control-unit">{Math.round(kickStrength * 100)}%</span>
+        </label>
       </div>
 
       <div className="control-keys">
@@ -228,6 +278,49 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
         </div>
       </div>
 
+      <div className="control-actions">
+        <button
+          type="button"
+          className={`action-btn charge ${charge ? "on" : ""}`}
+          onClick={() => setCharge((p) => !p)}
+          title="Toggle capacitor charge (C)"
+        >
+          <span className="action-key">C</span>
+          <span className="action-label">⚡ Charge</span>
+          <span className={`action-state ${charge ? "on" : "off"}`}>{charge ? "ON" : "OFF"}</span>
+        </button>
+        <button
+          type="button"
+          className={`action-btn dribbler ${dribbler ? "on" : ""}`}
+          onClick={() => setDribbler((p) => !p)}
+          title="Toggle dribbler (D)"
+        >
+          <span className="action-key">D</span>
+          <span className="action-label">🌀 Dribble</span>
+          <span className={`action-state ${dribbler ? "on" : "off"}`}>{dribbler ? "ON" : "OFF"}</span>
+        </button>
+        <button
+          type="button"
+          className={`action-btn kick ${pulse?.type === "front" ? "flash" : ""}`}
+          onClick={() => fireKick("front")}
+          disabled={!charge}
+          title={charge ? "Fire flat kick (X)" : "Charge first"}
+        >
+          <span className="action-key">X</span>
+          <span className="action-label">→ Kick</span>
+        </button>
+        <button
+          type="button"
+          className={`action-btn chip ${pulse?.type === "chip" ? "flash" : ""}`}
+          onClick={() => fireKick("chip")}
+          disabled={!charge}
+          title={charge ? "Fire chip (Z)" : "Charge first"}
+        >
+          <span className="action-key">Z</span>
+          <span className="action-label">↗ Chip</span>
+        </button>
+      </div>
+
       <div className="control-readout">
         <span>vx <b>{num(v.vx)}</b> m/s</span>
         <span>vy <b>{num(v.vy)}</b> m/s</span>
@@ -236,7 +329,8 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
 
       <div className="control-hint">
         <b>Space</b> to {active ? "stop sending" : "start sending"} · arrows to move ·
-        <b> &lt; &gt;</b> to rotate · fail-safe stop after 500ms silence
+        <b> &lt; &gt;</b> rotate · <b>C</b> charge · <b>D</b> dribble ·
+        <b> X</b> kick · <b>Z</b> chip · fail-safe stop after 500ms silence
       </div>
     </div>
   );

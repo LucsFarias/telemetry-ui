@@ -165,6 +165,12 @@ async function main(): Promise<void> {
             vy?: number;
             w?: number;
             active?: boolean;
+            charge?: boolean;
+            dribbler?: boolean;
+            kickStrength?: number;
+            dribblerSpeed?: number;
+            front?: boolean;
+            chip?: boolean;
           };
           const id = Number(body.id);
           if (!Number.isFinite(id) || id < 0) {
@@ -176,9 +182,15 @@ async function main(): Promise<void> {
           } else {
             collector.commands.set({
               id,
-              vx: Number(body.vx ?? 0),
-              vy: Number(body.vy ?? 0),
-              w: Number(body.w ?? 0),
+              vx: body.vx !== undefined ? Number(body.vx) : undefined,
+              vy: body.vy !== undefined ? Number(body.vy) : undefined,
+              w: body.w !== undefined ? Number(body.w) : undefined,
+              charge: body.charge,
+              dribbler: body.dribbler,
+              kickStrength: body.kickStrength !== undefined ? Number(body.kickStrength) : undefined,
+              dribblerSpeed: body.dribblerSpeed !== undefined ? Number(body.dribblerSpeed) : undefined,
+              front: body.front,
+              chip: body.chip,
             });
           }
           sendJson(res, { ok: true, ...collector.commands.status() });

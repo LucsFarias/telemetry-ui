@@ -916,7 +916,9 @@ body {
 .field-legend .swatch.ball { background: #ff7a1a; }
 .field-view {
   position: relative;
-  width: 100%;
+  width: 85%;             /* leave a bit of breathing room (was full-width, ~15% smaller now) */
+  max-width: 100%;
+  margin: 0 auto;
   aspect-ratio: 1.4545;   /* full SSL field with boundary: 9600 / 6600 */
   max-height: 100%;
   background: #0b0f14;
@@ -1087,4 +1089,94 @@ body {
 }
 .control-hint b {
   color: var(--text);
+}
+
+/* kick / charge / dribbler action buttons */
+.control-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.action-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  min-width: 0;
+  text-align: left;
+  transition: background 0.1s, border-color 0.1s, transform 0.05s;
+}
+.action-btn:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+.action-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.action-btn.on.charge {
+  background: rgba(224, 169, 46, 0.20);
+  border-color: rgba(224, 169, 46, 0.7);
+}
+.action-btn.on.dribbler {
+  background: rgba(34, 211, 238, 0.20);
+  border-color: rgba(34, 211, 238, 0.7);
+}
+.action-btn.flash {
+  background: rgba(51, 196, 106, 0.35);
+  border-color: rgba(51, 196, 106, 0.9);
+}
+.action-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  font-weight: 700;
+  font-size: 11px;
+  flex: none;
+}
+.action-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.action-state {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  flex: none;
+}
+.action-state.on {
+  background: rgba(51, 196, 106, 0.25);
+  color: var(--green);
+}
+.action-state.off {
+  background: rgba(124, 129, 148, 0.18);
+  color: var(--muted);
+}
+
+/* range slider (kickStrength) — inherit our theme */
+.control-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--yellow);
+  background: transparent;
+  border: none;
+  padding: 0;
 }

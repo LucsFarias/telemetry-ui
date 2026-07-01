@@ -25,7 +25,34 @@ export interface Command {
   vx: number; // m/s (field frame, per test.py convention)
   vy: number; // m/s
   w: number; // rad/s
+
+  // persistent auxiliary flags — repeated every tick so the robot stays in state
+  charge: boolean;        // charge the kicker capacitor
+  dribbler: boolean;      // spin dribbler
+  kickStrength: number;   // 0..1 (UI slider) — sent as Speed.kickStrength
+  dribblerSpeed: number;  // 0..1
+
+  // one-shot pulses — sent for exactly the next tick then auto-cleared, so
+  // e.g. pressing "kick" fires a single flat-kick packet (front:true) instead
+  // of a stream of them.
+  pulseFront: boolean;
+  pulseChip: boolean;
+
   updatedAt: number; // performance.now() when last touched
+}
+
+/** Fields the browser can push via POST /api/control. `active:false` clears. */
+export interface CommandPatch {
+  id: number;
+  vx?: number;
+  vy?: number;
+  w?: number;
+  charge?: boolean;
+  dribbler?: boolean;
+  kickStrength?: number;
+  dribblerSpeed?: number;
+  front?: boolean; // one-shot kick
+  chip?: boolean;  // one-shot chip
 }
 
 export class CommandSender {
@@ -70,15 +97,30 @@ export class CommandSender {
     this.commands.clear();
   }
 
-  /** Called by POST /api/control. Zero vx/vy/w or clear() to stop. */
-  set(cmd: { id: number; vx: number; vy: number; w: number }): void {
-    this.commands.set(cmd.id, {
-      id: cmd.id,
-      vx: cmd.vx,
-      vy: cmd.vy,
-      w: cmd.w,
+  /**
+   * Called by POST /api/control. Merges the patch on top of any existing
+   * command for that robot (so the browser can toggle just `charge` without
+   * also having to resend vx/vy/w). Setting `front:true` or `chip:true` fires
+   * a one-shot kick on the next tick.
+   */
+  set(patch: CommandPatch): void {
+    const prev = this.commands.get(patch.id);
+    const merged: Command = {
+      id: patch.id,
+      vx: patch.vx ?? prev?.vx ?? 0,
+      vy: patch.vy ?? prev?.vy ?? 0,
+      w: patch.w ?? prev?.w ?? 0,
+      charge: patch.charge ?? prev?.charge ?? false,
+      dribbler: patch.dribbler ?? prev?.dribbler ?? false,
+      kickStrength: patch.kickStrength ?? prev?.kickStrength ?? 0,
+      dribblerSpeed: patch.dribblerSpeed ?? prev?.dribblerSpeed ?? 0,
+      // pulses are additive — never inherit from previous (they're consumed
+      // in the next tick), but a new true wins over an old false.
+      pulseFront: !!patch.front || !!prev?.pulseFront,
+      pulseChip: !!patch.chip || !!prev?.pulseChip,
       updatedAt: performance.now(),
-    });
+    };
+    this.commands.set(patch.id, merged);
   }
 
   clear(id: number): void {
@@ -103,12 +145,24 @@ export class CommandSender {
     }
     if (!this.commands.size) return;
 
-    const speeds = [...this.commands.values()].map((c) => ({
-      id: c.id,
-      vx: c.vx,
-      vy: c.vy,
-      w: c.w,
-    }));
+    const speeds = [...this.commands.values()].map((c) => {
+      const s = {
+        id: c.id,
+        vx: c.vx,
+        vy: c.vy,
+        w: c.w,
+        charge: c.charge,
+        dribbler: c.dribbler,
+        kickStrength: c.kickStrength,
+        dribblerSpeed: c.dribblerSpeed,
+        front: c.pulseFront,
+        chip: c.pulseChip,
+      };
+      // consume the one-shot pulses so they only fire for one packet
+      if (c.pulseFront) c.pulseFront = false;
+      if (c.pulseChip) c.pulseChip = false;
+      return s;
+    });
 
     const payload = {
       command: { speed: speeds },
