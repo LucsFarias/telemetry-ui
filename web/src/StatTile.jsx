@@ -6,7 +6,7 @@
 
 import { Sparkline } from "./Sparkline.jsx";
 
-export function StatTile({ label, value, unit, sub, color, spark, sparkColor }) {
+export function StatTile({ label, value, unit, sub, color, spark, sparkColor, sparkStep, sparkMin, sparkMax }) {
   return (
     <div className="stat-tile">
       <div className="stat-label">{label}</div>
@@ -15,7 +15,9 @@ export function StatTile({ label, value, unit, sub, color, spark, sparkColor }) 
         {unit ? <span className="stat-unit">{unit}</span> : null}
       </div>
       <div className="stat-sub">{sub}</div>
-      {spark ? <Sparkline data={spark} color={sparkColor || color} /> : null}
+      {spark ? (
+        <Sparkline data={spark} color={sparkColor || color} step={sparkStep} min={sparkMin} max={sparkMax} />
+      ) : null}
     </div>
   );
 }

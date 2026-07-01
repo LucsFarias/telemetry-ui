@@ -8,8 +8,15 @@ live in the browser.
 ```
 robot / fake_robot ──UDP multicast (raw Feedback proto, 224.0.1.99:19903)──▶
   collector (receiver → protobuf decode → alerts → registry)
-    └─ HTTP + SSE server (:8080)  ──/stream JSON @10Hz──▶  React grid (16 cards)
+    └─ HTTP + SSE server (:8080)  ──/stream JSON @10Hz──▶  React app
 ```
+
+Two pages (client-side routing):
+- **`/` Overview** — fixed 4×4 grid of robot cards.
+- **`/robot/:id` Detail** — enlarged pattern, stat tiles (with sparklines) and live
+  per-motor line charts (current/desired speed, speed error, current, pwm).
+A persistent left **rail** lists every robot (pattern + id, colored by status) for
+one-click navigation.
 
 ## Requirements
 - Node 18+ (uses `dgram`, built-in `fetch` not needed). Tested on Node 25.
@@ -74,9 +81,13 @@ telemetry-ui/
 │   ├── server.ts   (npm run serve / start)
 │   └── monitor.ts  (npm run monitor)
 └── web/                        # React (Vite) frontend
-    ├── public/standard2010_16.png   # SSL team patterns sprite (4x4)
-    └── src/  App.jsx  RobotCard.jsx  Bar.jsx  RobotPattern.jsx
-              useTelemetry.js  colors.js  styles.css
+    ├── public/standard2010_16.png   # SSL team patterns sprite (4x4, cropped)
+    └── src/
+        ├── main.jsx  AppShell.jsx  RobotRail.jsx  TelemetryProvider.jsx
+        ├── Overview.jsx  RobotCard.jsx  Bar.jsx  RobotPattern.jsx
+        ├── RobotDetail.jsx  StatTile.jsx  Sparkline.jsx
+        ├── MotorChartCard.jsx  LineChart.jsx
+        └── colors.js  defaults.js  status.js  styles.css
 ```
 
 ## Notes

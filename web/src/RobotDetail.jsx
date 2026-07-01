@@ -76,6 +76,11 @@ export default function RobotDetail() {
                 value={data.irBall ? "●" : "○"}
                 sub={data.irBall ? "detected" : "none"}
                 color={data.irBall ? "#33c46a" : "#7c8194"}
+                spark={series((r) => (r.irBall ? 1 : 0))}
+                sparkColor="#33c46a"
+                sparkStep
+                sparkMin={0}
+                sparkMax={1}
               />
 
               <StatTile
