@@ -86,6 +86,18 @@ export default function Log() {
       setError(`delete failed: ${e.message}`);
     }
   };
+  const replayNow = async (id, name) => {
+    setError("");
+    try {
+      await fetch("/api/replay/load", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, name, autoplay: true }),
+      });
+    } catch (e) {
+      setError(`replay failed: ${e.message}`);
+    }
+  };
 
   usePageHeader({
     title: "Recordings",
@@ -144,6 +156,7 @@ export default function Log() {
                   <td>{fmtWhen(f.createdAt)}</td>
                   <td className="num">{fmtBytes(f.bytes)}</td>
                   <td className="actions">
+                    <button className="btn small primary" onClick={() => replayNow(f.id, f.name)}>▶ Replay</button>
                     <a className="btn small" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
                     <button className="btn small danger" onClick={() => del(f.id)}>Delete</button>
                   </td>

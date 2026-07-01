@@ -42,4 +42,9 @@ export class RobotRegistry {
   get size(): number {
     return this.byId.size;
   }
+
+  clear(): void {
+    this.byId.clear();
+    this.counts.clear();
+  }
 }

@@ -107,7 +107,12 @@ export class Recorder {
   append(type: RecType, payload: Buffer): void {
     if (this.fd === null) return;
     const header = Buffer.alloc(8 + 4 + 4);
-    const ns = BigInt(Date.now()) * 1_000_000n + BigInt(process.hrtime.bigint() % 1_000_000n);
+    // wall-clock nanoseconds. Date.now() is millisecond-resolution but stable
+    // across packets; sub-ms precision isn't needed for replay (our smallest
+    // gap between packets is ~12 ms). Using process.hrtime here mixes two
+    // uncorrelated clocks and produces non-monotonic ns timestamps, which
+    // breaks replay ordering.
+    const ns = BigInt(Date.now()) * 1_000_000n;
     header.writeBigInt64BE(ns, 0);
     header.writeInt32BE(type, 8);
     header.writeInt32BE(payload.length, 12);

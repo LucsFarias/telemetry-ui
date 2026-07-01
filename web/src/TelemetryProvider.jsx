@@ -17,6 +17,7 @@ export function TelemetryProvider({ children }) {
   const [field, setField] = useState(null); // SSL-Vision field snapshot
   const [gc, setGc] = useState(null);       // SSL Game-Controller snapshot
   const [recording, setRecording] = useState({ active: false, id: null, name: "", durationMs: 0, bytes: 0 });
+  const [replay, setReplay] = useState(null); // ReplayStatus | null
   const [gameOn, setGameOn] = useState(false); // when true, controls are locked
   const [config, setConfig] = useState(null);
   const [connected, setConnected] = useState(false);
@@ -53,6 +54,7 @@ export function TelemetryProvider({ children }) {
       setField(state.field ?? null);
       setGc(state.gameController ?? null);
       setRecording(state.recording ?? { active: false, id: null, name: "", durationMs: 0, bytes: 0 });
+      setReplay(state.replay ?? null);
       setGameOn(!!state.gameOn);
       setConnected(true);
     };
@@ -78,7 +80,7 @@ export function TelemetryProvider({ children }) {
   }, [reloadConfig]);
 
   return (
-    <TelemetryContext.Provider value={{ robots, summary, field, gc, recording, gameOn, setGameOn: setGameOnRemote, config, connected, getHistory, reloadConfig }}>
+    <TelemetryContext.Provider value={{ robots, summary, field, gc, recording, replay, gameOn, setGameOn: setGameOnRemote, config, connected, getHistory, reloadConfig }}>
       {children}
     </TelemetryContext.Provider>
   );

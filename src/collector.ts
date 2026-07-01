@@ -18,7 +18,8 @@ import { RobotRegistry, type RobotView } from "./registry";
 import { FieldRegistry, type FieldSnapshot } from "./field";
 import { GcRegistry, type GcSnapshot } from "./gc";
 import { CommandSender } from "./sender";
-import { Recorder, REC_TYPE } from "./recorder";
+import { Recorder, REC_TYPE, logPath } from "./recorder";
+import { ReplayEngine, type ReplayStatus } from "./replay";
 import { getSettings, onSettingsChange, networkChanged, type Endpoint } from "./settings";
 
 export interface Summary {
@@ -44,6 +45,8 @@ export class Collector {
   private readonly Referee = loadRefereeType();
   private readonly commander = new CommandSender();
   private readonly recorder = new Recorder();
+
+  private replayEngine: ReplayEngine | null = null;
 
   private telemetryReceiver: MulticastReceiver | null = null;
   private visionReceiver: MulticastReceiver | null = null;
@@ -74,6 +77,7 @@ export class Collector {
   private async openTelemetry(ep: Endpoint): Promise<MulticastReceiver> {
     const rx = new MulticastReceiver(ep.group, ep.port);
     this.localIp = await rx.open((data) => {
+      if (this.replayEngine) return; // ignore live packets while replaying
       this.recorder.append(REC_TYPE.feedback, data);
       try {
         const snapshot = parseFeedback(this.Feedback, data);
@@ -90,6 +94,7 @@ export class Collector {
     const rx = new MulticastReceiver(ep.group, ep.port);
     try {
       await rx.open((data) => {
+        if (this.replayEngine) return;
         this.recorder.append(REC_TYPE.vision, data);
         try {
           const msg = this.VisionWrapper.decode(data);
@@ -110,6 +115,7 @@ export class Collector {
     const rx = new MulticastReceiver(ep.group, ep.port);
     try {
       await rx.open((data) => {
+        if (this.replayEngine) return;
         this.recorder.append(REC_TYPE.referee, data);
         try {
           const msg = this.Referee.decode(data);
@@ -159,6 +165,7 @@ export class Collector {
     try { this.gcReceiver?.close(); } catch { /* ignore */ }
     this.commander.stop();
     try { this.recorder.stop(); } catch { /* ignore */ }
+    if (this.replayEngine) { try { this.replayEngine.close(); } catch { /* ignore */ } }
   }
 
   view(): RobotView[] {
@@ -180,6 +187,53 @@ export class Collector {
   get record(): Recorder {
     return this.recorder;
   }
+
+  // ---- replay ----
+  replayStatus(): ReplayStatus | null {
+    return this.replayEngine ? this.replayEngine.status() : null;
+  }
+
+  async loadReplay(id: string, name: string): Promise<void> {
+    const p = logPath(id);
+    if (!p) throw new Error("log not found");
+    // stop any live recording — replay would loop it back through the taps
+    if (this.recorder.isRecording()) this.recorder.stop();
+    if (this.replayEngine) this.replayEngine.close();
+    // wipe live-derived state so the replay starts from a clean slate
+    this.registry.clear();
+    this.field.clear();
+    this.gc.clear();
+    const engine = new ReplayEngine(p, id, name, {
+      robots: this.registry,
+      field: this.field,
+      gc: this.gc,
+      Feedback: this.Feedback,
+      VisionWrapper: this.VisionWrapper,
+      Referee: this.Referee,
+      reset: () => {
+        this.registry.clear();
+        this.field.clear();
+        this.gc.clear();
+      },
+    });
+    await engine.open();
+    this.replayEngine = engine;
+  }
+
+  unloadReplay(): void {
+    if (!this.replayEngine) return;
+    this.replayEngine.close();
+    this.replayEngine = null;
+    // clear state so the UI doesn't show stale replay values as if they were live
+    this.registry.clear();
+    this.field.clear();
+    this.gc.clear();
+  }
+
+  replayPlay(): void { this.replayEngine?.play(); }
+  replayPause(): void { this.replayEngine?.pause(); }
+  replaySeek(ms: number): void { this.replayEngine?.seek(ms); }
+  replaySetSpeed(s: number): void { this.replayEngine?.setSpeed(s); }
 
   summary(): Summary {
     const views = this.registry.view();

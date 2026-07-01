@@ -143,4 +143,11 @@ export class FieldRegistry {
   get packetCount(): number {
     return this.packets;
   }
+
+  clear(): void {
+    this.geometry = null;
+    this.robots.clear();
+    this.ball = null;
+    this.lastPacket = 0;
+  }
 }

@@ -126,4 +126,17 @@ export class GcRegistry {
   get packetCount(): number {
     return this.packets;
   }
+
+  clear(): void {
+    this.lastPacket = 0;
+    this.stage = "";
+    this.command = "";
+    this.nextCommand = null;
+    this.commandCounter = 0;
+    this.commandTs = 0;
+    this.packetTs = 0;
+    this.stageTimeLeftMs = null;
+    this.blue = null;
+    this.yellow = null;
+  }
 }

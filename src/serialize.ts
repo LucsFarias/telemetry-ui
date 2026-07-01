@@ -12,6 +12,7 @@ import type { RobotView } from "./registry";
 import type { FieldSnapshot } from "./field";
 import type { GcSnapshot } from "./gc";
 import type { RecorderStatus } from "./recorder";
+import type { ReplayStatus } from "./replay";
 
 export interface RobotJson {
   id: number;
@@ -45,6 +46,7 @@ export interface StateJson {
     durationMs: number;
     bytes: number;
   };
+  replay: ReplayStatus | null;
 }
 
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -84,6 +86,7 @@ export function serializeState(
   field: FieldSnapshot,
   gc: GcSnapshot,
   rec: RecorderStatus,
+  replay: ReplayStatus | null,
 ): StateJson {
   return {
     ts: Date.now(),
@@ -99,6 +102,7 @@ export function serializeState(
       durationMs: rec.durationMs,
       bytes: rec.bytes,
     },
+    replay,
   };
 }
 

@@ -140,7 +140,7 @@ async function main(): Promise<void> {
     }
 
     if (url === "/api/state") {
-      sendJson(res, serializeState(collector.view(), collector.summary(), collector.fieldView(), collector.gcView(), collector.record.status()));
+      sendJson(res, serializeState(collector.view(), collector.summary(), collector.fieldView(), collector.gcView(), collector.record.status(), collector.replayStatus()));
       return;
     }
 
@@ -259,6 +259,59 @@ async function main(): Promise<void> {
       return;
     }
 
+    // ---- replay ----
+    if (url === "/api/replay/status") {
+      sendJson(res, collector.replayStatus());
+      return;
+    }
+    if (url === "/api/replay/load" && req.method === "POST") {
+      try {
+        const body = (await readJsonBody(req)) as { id?: string; name?: string; autoplay?: boolean };
+        if (!body?.id) { sendJson(res, { error: "id required" }, 400); return; }
+        await collector.loadReplay(body.id, body.name || body.id);
+        if (body.autoplay !== false) collector.replayPlay();
+        sendJson(res, collector.replayStatus());
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 400);
+      }
+      return;
+    }
+    if (url === "/api/replay/unload" && req.method === "POST") {
+      collector.unloadReplay();
+      sendJson(res, { ok: true });
+      return;
+    }
+    if (url === "/api/replay/play" && req.method === "POST") {
+      collector.replayPlay();
+      sendJson(res, collector.replayStatus());
+      return;
+    }
+    if (url === "/api/replay/pause" && req.method === "POST") {
+      collector.replayPause();
+      sendJson(res, collector.replayStatus());
+      return;
+    }
+    if (url === "/api/replay/seek" && req.method === "POST") {
+      try {
+        const body = (await readJsonBody(req)) as { ms?: number };
+        collector.replaySeek(Number(body?.ms ?? 0));
+        sendJson(res, collector.replayStatus());
+      } catch {
+        sendJson(res, { error: "invalid body" }, 400);
+      }
+      return;
+    }
+    if (url === "/api/replay/speed" && req.method === "POST") {
+      try {
+        const body = (await readJsonBody(req)) as { speed?: number };
+        collector.replaySetSpeed(Number(body?.speed ?? 1));
+        sendJson(res, collector.replayStatus());
+      } catch {
+        sendJson(res, { error: "invalid body" }, 400);
+      }
+      return;
+    }
+
     if (url === "/stream") {
       res.writeHead(200, {
         "Content-Type": "text/event-stream",
@@ -268,7 +321,7 @@ async function main(): Promise<void> {
       });
 
       const tick = () => {
-        const payload = serializeState(collector.view(), collector.summary(), collector.fieldView(), collector.gcView(), collector.record.status());
+        const payload = serializeState(collector.view(), collector.summary(), collector.fieldView(), collector.gcView(), collector.record.status(), collector.replayStatus());
         res.write(`data: ${JSON.stringify(payload)}\n\n`);
       };
       tick(); // send immediately so the client doesn't wait a full interval
