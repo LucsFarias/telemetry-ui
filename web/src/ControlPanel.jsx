@@ -140,11 +140,11 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
       }
 
       const k = e.key.toLowerCase();
-      // C = toggle charge, D = toggle dribbler, X = kick front, Z = chip
+      // C = toggle charge, D = toggle dribbler, Z = kick front, X = chip
       if (k === "c") { e.preventDefault(); if (e.repeat) return; setCharge((p) => !p); return; }
       if (k === "d") { e.preventDefault(); if (e.repeat) return; setDribbler((p) => !p); return; }
-      if (k === "x") { e.preventDefault(); if (e.repeat) return; fireKick("front"); return; }
-      if (k === "z") { e.preventDefault(); if (e.repeat) return; fireKick("chip"); return; }
+      if (k === "z") { e.preventDefault(); if (e.repeat) return; fireKick("front"); return; }
+      if (k === "x") { e.preventDefault(); if (e.repeat) return; fireKick("chip"); return; }
 
       if (AXIS_KEYS[e.key]) {
         e.preventDefault();
@@ -304,9 +304,9 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
           className={`action-btn kick ${pulse?.type === "front" ? "flash" : ""}`}
           onClick={() => fireKick("front")}
           disabled={!charge}
-          title={charge ? "Fire flat kick (X)" : "Charge first"}
+          title={charge ? "Fire flat kick (Z)" : "Charge first"}
         >
-          <span className="action-key">X</span>
+          <span className="action-key">Z</span>
           <span className="action-label">→ Kick</span>
         </button>
         <button
@@ -314,9 +314,9 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
           className={`action-btn chip ${pulse?.type === "chip" ? "flash" : ""}`}
           onClick={() => fireKick("chip")}
           disabled={!charge}
-          title={charge ? "Fire chip (Z)" : "Charge first"}
+          title={charge ? "Fire chip (X)" : "Charge first"}
         >
-          <span className="action-key">Z</span>
+          <span className="action-key">X</span>
           <span className="action-label">↗ Chip</span>
         </button>
       </div>
@@ -330,7 +330,7 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
       <div className="control-hint">
         <b>Space</b> to {active ? "stop sending" : "start sending"} · arrows to move ·
         <b> &lt; &gt;</b> rotate · <b>C</b> charge · <b>D</b> dribble ·
-        <b> X</b> kick · <b>Z</b> chip · fail-safe stop after 500ms silence
+        <b> Z</b> kick · <b>X</b> chip · fail-safe stop after 500ms silence
       </div>
     </div>
   );

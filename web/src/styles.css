@@ -870,8 +870,8 @@ body {
   margin-top: 0;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px 14px 14px;
+  border-radius: 8px;
+  padding: 6px 8px 8px;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -883,7 +883,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   flex: none;
 }
 .field-title {
@@ -922,7 +922,7 @@ body {
   aspect-ratio: 1.4545;   /* full SSL field with boundary: 9600 / 6600 */
   max-height: 100%;
   background: #0b0f14;
-  border-radius: 8px;
+  border-radius: 4px;
   overflow: hidden;
   align-self: center;     /* center vertically inside .field-panel */
 }

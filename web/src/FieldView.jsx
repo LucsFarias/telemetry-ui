@@ -54,7 +54,7 @@ export function FieldView({ field, team = "blue", highlightId }) {
     <div className="field-view">
       <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" className="field-svg" role="img" aria-label="field view">
         {/* grass */}
-        <rect x={-totalW / 2} y={-totalH / 2} width={totalW} height={totalH} fill="#0f2417" rx={40} />
+        <rect x={-totalW / 2} y={-totalH / 2} width={totalW} height={totalH} fill="#0f2417" rx={12} />
         <rect x={-L / 2} y={-W / 2} width={L} height={W} fill="#123a22" />
 
         {/* outer boundary + halfway line + center circle */}
