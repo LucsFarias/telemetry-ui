@@ -12,7 +12,7 @@ import { StatTile } from "./StatTile.jsx";
 import { MotorChartCard } from "./MotorChartCard.jsx";
 import { robotStatus } from "./status.js";
 import { batteryColor, capacityColor, CYAN } from "./colors.js";
-import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
+import { DEFAULT_THRESHOLDS, DEFAULT_SCALES, robotName } from "./defaults.js";
 
 const STATUS_LABEL = {
   empty: "no data",
@@ -43,7 +43,8 @@ export default function RobotDetail() {
     <div className="detail">
       <header className="detail-head">
         <RobotPattern id={rid} size={40} />
-        <h1>Robot {rid}</h1>
+        <h1>{robotName(config?.names, rid)}</h1>
+        <span className="detail-id">#{rid}</span>
         <span className={`online-pill ${online ? "on" : "off"}`}>
           <span className={`dot ${online ? "on" : "off"}`} />
           {online ? "ONLINE" : "OFFLINE"}

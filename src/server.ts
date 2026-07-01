@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { HTTP_PORT, PUSH_HZ } from "./config";
 import { Collector } from "./collector";
 import { serializeConfig, serializeState } from "./serialize";
+import { updateSettings, type Settings } from "./settings";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
@@ -33,12 +34,31 @@ const MIME: Record<string, string> = {
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
 };
 
 function sendJson(res: http.ServerResponse, body: unknown, status = 200): void {
   res.writeHead(status, { "Content-Type": "application/json", ...CORS });
   res.end(JSON.stringify(body));
+}
+
+function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (chunk) => {
+      data += chunk;
+      if (data.length > 1_000_000) req.destroy();
+    });
+    req.on("end", () => {
+      try {
+        resolve(data ? JSON.parse(data) : {});
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on("error", reject);
+  });
 }
 
 /**
@@ -108,7 +128,7 @@ async function main(): Promise<void> {
   const collector = new Collector();
   await collector.start();
 
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const url = (req.url ?? "/").split("?")[0];
 
     if (req.method === "OPTIONS") {
@@ -123,6 +143,15 @@ async function main(): Promise<void> {
     }
 
     if (url === "/api/config") {
+      if (req.method === "POST") {
+        try {
+          updateSettings((await readJsonBody(req)) as Partial<Settings>);
+          sendJson(res, serializeConfig());
+        } catch {
+          sendJson(res, { error: "invalid body" }, 400);
+        }
+        return;
+      }
       sendJson(res, serializeConfig());
       return;
     }

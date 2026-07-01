@@ -5,6 +5,7 @@ import { TelemetryProvider } from "./TelemetryProvider.jsx";
 import AppShell from "./AppShell.jsx";
 import Overview from "./Overview.jsx";
 import RobotDetail from "./RobotDetail.jsx";
+import Settings from "./Settings.jsx";
 import "./styles.css";
 
 createRoot(document.getElementById("root")).render(
@@ -15,6 +16,7 @@ createRoot(document.getElementById("root")).render(
           <Route element={<AppShell />}>
             <Route path="/" element={<Overview />} />
             <Route path="/robot/:id" element={<RobotDetail />} />
+            <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

@@ -31,7 +31,7 @@ function MotorColumn({ title, values, max, unit, digits, colorFn }) {
   );
 }
 
-function RobotCard({ id, data, thresholds: t, scales: sc }) {
+function RobotCard({ id, data, thresholds: t, scales: sc, name }) {
   const offline = !data || !data.online;
   const empty = !data;
   const cls = `card ${empty ? "empty" : offline ? "offline" : data.alerts.length ? "alert" : "ok"}`;
@@ -50,7 +50,7 @@ function RobotCard({ id, data, thresholds: t, scales: sc }) {
     <div className={cls}>
       <div className="card-head">
         <RobotPattern id={id} size={29} />
-        <span className="rid">#{id}</span>
+        <span className="rid" title={name || `#${id}`}>{name || `#${id}`}</span>
         <span className="badge">{badge}</span>
       </div>
 

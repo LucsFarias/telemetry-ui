@@ -4,15 +4,13 @@
  * list of Alert. Mirrors telemetry_monitor/telemetry/alert_engine.py.
  */
 
-import { THRESHOLDS } from "./config";
+import { getSettings, type Thresholds } from "./settings";
 import type { Alert, RobotSnapshot } from "./types";
-
-type Thresholds = typeof THRESHOLDS;
 
 // signed, 2-decimal format -> matches Python's f"{value:+.2f}"
 const signed = (n: number): string => `${n >= 0 ? "+" : ""}${n.toFixed(2)}`;
 
-export function evaluateAlerts(s: RobotSnapshot, t: Thresholds = THRESHOLDS): Alert[] {
+export function evaluateAlerts(s: RobotSnapshot, t: Thresholds = getSettings().thresholds): Alert[] {
   const alerts: Alert[] = [];
 
   // battery — lower is worse

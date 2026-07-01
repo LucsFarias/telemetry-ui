@@ -4,14 +4,8 @@
  * the browser. velocity/current become [m1..m4] arrays — convenient for bars.
  */
 
-import {
-  MAX_ROBOTS,
-  MULTICAST_GROUP,
-  RECEIVE_PORT,
-  SCALES,
-  STALE_MS,
-  THRESHOLDS,
-} from "./config";
+import { MULTICAST_GROUP, RECEIVE_PORT, STALE_MS } from "./config";
+import { getSettings } from "./settings";
 import type { Summary } from "./collector";
 import type { Alert } from "./types";
 import type { RobotView } from "./registry";
@@ -79,11 +73,13 @@ export function serializeState(views: RobotView[], summary: Summary): StateJson 
 }
 
 export function serializeConfig() {
+  const s = getSettings();
   return {
-    thresholds: THRESHOLDS,
-    scales: SCALES,
+    thresholds: s.thresholds,
+    scales: s.scales,
+    maxRobots: s.maxRobots,
+    names: s.names,
     staleMs: STALE_MS,
-    maxRobots: MAX_ROBOTS,
     multicast: { group: MULTICAST_GROUP, port: RECEIVE_PORT },
   };
 }

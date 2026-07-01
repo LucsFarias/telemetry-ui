@@ -9,10 +9,12 @@ import { NavLink } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
 import { robotStatus } from "./status.js";
+import { robotName } from "./defaults.js";
 
 export default function RobotRail() {
   const { robots, config } = useTelemetry();
   const maxRobots = config?.maxRobots ?? 16;
+  const names = config?.names;
   const ids = Array.from({ length: maxRobots }, (_, i) => i);
 
   return (
@@ -28,7 +30,7 @@ export default function RobotRail() {
             <NavLink
               key={id}
               to={`/robot/${id}`}
-              title={`Robot ${id}`}
+              title={robotName(names, id)}
               className={({ isActive }) => `rail-item ${st}${isActive ? " selected" : ""}`}
             >
               <RobotPattern id={id} size={34} />
@@ -38,9 +40,9 @@ export default function RobotRail() {
         })}
       </div>
 
-      <div className="rail-settings" title="Settings">
+      <NavLink to="/settings" className="rail-settings" title="Settings">
         ⚙
-      </div>
+      </NavLink>
     </nav>
   );
 }

@@ -20,11 +20,17 @@ export function TelemetryProvider({ children }) {
   // rolling per-robot history (kept in a ref; components re-render via `robots`)
   const historyRef = useRef({}); // { [id]: Array<{ t, r }> }
 
+  const reloadConfig = useCallback(
+    () =>
+      fetch("/api/config")
+        .then((r) => r.json())
+        .then(setConfig)
+        .catch(() => {}),
+    [],
+  );
+
   useEffect(() => {
-    fetch("/api/config")
-      .then((r) => r.json())
-      .then(setConfig)
-      .catch(() => {});
+    reloadConfig();
 
     const es = new EventSource("/stream");
     es.onopen = () => setConnected(true);
@@ -44,12 +50,12 @@ export function TelemetryProvider({ children }) {
     };
 
     return () => es.close();
-  }, []);
+  }, [reloadConfig]);
 
   const getHistory = useCallback((id) => historyRef.current[id] ?? [], []);
 
   return (
-    <TelemetryContext.Provider value={{ robots, summary, config, connected, getHistory }}>
+    <TelemetryContext.Provider value={{ robots, summary, config, connected, getHistory, reloadConfig }}>
       {children}
     </TelemetryContext.Provider>
   );

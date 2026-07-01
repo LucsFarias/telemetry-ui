@@ -6,13 +6,14 @@
 
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import RobotCard from "./RobotCard.jsx";
-import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
+import { DEFAULT_THRESHOLDS, DEFAULT_SCALES, robotName } from "./defaults.js";
 
 export default function Overview() {
   const { robots, summary, config, connected } = useTelemetry();
   const maxRobots = config?.maxRobots ?? 16;
   const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
   const scales = config?.scales ?? DEFAULT_SCALES;
+  const names = config?.names;
   const ids = Array.from({ length: maxRobots }, (_, i) => i);
 
   return (
@@ -32,7 +33,14 @@ export default function Overview() {
 
       <main className="grid">
         {ids.map((id) => (
-          <RobotCard key={id} id={id} data={robots[id]} thresholds={thresholds} scales={scales} />
+          <RobotCard
+            key={id}
+            id={id}
+            data={robots[id]}
+            thresholds={thresholds}
+            scales={scales}
+            name={robotName(names, id)}
+          />
         ))}
       </main>
     </div>
