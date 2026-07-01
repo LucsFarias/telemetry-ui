@@ -177,56 +177,45 @@ body {
   margin-top: 16px;
 }
 
-/* detail page fits within the viewport (no scrolling). The two rows share the
-   available height: the top row (hero+stats | motor charts) gets whatever is
-   left after subtracting the fixed-ish bottom row (field | control panel). */
+/* detail page fits within the viewport (no scrolling). It is a single-row 3-column
+   layout so the FIELD gets the biggest area:
+     [ info sidebar 340px | field (flex) | control 300px ]
+   The info sidebar stacks hero + stat grid + compact motor charts. Everything
+   uses min-height:0 + flex:1 so no child pushes past the viewport. */
 .detail {
   padding: 12px 16px;
   height: 100vh;
   display: grid;
-  grid-template-rows: 1fr minmax(260px, 40%);
+  grid-template-columns: minmax(320px, 350px) 1fr minmax(280px, 320px);
   gap: 12px;
   overflow: hidden;
 }
 
-/* detail body: left (hero + stats) | charts */
-.detail-body {
-  display: grid;
-  grid-template-columns: minmax(300px, 38%) 1fr;
-  gap: 16px;
-  margin-top: 0;
-  align-items: stretch;
-  min-height: 0;
-}
-.detail-bottom {
-  display: grid;
-  grid-template-columns: 1fr minmax(280px, 380px);
-  gap: 16px;
-  min-height: 0;
-}
 .detail-left {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 .detail-charts {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  flex: none;
 }
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  flex: 1;
-  min-height: 0;
+  gap: 8px;
+  flex: none;
 }
 .stat-tile {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px;
+  border-radius: 8px;
+  padding: 7px 8px 6px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -235,11 +224,12 @@ body {
 .robot-hero {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: 10px;
+  padding: 10px 12px;
+  flex: none;
 }
 .robot-hero .pattern {
   border-radius: 10px;
@@ -253,7 +243,7 @@ body {
   min-width: 0;
 }
 .hero-title {
-  font-size: 20px;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
   word-break: break-word;
@@ -264,73 +254,74 @@ body {
 .hero-status {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
-  min-height: 22px;
+  min-height: 18px;
 }
 .stat-label {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 .stat-value {
-  font-size: 24px;
+  font-size: 18px;
   font-weight: 700;
-  margin: 4px 0 2px;
+  margin: 2px 0 1px;
   line-height: 1.1;
 }
 .stat-unit {
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 400;
   color: var(--muted);
   margin-left: 3px;
 }
 .stat-sub {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
 }
 .spark {
   display: block;
   width: 100%;
-  height: 28px;
-  margin-top: 6px;
+  height: 20px;
+  margin-top: 4px;
 }
 .charts-placeholder {
   background: var(--panel);
   border: 1px dashed var(--border);
-  border-radius: 12px;
-  padding: 24px;
+  border-radius: 10px;
+  padding: 12px;
   color: var(--muted);
-  min-height: 320px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-@media (max-width: 1000px) {
-  .detail-body {
-    grid-template-columns: 1fr;
+@media (max-width: 1100px) {
+  .detail {
+    grid-template-columns: minmax(260px, 300px) 1fr minmax(240px, 280px);
   }
 }
 
-/* per-motor charts */
+/* per-motor charts (compact — sidebar column, capped so charts don't dominate) */
 .motor-charts {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
-  gap: 12px;
-  flex: 1;
-  min-height: 0;
+  gap: 6px;
+  flex: none;
+  height: 240px;
 }
 .chart-card {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px;
+  border-radius: 8px;
+  padding: 5px 7px 6px;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
 }
 .chart-card.critical {
   border-color: rgba(228, 72, 74, 0.5);
@@ -341,20 +332,24 @@ body {
 .chart-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
+  gap: 6px;
+  margin-bottom: 2px;
 }
 .chart-title {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 11px;
 }
 .chart-metric {
   margin-left: auto;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .chart-warn {
   color: var(--yellow);
+  font-size: 11px;
 }
 .chart-warn.critical {
   color: var(--red);
@@ -362,7 +357,7 @@ body {
 .linechart {
   position: relative;
   flex: 1;
-  min-height: 60px;
+  min-height: 40px;
 }
 .linechart-svg {
   width: 100%;
@@ -392,8 +387,12 @@ body {
   position: absolute;
   top: 2px;
   right: 4px;
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(23, 25, 34, 0.72);
+  backdrop-filter: blur(2px);
 }
 .chart-dots {
   display: flex;
@@ -405,8 +404,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex: none;
 }
 .chart-nav-mid {
   display: flex;
@@ -419,7 +419,7 @@ body {
 }
 .chart-nav-label {
   color: var(--text);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: capitalize;
 }
@@ -427,13 +427,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--panel);
   color: var(--text);
-  font-size: 20px;
+  font-size: 16px;
   line-height: 1;
   cursor: pointer;
   padding: 0;
@@ -917,11 +917,12 @@ body {
 .field-view {
   position: relative;
   width: 100%;
-  flex: 1;
-  min-height: 0;
+  aspect-ratio: 1.4545;   /* full SSL field with boundary: 9600 / 6600 */
+  max-height: 100%;
   background: #0b0f14;
   border-radius: 8px;
   overflow: hidden;
+  align-self: center;     /* center vertically inside .field-panel */
 }
 .field-svg {
   width: 100%;

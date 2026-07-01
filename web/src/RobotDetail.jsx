@@ -50,99 +50,90 @@ export default function RobotDetail() {
 
   return (
     <div className="detail">
-      <div className="detail-body">
-        <div className="detail-left">
-          {/*
-            Hero pattern size is tuned so the left column (hero + stat grid)
-            matches the height of the right column (.detail-charts: metric-nav
-            header + 2×2 motor charts). If you change the right column's height
-            (e.g. add/remove a chart row or the nav header), re-tune this size
-            so both columns stay the same height. Keep this comment.
-          */}
-          <div className="robot-hero">
-            <RobotPattern id={rid} size={100} />
-            <div className="hero-info">
-              <div className="hero-title">
-                <span className="hero-id">#{rid}</span> - {config?.names?.[rid] || `Robot ${rid}`}
-              </div>
-              <div className="hero-status">
-                <span className={`online-pill ${online ? "on" : "off"}`}>
-                  <span className={`dot ${online ? "on" : "off"}`} />
-                  {online ? "ONLINE" : "OFFLINE"}
+      <div className="detail-left">
+        <div className="robot-hero">
+          <RobotPattern id={rid} size={64} />
+          <div className="hero-info">
+            <div className="hero-title">
+              <span className="hero-id">#{rid}</span> - {config?.names?.[rid] || `Robot ${rid}`}
+            </div>
+            <div className="hero-status">
+              <span className={`online-pill ${online ? "on" : "off"}`}>
+                <span className={`dot ${online ? "on" : "off"}`} />
+                {online ? "ONLINE" : "OFFLINE"}
+              </span>
+              {online && data.alerts.length > 0 ? (
+                <span className={`detail-status ${st}`}>{STATUS_LABEL[st]}</span>
+              ) : null}
+              {!online ? (
+                <span className="detail-age">
+                  {data ? `last seen ${formatAge(data.ageMs)} ago` : "never seen"}
                 </span>
-                {online && data.alerts.length > 0 ? (
-                  <span className={`detail-status ${st}`}>{STATUS_LABEL[st]}</span>
-                ) : null}
-                {!online ? (
-                  <span className="detail-age">
-                    {data ? `last seen ${formatAge(data.ageMs)} ago` : "never seen"}
-                  </span>
-                ) : null}
-              </div>
+              ) : null}
             </div>
           </div>
-
-          {data ? (
-            <div className="stat-grid">
-              <StatTile
-                label={`${data.battery <= t.batteryWarn ? "🪫" : "🔋"} Battery`}
-                value={data.battery.toFixed(2)}
-                unit="V"
-                sub={`${Math.round(clamp((data.battery - sc.batteryEmpty) / (sc.batteryFull - sc.batteryEmpty), 0, 1) * 100)}%`}
-                color={batteryColor(data.battery, t)}
-                spark={series((r) => r.battery)}
-              />
-              <StatTile
-                label={<><span className="bolt">⚡</span> Charge</>}
-                value={data.kickLoad.toFixed(0)}
-                unit="%"
-                sub={data.kickLoad >= t.capacityCritical ? "charged" : data.kickLoad >= t.capacityWarn ? "charging" : "discharged"}
-                color={capacityColor(data.kickLoad, t)}
-                spark={series((r) => r.kickLoad)}
-                sparkColor={capacityColor(data.kickLoad, t)}
-              />
-              <StatTile
-                label="IR Ball"
-                value={<span className={`ir-light ${data.irBall ? "on" : "off"}`}>💡</span>}
-                sub={data.irBall ? "detected" : "none"}
-                spark={series((r) => (r.irBall ? 1 : 0))}
-                sparkColor="#33c46a"
-                sparkStep
-                sparkMin={0}
-                sparkMax={1}
-              />
-
-              <StatTile
-                label="Vx"
-                value={data.vx.toFixed(1)}
-                unit="m/s"
-                sub={dirLabel(data.vx, "forward", "backward")}
-                color={Math.abs(data.vx) > sc.bodySpeedMax ? "#e4484a" : undefined}
-                spark={series((r) => r.vx)}
-                sparkColor={CYAN}
-              />
-              <StatTile
-                label="Vy"
-                value={data.vy.toFixed(1)}
-                unit="m/s"
-                sub={dirLabel(data.vy, "left", "right")}
-                color={Math.abs(data.vy) > sc.bodySpeedMax ? "#e4484a" : undefined}
-                spark={series((r) => r.vy)}
-                sparkColor={CYAN}
-              />
-              <StatTile
-                label="W"
-                value={data.w.toFixed(1)}
-                unit="rad/s"
-                sub={dirLabel(data.w, "counterclockwise", "clockwise")}
-                spark={series((r) => r.w)}
-                sparkColor={CYAN}
-              />
-            </div>
-          ) : (
-            <div className="charts-placeholder">no data for robot {rid}</div>
-          )}
         </div>
+
+        {data ? (
+          <div className="stat-grid">
+            <StatTile
+              label={`${data.battery <= t.batteryWarn ? "🪫" : "🔋"} Battery`}
+              value={data.battery.toFixed(2)}
+              unit="V"
+              sub={`${Math.round(clamp((data.battery - sc.batteryEmpty) / (sc.batteryFull - sc.batteryEmpty), 0, 1) * 100)}%`}
+              color={batteryColor(data.battery, t)}
+              spark={series((r) => r.battery)}
+            />
+            <StatTile
+              label={<><span className="bolt">⚡</span> Charge</>}
+              value={data.kickLoad.toFixed(0)}
+              unit="%"
+              sub={data.kickLoad >= t.capacityCritical ? "charged" : data.kickLoad >= t.capacityWarn ? "charging" : "discharged"}
+              color={capacityColor(data.kickLoad, t)}
+              spark={series((r) => r.kickLoad)}
+              sparkColor={capacityColor(data.kickLoad, t)}
+            />
+            <StatTile
+              label="IR Ball"
+              value={<span className={`ir-light ${data.irBall ? "on" : "off"}`}>💡</span>}
+              sub={data.irBall ? "detected" : "none"}
+              spark={series((r) => (r.irBall ? 1 : 0))}
+              sparkColor="#33c46a"
+              sparkStep
+              sparkMin={0}
+              sparkMax={1}
+            />
+
+            <StatTile
+              label="Vx"
+              value={data.vx.toFixed(1)}
+              unit="m/s"
+              sub={dirLabel(data.vx, "forward", "backward")}
+              color={Math.abs(data.vx) > sc.bodySpeedMax ? "#e4484a" : undefined}
+              spark={series((r) => r.vx)}
+              sparkColor={CYAN}
+            />
+            <StatTile
+              label="Vy"
+              value={data.vy.toFixed(1)}
+              unit="m/s"
+              sub={dirLabel(data.vy, "left", "right")}
+              color={Math.abs(data.vy) > sc.bodySpeedMax ? "#e4484a" : undefined}
+              spark={series((r) => r.vy)}
+              sparkColor={CYAN}
+            />
+            <StatTile
+              label="W"
+              value={data.w.toFixed(1)}
+              unit="rad/s"
+              sub={dirLabel(data.w, "counterclockwise", "clockwise")}
+              spark={series((r) => r.w)}
+              sparkColor={CYAN}
+            />
+          </div>
+        ) : (
+          <div className="charts-placeholder">no data for robot {rid}</div>
+        )}
 
         <div className="detail-charts">
           <div className="motor-charts-head">
@@ -171,31 +162,29 @@ export default function RobotDetail() {
         </div>
       </div>
 
-      <div className="detail-bottom">
-        <div className="field-panel">
-          <div className="field-head">
-            <span className="field-title">Field view</span>
-            <span className="field-meta">
-              <span className={`online-pill ${field?.online ? "on" : "off"}`}>
-                <span className={`dot ${field?.online ? "on" : "off"}`} />
-                {field?.online ? "SSL-VISION LIVE" : "NO VISION"}
-              </span>
-              <span className="field-legend">
-                <span className="swatch blue" /> blue
-                <span className="swatch yellow" /> yellow
-                <span className="swatch ball" /> ball
-              </span>
+      <div className="field-panel">
+        <div className="field-head">
+          <span className="field-title">Field view</span>
+          <span className="field-meta">
+            <span className={`online-pill ${field?.online ? "on" : "off"}`}>
+              <span className={`dot ${field?.online ? "on" : "off"}`} />
+              {field?.online ? "SSL-VISION LIVE" : "NO VISION"}
             </span>
-          </div>
-          <FieldView field={field} team={config?.team ?? "blue"} highlightId={rid} />
+            <span className="field-legend">
+              <span className="swatch blue" /> blue
+              <span className="swatch yellow" /> yellow
+              <span className="swatch ball" /> ball
+            </span>
+          </span>
         </div>
-
-        <ControlPanel
-          robotId={rid}
-          robotName={config?.names?.[rid]}
-          robotOnline={online}
-        />
+        <FieldView field={field} team={config?.team ?? "blue"} highlightId={rid} />
       </div>
+
+      <ControlPanel
+        robotId={rid}
+        robotName={config?.names?.[rid]}
+        robotOnline={online}
+      />
     </div>
   );
 }
