@@ -210,15 +210,21 @@ body {
   gap: 6px;
   min-width: 0;
 }
+.hero-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  word-break: break-word;
+}
 .hero-id {
   color: var(--muted);
-  font-size: 13px;
 }
-.hero-name {
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.15;
-  word-break: break-word;
+.hero-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 22px;
 }
 .stat-grid {
   display: grid;

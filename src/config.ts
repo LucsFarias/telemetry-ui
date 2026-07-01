@@ -9,7 +9,8 @@
 export const MULTICAST_GROUP = "224.0.1.99";
 export const RECEIVE_PORT = 19903;
 
-// a robot is considered offline if no packet arrived within this window
+// robots report ~1 Hz; consider a robot offline only after 2s of silence
+// (tolerates one missed packet)
 export const STALE_MS = 2000;
 
 // http / streaming
