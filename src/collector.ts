@@ -18,6 +18,7 @@ import { RobotRegistry, type RobotView } from "./registry";
 import { FieldRegistry, type FieldSnapshot } from "./field";
 import { GcRegistry, type GcSnapshot } from "./gc";
 import { CommandSender } from "./sender";
+import { Recorder, REC_TYPE } from "./recorder";
 import { getSettings, onSettingsChange, networkChanged, type Endpoint } from "./settings";
 
 export interface Summary {
@@ -42,6 +43,7 @@ export class Collector {
   private readonly VisionWrapper = loadVisionWrapperType();
   private readonly Referee = loadRefereeType();
   private readonly commander = new CommandSender();
+  private readonly recorder = new Recorder();
 
   private telemetryReceiver: MulticastReceiver | null = null;
   private visionReceiver: MulticastReceiver | null = null;
@@ -72,6 +74,7 @@ export class Collector {
   private async openTelemetry(ep: Endpoint): Promise<MulticastReceiver> {
     const rx = new MulticastReceiver(ep.group, ep.port);
     this.localIp = await rx.open((data) => {
+      this.recorder.append(REC_TYPE.feedback, data);
       try {
         const snapshot = parseFeedback(this.Feedback, data);
         this.registry.ingest(snapshot, evaluateAlerts(snapshot));
@@ -87,6 +90,7 @@ export class Collector {
     const rx = new MulticastReceiver(ep.group, ep.port);
     try {
       await rx.open((data) => {
+        this.recorder.append(REC_TYPE.vision, data);
         try {
           const msg = this.VisionWrapper.decode(data);
           const pkt = this.VisionWrapper.toObject(msg, { defaults: true });
@@ -106,6 +110,7 @@ export class Collector {
     const rx = new MulticastReceiver(ep.group, ep.port);
     try {
       await rx.open((data) => {
+        this.recorder.append(REC_TYPE.referee, data);
         try {
           const msg = this.Referee.decode(data);
           // enums as string so the UI shows readable stage/command names
@@ -153,6 +158,7 @@ export class Collector {
     try { this.visionReceiver?.close(); } catch { /* ignore */ }
     try { this.gcReceiver?.close(); } catch { /* ignore */ }
     this.commander.stop();
+    try { this.recorder.stop(); } catch { /* ignore */ }
   }
 
   view(): RobotView[] {
@@ -169,6 +175,10 @@ export class Collector {
 
   get commands(): CommandSender {
     return this.commander;
+  }
+
+  get record(): Recorder {
+    return this.recorder;
   }
 
   summary(): Summary {

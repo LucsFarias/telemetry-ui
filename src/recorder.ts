@@ -1,0 +1,196 @@
+/**
+ * recorder.ts
+ * Writes an ssl-go-tools compatible log file that mixes SSL vision + referee
+ * packets with our custom robot Feedback stream. Sourced by Collector taps
+ * so every packet we ingest also gets appended to the current file (when a
+ * recording is running).
+ *
+ * File format (identical to https://github.com/RoboCup-SSL/ssl-go-tools
+ * `pkg/ssl_logfile/ssl_logfile.go`, big-endian):
+ *
+ *   Header:
+ *     char[12]  "SSL_LOG_FILE"
+ *     int32     version = 1
+ *
+ *   Record (repeated):
+ *     int64     timestamp_ns (unix nanoseconds when the packet was seen)
+ *     int32     type
+ *                 1 = SSL vision (SSL_WrapperPacket)
+ *                 2 = SSL referee (Referee)
+ *                 4 = robot Feedback  ← telemetry-ui extension; ssl-go-tools
+ *                                       will skip this record type
+ *     int32     message_size
+ *     byte[]    payload (opaque protobuf bytes)
+ *
+ * Recordings live in `logs/`, one file per session named
+ * `<start-iso>_<name>.rlog`. Files rotate on stop().
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const LOGS_DIR = path.resolve(here, "../logs");
+
+export const REC_TYPE = {
+  vision: 1,
+  referee: 2,
+  feedback: 4,
+} as const;
+export type RecType = (typeof REC_TYPE)[keyof typeof REC_TYPE];
+
+const HEADER_MAGIC = Buffer.from("SSL_LOG_FILE", "utf8"); // 12 bytes
+const HEADER_VERSION = 1;
+
+export interface RecorderStatus {
+  recording: boolean;
+  id: string | null;      // filename base (without .rlog)
+  name: string;
+  path: string | null;
+  startedAt: number;      // unix ms
+  durationMs: number;
+  bytes: number;
+  packets: { vision: number; referee: number; feedback: number };
+}
+
+export class Recorder {
+  private fd: number | null = null;
+  private id: string | null = null;
+  private name = "";
+  private filePath: string | null = null;
+  private startedAt = 0;
+  private bytes = 0;
+  private counts = { vision: 0, referee: 0, feedback: 0 };
+
+  isRecording(): boolean {
+    return this.fd !== null;
+  }
+
+  start(name?: string): RecorderStatus {
+    if (this.fd !== null) return this.status();
+    fs.mkdirSync(LOGS_DIR, { recursive: true });
+
+    this.startedAt = Date.now();
+    const iso = new Date(this.startedAt).toISOString().replace(/[:.]/g, "-");
+    const safeName = (name || "session").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 40);
+    this.id = `${iso}_${safeName}`;
+    this.name = name || "session";
+    this.filePath = path.join(LOGS_DIR, `${this.id}.rlog`);
+    this.bytes = 0;
+    this.counts = { vision: 0, referee: 0, feedback: 0 };
+
+    this.fd = fs.openSync(this.filePath, "w");
+    const header = Buffer.alloc(12 + 4);
+    HEADER_MAGIC.copy(header, 0);
+    header.writeInt32BE(HEADER_VERSION, 12);
+    fs.writeSync(this.fd, header, 0, header.length);
+    this.bytes += header.length;
+
+    console.log(`recording started -> ${this.filePath}`);
+    return this.status();
+  }
+
+  stop(): RecorderStatus {
+    const s = this.status();
+    if (this.fd !== null) {
+      try { fs.closeSync(this.fd); } catch { /* ignore */ }
+      console.log(`recording stopped: ${s.durationMs}ms ${s.bytes}B  vision=${s.packets.vision} ref=${s.packets.referee} fb=${s.packets.feedback}`);
+    }
+    this.fd = null;
+    this.id = null;
+    this.filePath = null;
+    return { ...s, recording: false };
+  }
+
+  /** Append one packet — no-op unless a recording is active. */
+  append(type: RecType, payload: Buffer): void {
+    if (this.fd === null) return;
+    const header = Buffer.alloc(8 + 4 + 4);
+    const ns = BigInt(Date.now()) * 1_000_000n + BigInt(process.hrtime.bigint() % 1_000_000n);
+    header.writeBigInt64BE(ns, 0);
+    header.writeInt32BE(type, 8);
+    header.writeInt32BE(payload.length, 12);
+    try {
+      fs.writeSync(this.fd, header, 0, header.length);
+      fs.writeSync(this.fd, payload, 0, payload.length);
+    } catch (e) {
+      console.error("recorder write error:", (e as Error).message);
+      this.stop();
+      return;
+    }
+    this.bytes += header.length + payload.length;
+    if (type === REC_TYPE.vision) this.counts.vision++;
+    else if (type === REC_TYPE.referee) this.counts.referee++;
+    else if (type === REC_TYPE.feedback) this.counts.feedback++;
+  }
+
+  status(): RecorderStatus {
+    return {
+      recording: this.fd !== null,
+      id: this.id,
+      name: this.name,
+      path: this.filePath,
+      startedAt: this.startedAt,
+      durationMs: this.startedAt ? Date.now() - this.startedAt : 0,
+      bytes: this.bytes,
+      packets: { ...this.counts },
+    };
+  }
+}
+
+export interface LogFileInfo {
+  id: string;        // filename without .rlog
+  name: string;
+  path: string;
+  bytes: number;
+  createdAt: number; // unix ms
+}
+
+/** Lists everything currently in the logs directory (best-effort). */
+export function listLogs(): LogFileInfo[] {
+  try {
+    if (!fs.existsSync(LOGS_DIR)) return [];
+    const entries = fs.readdirSync(LOGS_DIR);
+    const out: LogFileInfo[] = [];
+    for (const f of entries) {
+      if (!f.endsWith(".rlog")) continue;
+      const p = path.join(LOGS_DIR, f);
+      const st = fs.statSync(p);
+      const id = f.replace(/\.rlog$/, "");
+      // pull name back out (part after the timestamp we wrote at start)
+      const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
+      const name = m ? m[2] : id;
+      out.push({
+        id,
+        name,
+        path: p,
+        bytes: st.size,
+        createdAt: st.birthtime ? st.birthtime.getTime() : st.mtime.getTime(),
+      });
+    }
+    out.sort((a, b) => b.createdAt - a.createdAt);
+    return out;
+  } catch (e) {
+    console.error("listLogs error:", (e as Error).message);
+    return [];
+  }
+}
+
+export function logPath(id: string): string | null {
+  const safe = id.replace(/[^A-Za-z0-9_.-]/g, "");
+  if (safe !== id) return null;
+  const p = path.join(LOGS_DIR, `${id}.rlog`);
+  return fs.existsSync(p) ? p : null;
+}
+
+export function deleteLog(id: string): boolean {
+  const p = logPath(id);
+  if (!p) return false;
+  try {
+    fs.unlinkSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+}

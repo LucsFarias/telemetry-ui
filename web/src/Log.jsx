@@ -1,0 +1,158 @@
+/**
+ * Log.jsx
+ * Recording + replay page. Lets the user:
+ *   - start / stop a recording of every incoming vision + referee + telemetry
+ *     packet into a .rlog file on the server (ssl-go-tools compatible).
+ *   - browse existing recordings, download them, delete them.
+ *
+ * Replay hooks (playback controls) are separate: the TopBar renders them when
+ * a replay is loaded, so recordings appear here and replays are controlled
+ * globally.
+ */
+
+import { useCallback, useEffect, useState } from "react";
+import { useTelemetry } from "./TelemetryProvider.jsx";
+import { usePageHeader } from "./PageHeaderContext.jsx";
+
+function fmtBytes(n) {
+  if (!Number.isFinite(n) || n <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  let v = n;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return `${v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+}
+function fmtDuration(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return "0s";
+  const s = Math.floor(ms / 1000);
+  const m = Math.floor(s / 60);
+  const h = Math.floor(m / 60);
+  if (h > 0) return `${h}h ${m % 60}m ${s % 60}s`;
+  if (m > 0) return `${m}m ${s % 60}s`;
+  return `${s}s`;
+}
+function fmtWhen(ts) {
+  if (!ts) return "—";
+  const d = new Date(ts);
+  return d.toLocaleString();
+}
+
+export default function Log() {
+  const { recording } = useTelemetry();
+  const [list, setList] = useState([]);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await fetch("/api/log/list");
+      setList(await r.json());
+    } catch (e) {
+      setError(`list failed: ${e.message}`);
+    }
+  }, []);
+
+  useEffect(() => { refresh(); }, [refresh]);
+  // refresh the list whenever a recording starts/stops
+  useEffect(() => { refresh(); }, [recording.active, refresh]);
+
+  const start = async () => {
+    setBusy(true); setError("");
+    try {
+      await fetch("/api/log/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim() || undefined }),
+      });
+    } catch (e) {
+      setError(`start failed: ${e.message}`);
+    } finally { setBusy(false); }
+  };
+  const stop = async () => {
+    setBusy(true); setError("");
+    try {
+      await fetch("/api/log/stop", { method: "POST" });
+    } catch (e) {
+      setError(`stop failed: ${e.message}`);
+    } finally { setBusy(false); }
+  };
+  const del = async (id) => {
+    if (!confirm(`Delete recording ${id}?`)) return;
+    try {
+      await fetch(`/api/log/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await refresh();
+    } catch (e) {
+      setError(`delete failed: ${e.message}`);
+    }
+  };
+
+  usePageHeader({
+    title: "Recordings",
+    subtitle: recording.active
+      ? <span className="rec-live">● RECORDING · {fmtDuration(recording.durationMs)} · {fmtBytes(recording.bytes)}</span>
+      : "capture and replay every vision · referee · telemetry packet",
+  });
+
+  return (
+    <div className="log-page">
+      <section className="log-card">
+        <h2>Live recording</h2>
+        <div className="log-row">
+          <input
+            type="text"
+            value={name}
+            placeholder="Session name (optional)"
+            onChange={(e) => setName(e.target.value)}
+            disabled={recording.active}
+          />
+          {recording.active ? (
+            <button className="btn danger" onClick={stop} disabled={busy}>■ Stop</button>
+          ) : (
+            <button className="btn primary" onClick={start} disabled={busy}>● Start recording</button>
+          )}
+        </div>
+        {recording.active ? (
+          <div className="log-live">
+            <span className="rec-dot" />
+            <span>{recording.name || "session"}</span>
+            <span className="log-live-time">{fmtDuration(recording.durationMs)}</span>
+            <span className="log-live-size">{fmtBytes(recording.bytes)}</span>
+          </div>
+        ) : null}
+        {error ? <div className="log-error">{error}</div> : null}
+      </section>
+
+      <section className="log-card">
+        <h2>Past recordings <span className="log-count">({list.length})</span></h2>
+        {list.length === 0 ? (
+          <div className="log-empty">No recordings yet.</div>
+        ) : (
+          <table className="log-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Started</th>
+                <th className="num">Size</th>
+                <th className="actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((f) => (
+                <tr key={f.id}>
+                  <td className="log-name" title={f.id}>{f.name}</td>
+                  <td>{fmtWhen(f.createdAt)}</td>
+                  <td className="num">{fmtBytes(f.bytes)}</td>
+                  <td className="actions">
+                    <a className="btn small" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
+                    <button className="btn small danger" onClick={() => del(f.id)}>Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}

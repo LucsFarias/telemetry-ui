@@ -40,6 +40,9 @@ export default function RobotRail() {
         })}
       </div>
 
+      <NavLink to="/log" className="rail-settings" title="Recordings & replay">
+        ⏺
+      </NavLink>
       <NavLink to="/settings" className="rail-settings" title="Settings">
         ⚙
       </NavLink>

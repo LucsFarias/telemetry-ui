@@ -17,6 +17,7 @@ import { getSettings } from "./settings";
 import { Collector } from "./collector";
 import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
+import { listLogs, logPath, deleteLog } from "./recorder";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
@@ -139,7 +140,7 @@ async function main(): Promise<void> {
     }
 
     if (url === "/api/state") {
-      sendJson(res, serializeState(collector.view(), collector.summary(), collector.fieldView(), collector.gcView()));
+      sendJson(res, serializeState(collector.view(), collector.summary(), collector.fieldView(), collector.gcView(), collector.record.status()));
       return;
     }
 
@@ -209,6 +210,55 @@ async function main(): Promise<void> {
       return;
     }
 
+    // ---- logging / recording ----
+    if (url === "/api/log/status") {
+      sendJson(res, collector.record.status());
+      return;
+    }
+
+    if (url === "/api/log/start" && req.method === "POST") {
+      try {
+        const body = (await readJsonBody(req)) as { name?: string };
+        const s = collector.record.start(body?.name);
+        sendJson(res, s);
+      } catch {
+        sendJson(res, { error: "invalid body" }, 400);
+      }
+      return;
+    }
+
+    if (url === "/api/log/stop" && req.method === "POST") {
+      const s = collector.record.stop();
+      sendJson(res, s);
+      return;
+    }
+
+    if (url === "/api/log/list") {
+      sendJson(res, listLogs());
+      return;
+    }
+
+    if (url.startsWith("/api/log/download/")) {
+      const id = url.slice("/api/log/download/".length);
+      const p = logPath(id);
+      if (!p) { sendJson(res, { error: "not found" }, 404); return; }
+      res.writeHead(200, {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": `attachment; filename="${id}.rlog"`,
+        ...CORS,
+      });
+      fs.createReadStream(p).pipe(res);
+      return;
+    }
+
+    if (url.startsWith("/api/log/") && req.method === "DELETE") {
+      const id = url.slice("/api/log/".length);
+      const ok = deleteLog(id);
+      if (!ok) { sendJson(res, { error: "not found" }, 404); return; }
+      sendJson(res, { ok: true });
+      return;
+    }
+
     if (url === "/stream") {
       res.writeHead(200, {
         "Content-Type": "text/event-stream",
@@ -218,7 +268,7 @@ async function main(): Promise<void> {
       });
 
       const tick = () => {
-        const payload = serializeState(collector.view(), collector.summary(), collector.fieldView(), collector.gcView());
+        const payload = serializeState(collector.view(), collector.summary(), collector.fieldView(), collector.gcView(), collector.record.status());
         res.write(`data: ${JSON.stringify(payload)}\n\n`);
       };
       tick(); // send immediately so the client doesn't wait a full interval

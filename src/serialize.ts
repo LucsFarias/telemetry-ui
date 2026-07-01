@@ -11,6 +11,7 @@ import type { Alert } from "./types";
 import type { RobotView } from "./registry";
 import type { FieldSnapshot } from "./field";
 import type { GcSnapshot } from "./gc";
+import type { RecorderStatus } from "./recorder";
 
 export interface RobotJson {
   id: number;
@@ -37,6 +38,13 @@ export interface StateJson {
   field: FieldSnapshot;
   gameController: GcSnapshot;
   gameOn: boolean;
+  recording: {
+    active: boolean;
+    id: string | null;
+    name: string;
+    durationMs: number;
+    bytes: number;
+  };
 }
 
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -70,7 +78,13 @@ export function serializeRobot(v: RobotView): RobotJson {
   };
 }
 
-export function serializeState(views: RobotView[], summary: Summary, field: FieldSnapshot, gc: GcSnapshot): StateJson {
+export function serializeState(
+  views: RobotView[],
+  summary: Summary,
+  field: FieldSnapshot,
+  gc: GcSnapshot,
+  rec: RecorderStatus,
+): StateJson {
   return {
     ts: Date.now(),
     summary,
@@ -78,6 +92,13 @@ export function serializeState(views: RobotView[], summary: Summary, field: Fiel
     field: serializeField(field),
     gameController: gc,
     gameOn: getSettings().gameOn,
+    recording: {
+      active: rec.recording,
+      id: rec.id,
+      name: rec.name,
+      durationMs: rec.durationMs,
+      bytes: rec.bytes,
+    },
   };
 }
 
