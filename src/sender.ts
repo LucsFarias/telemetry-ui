@@ -57,6 +57,7 @@ export class CommandSender {
   private sock: dgram.Socket | null = null;
   private timer: NodeJS.Timeout | null = null;
   private packets = 0;
+  private blocked = 0;
   private group: string = "";
   private port: number = 0;
 
@@ -138,8 +139,8 @@ export class CommandSender {
     this.commands.clear();
   }
 
-  status(): { active: number; packets: number } {
-    return { active: this.commands.size, packets: this.packets };
+  status(): { active: number; packets: number; blocked: number } {
+    return { active: this.commands.size, packets: this.packets, blocked: this.blocked };
   }
 
   private tick(): void {
@@ -151,6 +152,15 @@ export class CommandSender {
       if (now - c.updatedAt > CONTROL_STALE_MS) this.commands.delete(id);
     }
     if (!this.commands.size) return;
+
+    // safety lock: while the game is on, refuse to forward robot commands.
+    // Drop the command map so a released game-on doesn't fire a stale command,
+    // and record how many packets we blocked for observability.
+    if (getSettings().gameOn) {
+      this.blocked += this.commands.size;
+      this.commands.clear();
+      return;
+    }
 
     const speeds = [...this.commands.values()].map((c) => {
       const s = {

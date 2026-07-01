@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from "react";
 import { useTelemetry } from "./TelemetryProvider.jsx";
+import { usePageHeader } from "./PageHeaderContext.jsx";
 import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
 
 const T_FIELDS = [
@@ -100,16 +101,18 @@ export default function Settings() {
   const count = Math.max(1, Math.min(64, Number(maxRobots) || 1));
   const ids = Array.from({ length: count }, (_, i) => i);
 
+  usePageHeader({
+    title: "Settings",
+    subtitle: status ? <span className="save-status">{status}</span> : "thresholds, scales, network & fleet naming",
+    right: (
+      <button className="btn" onClick={save}>
+        Save
+      </button>
+    ),
+  });
+
   return (
     <div className="settings">
-      <header className="settings-head">
-        <h1>Settings</h1>
-        <button className="btn" onClick={save}>
-          Save
-        </button>
-        <span className="save-status">{status}</span>
-      </header>
-
       <div className="settings-layout">
         <div className="settings-left">
           <section className="settings-card">

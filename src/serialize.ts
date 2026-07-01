@@ -34,6 +34,7 @@ export interface StateJson {
   summary: Summary;
   robots: RobotJson[];
   field: FieldSnapshot;
+  gameOn: boolean;
 }
 
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -73,6 +74,7 @@ export function serializeState(views: RobotView[], summary: Summary, field: Fiel
     summary,
     robots: views.map(serializeRobot),
     field: serializeField(field),
+    gameOn: getSettings().gameOn,
   };
 }
 
@@ -95,6 +97,7 @@ export function serializeConfig() {
     maxRobots: s.maxRobots,
     names: s.names,
     team: s.team,
+    gameOn: s.gameOn,
     staleMs: STALE_MS,
     network: s.network,
     // legacy aliases (kept so older UI builds don't crash)

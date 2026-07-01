@@ -25,6 +25,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTelemetry } from "./TelemetryProvider.jsx";
 
 const POST_HZ = 30;
 
@@ -52,6 +53,7 @@ async function postControl(payload) {
 }
 
 export function ControlPanel({ robotId, robotName, robotOnline }) {
+  const { gameOn } = useTelemetry();
   const [speedX, setSpeedX] = useState(1.0);     // m/s (vx magnitude)
   const [speedY, setSpeedY] = useState(1.0);     // m/s (vy magnitude)
   const [rotSpeed, setRotSpeed] = useState(2.0); // rad/s (w magnitude)
@@ -132,6 +134,7 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
 
     const down = (e) => {
       if (isEditable(e.target)) return;
+      if (gameOn) return; // controls locked while a match is in progress
 
       if (e.key === " " || e.code === "Space") {
         e.preventDefault();
@@ -194,13 +197,21 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
   // fetch is lost. Also re-push whenever charge/dribbler/kickStrength change so
   // toggles take effect right away.
   useEffect(() => {
-    if (!active) return;
+    if (!active || gameOn) return;
     sendNow();
     const t = setInterval(() => {
-      if (activeRef.current) sendNow();
+      if (activeRef.current && !gameOn) sendNow();
     }, Math.round(1000 / POST_HZ));
     return () => clearInterval(t);
-  }, [active, pressed, charge, dribbler, kickStrength, sendNow]);
+  }, [active, pressed, charge, dribbler, kickStrength, sendNow, gameOn]);
+
+  // when the game switches ON, disarm and force-clear this robot's command
+  useEffect(() => {
+    if (!gameOn) return;
+    setActive(false);
+    setPressed(new Set());
+    postControl({ id: robotId, vx: 0, vy: 0, w: 0, charge: false, dribbler: false, active: false });
+  }, [gameOn, robotId]);
 
   // on unmount (route change), stop the robot for safety
   useEffect(() => {
@@ -211,8 +222,8 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
 
   const v = computeVelocity();
   const anyKey = pressed.size > 0;
-  const statusLabel = !active ? "IDLE" : anyKey ? "DRIVING" : "ARMED";
-  const statusClass = !active ? "idle" : anyKey ? "driving" : "armed";
+  const statusLabel = gameOn ? "LOCKED" : !active ? "IDLE" : anyKey ? "DRIVING" : "ARMED";
+  const statusClass = gameOn ? "locked" : !active ? "idle" : anyKey ? "driving" : "armed";
 
   const num = (n) => (n >= 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
 
@@ -221,7 +232,12 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
   );
 
   return (
-    <div className="control-panel">
+    <div className={`control-panel ${gameOn ? "locked" : ""}`}>
+      {gameOn ? (
+        <div className="control-lock-overlay" title="Robot control is disabled while the game is on">
+          🔒 GAME ON — controls locked
+        </div>
+      ) : null}
       <div className="control-head">
         <span className="field-title">Control</span>
         <span className={`control-pill ${statusClass}`}>{statusLabel}</span>

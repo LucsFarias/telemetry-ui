@@ -5,9 +5,10 @@
  * Phase 4 fills the charts region on the right.
  */
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
+import { usePageHeader } from "./PageHeaderContext.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
 import { StatTile } from "./StatTile.jsx";
 import { MotorChartCard, buildMetrics } from "./MotorChartCard.jsx";
@@ -48,32 +49,41 @@ export default function RobotDetail() {
   const prevMetric = () => setPage((p) => (p - 1 + metrics.length) % metrics.length);
   const nextMetric = () => setPage((p) => (p + 1) % metrics.length);
 
+  // The TopBar carries the robot's identity (id, name, status) so every page
+  // has the same shape: title on the left, status pills on the right.
+  const nameStr = config?.names?.[rid] || `Robot ${rid}`;
+  const titleNode = useMemo(
+    () => (
+      <span className="detail-header-title">
+        <RobotPattern id={rid} size={28} />
+        <span className="detail-header-name">
+          <span className="hero-id">#{rid}</span> — {nameStr}
+        </span>
+      </span>
+    ),
+    [rid, nameStr],
+  );
+  const rightNode = (
+    <>
+      <span className={`online-pill ${online ? "on" : "off"}`}>
+        <span className={`dot ${online ? "on" : "off"}`} />
+        {online ? "ONLINE" : "OFFLINE"}
+      </span>
+      {online && data && data.alerts.length > 0 ? (
+        <span className={`detail-status ${st}`}>{STATUS_LABEL[st]}</span>
+      ) : null}
+      {!online ? (
+        <span className="detail-age">
+          {data ? `last seen ${formatAge(data.ageMs)} ago` : "never seen"}
+        </span>
+      ) : null}
+    </>
+  );
+  usePageHeader({ title: titleNode, right: rightNode });
+
   return (
     <div className="detail">
       <div className="detail-left">
-        <div className="robot-hero">
-          <RobotPattern id={rid} size={64} />
-          <div className="hero-info">
-            <div className="hero-title">
-              <span className="hero-id">#{rid}</span> - {config?.names?.[rid] || `Robot ${rid}`}
-            </div>
-            <div className="hero-status">
-              <span className={`online-pill ${online ? "on" : "off"}`}>
-                <span className={`dot ${online ? "on" : "off"}`} />
-                {online ? "ONLINE" : "OFFLINE"}
-              </span>
-              {online && data.alerts.length > 0 ? (
-                <span className={`detail-status ${st}`}>{STATUS_LABEL[st]}</span>
-              ) : null}
-              {!online ? (
-                <span className="detail-age">
-                  {data ? `last seen ${formatAge(data.ageMs)} ago` : "never seen"}
-                </span>
-              ) : null}
-            </div>
-          </div>
-        </div>
-
         {data ? (
           <div className="stat-grid">
             <StatTile
@@ -159,6 +169,27 @@ export default function RobotDetail() {
               <MotorChartCard key={m} motor={m} hist={hist} metric={metric} />
             ))}
           </div>
+        </div>
+
+        <div className="warnings-panel">
+          <div className="warnings-head">
+            <span className="warnings-title">Warnings</span>
+            {data && data.alerts.length > 0 ? (
+              <span className={`warnings-count ${st}`}>{data.alerts.length}</span>
+            ) : null}
+          </div>
+          {data && data.alerts.length > 0 ? (
+            <ul className="warnings-list">
+              {data.alerts.map((a, i) => (
+                <li key={i} className={a.level}>
+                  <span className="warn-icon">{a.level === "critical" ? "🔴" : "🟡"}</span>
+                  <span className="warn-msg">{a.message}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="warnings-empty">no warnings</div>
+          )}
         </div>
       </div>
 

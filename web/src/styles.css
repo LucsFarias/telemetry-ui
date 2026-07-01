@@ -33,6 +33,9 @@ body {
 .shell-main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .rail {
@@ -184,7 +187,8 @@ body {
    uses min-height:0 + flex:1 so no child pushes past the viewport. */
 .detail {
   padding: 12px 16px;
-  height: 100vh;
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(320px, 350px) 1fr minmax(280px, 320px);
   gap: 12px;
@@ -460,29 +464,106 @@ body {
 }
 
 /* top bar */
+/* app-wide top bar (fixed) — content depends on current page via PageHeader */
 .topbar {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 12px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 14px;
+  background: var(--panel);
+  flex: none;
+  min-height: 52px;
 }
-
-.topbar h1 {
+.topbar-left {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.topbar-title {
   font-size: 16px;
-  margin: 0;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-subtitle {
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.topbar-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.game-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
   letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: background 0.1s, border-color 0.1s;
+}
+.game-toggle .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.game-toggle.on {
+  background: rgba(228, 72, 74, 0.20);
+  border-color: rgba(228, 72, 74, 0.65);
+  color: #ffb0b1;
+}
+.game-toggle.on .dot {
+  background: var(--red);
+  box-shadow: 0 0 8px rgba(228, 72, 74, 0.85);
+}
+.game-toggle.off {
+  color: var(--muted);
+}
+.game-toggle.off .dot {
+  background: var(--green);
+  box-shadow: 0 0 6px rgba(51, 196, 106, 0.55);
 }
 
+.shell-content {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* legacy .stats block from old inline topbar — kept in case any page still uses it */
 .stats {
   display: flex;
   align-items: center;
   gap: 14px;
   color: var(--muted);
 }
-
 .stats b {
   color: var(--text);
 }
@@ -1216,4 +1297,125 @@ body {
 }
 .net-port-solo {
   margin-left: auto;
+}
+
+/* robot detail: header (in the app-wide TopBar) */
+.detail-header-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.detail-header-title .pattern {
+  border-radius: 6px;
+  flex: none;
+}
+.detail-header-name {
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.detail-header-name .hero-id {
+  color: var(--muted);
+}
+
+/* warnings panel (sidebar, below motor charts) */
+.warnings-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.warnings-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.warnings-title {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.warnings-count {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--panel-2);
+  color: var(--text);
+}
+.warnings-count.warn {
+  background: rgba(224, 169, 46, 0.22);
+  color: var(--yellow);
+}
+.warnings-count.critical {
+  background: rgba(228, 72, 74, 0.22);
+  color: var(--red);
+}
+.warnings-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.warnings-list li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.warnings-list li.warn {
+  background: rgba(224, 169, 46, 0.10);
+  color: var(--yellow);
+}
+.warnings-list li.critical {
+  background: rgba(228, 72, 74, 0.14);
+  color: var(--red);
+}
+.warn-icon { flex: none; font-size: 11px; }
+.warn-msg { flex: 1; min-width: 0; word-break: break-word; }
+.warnings-empty {
+  color: var(--muted);
+  font-size: 11px;
+  font-style: italic;
+  padding: 2px 4px;
+}
+
+/* control-panel: game-on lock */
+.control-panel.locked > *:not(.control-lock-overlay) {
+  opacity: 0.35;
+  filter: grayscale(0.4);
+  pointer-events: none;
+}
+.control-lock-overlay {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(228, 72, 74, 0.20);
+  color: #ffb0b1;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-align: center;
+  z-index: 2;
+  margin: -4px -4px 6px;
+  pointer-events: auto;
+  opacity: 1 !important;
+  filter: none !important;
+}
+.control-pill.locked {
+  background: rgba(228, 72, 74, 0.20);
+  color: #ffb0b1;
 }

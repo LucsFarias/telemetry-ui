@@ -15,6 +15,7 @@ export function TelemetryProvider({ children }) {
   const [robots, setRobots] = useState({}); // { [id]: robotJson }
   const [summary, setSummary] = useState({ packets: 0, errors: 0, robots: 0, online: 0 });
   const [field, setField] = useState(null); // SSL-Vision field snapshot
+  const [gameOn, setGameOn] = useState(false); // when true, controls are locked
   const [config, setConfig] = useState(null);
   const [connected, setConnected] = useState(false);
 
@@ -48,6 +49,7 @@ export function TelemetryProvider({ children }) {
       setRobots(byId);
       setSummary(state.summary);
       setField(state.field ?? null);
+      setGameOn(!!state.gameOn);
       setConnected(true);
     };
 
@@ -56,8 +58,23 @@ export function TelemetryProvider({ children }) {
 
   const getHistory = useCallback((id) => historyRef.current[id] ?? [], []);
 
+  const setGameOnRemote = useCallback(async (next) => {
+    // optimistic: flip the UI immediately, then reconcile via /api/config
+    setGameOn(next);
+    try {
+      await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gameOn: !!next }),
+      });
+      await reloadConfig();
+    } catch {
+      /* the next SSE tick will restore truth if the POST failed */
+    }
+  }, [reloadConfig]);
+
   return (
-    <TelemetryContext.Provider value={{ robots, summary, field, config, connected, getHistory, reloadConfig }}>
+    <TelemetryContext.Provider value={{ robots, summary, field, gameOn, setGameOn: setGameOnRemote, config, connected, getHistory, reloadConfig }}>
       {children}
     </TelemetryContext.Provider>
   );

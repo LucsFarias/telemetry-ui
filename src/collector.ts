@@ -27,6 +27,7 @@ export interface Summary {
   visionOnline: boolean;
   controlActive: number;
   controlPackets: number;
+  controlBlocked: number;
 }
 
 export class Collector {
@@ -146,6 +147,7 @@ export class Collector {
       visionOnline: field.online,
       controlActive: cmd.active,
       controlPackets: cmd.packets,
+      controlBlocked: cmd.blocked,
     };
   }
 

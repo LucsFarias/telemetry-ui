@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { TelemetryProvider } from "./TelemetryProvider.jsx";
+import { PageHeaderProvider } from "./PageHeaderContext.jsx";
 import AppShell from "./AppShell.jsx";
 import Overview from "./Overview.jsx";
 import RobotDetail from "./RobotDetail.jsx";
@@ -11,16 +12,18 @@ import "./styles.css";
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <TelemetryProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route path="/" element={<Overview />} />
-            <Route path="/robot/:id" element={<RobotDetail />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <PageHeaderProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/" element={<Overview />} />
+              <Route path="/robot/:id" element={<RobotDetail />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </PageHeaderProvider>
     </TelemetryProvider>
   </StrictMode>,
 );

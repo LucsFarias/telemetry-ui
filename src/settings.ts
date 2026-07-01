@@ -64,6 +64,7 @@ export interface Settings {
   names: Record<string, string>;
   team: TeamColor; // which team's robots (on the vision field) are "ours"
   network: Network;
+  gameOn: boolean; // when true, backend refuses to forward robot control commands
 }
 
 const DEFAULT_NAMES: Record<string, string> = {
@@ -94,6 +95,7 @@ function defaults(): Settings {
       control:   { group: CONTROL_GROUP,   port: CONTROL_PORT },
       httpPort:  HTTP_PORT,
     },
+    gameOn: false,
   };
 }
 
@@ -153,6 +155,7 @@ function normalize(input: Partial<Settings> | undefined, base: Settings): Settin
       control:   normEndpoint(input?.network?.control,   base.network.control),
       httpPort:  clampInt(input?.network?.httpPort, 1, 65535, base.network.httpPort),
     },
+    gameOn: typeof input?.gameOn === "boolean" ? input.gameOn : base.gameOn,
   };
 }
 
