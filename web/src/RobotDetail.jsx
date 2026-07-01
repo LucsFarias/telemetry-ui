@@ -11,6 +11,7 @@ import { useTelemetry } from "./TelemetryProvider.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
 import { StatTile } from "./StatTile.jsx";
 import { MotorChartCard, buildMetrics } from "./MotorChartCard.jsx";
+import { FieldView } from "./FieldView.jsx";
 import { robotStatus } from "./status.js";
 import { batteryColor, capacityColor, CYAN } from "./colors.js";
 import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
@@ -30,7 +31,7 @@ const formatAge = (ms) => (ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.ro
 export default function RobotDetail() {
   const { id } = useParams();
   const rid = Number(id);
-  const { robots, config, getHistory } = useTelemetry();
+  const { robots, config, getHistory, field } = useTelemetry();
   const data = robots[rid];
   const t = config?.thresholds ?? DEFAULT_THRESHOLDS;
   const sc = config?.scales ?? DEFAULT_SCALES;
@@ -167,6 +168,24 @@ export default function RobotDetail() {
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="field-panel">
+        <div className="field-head">
+          <span className="field-title">Field view</span>
+          <span className="field-meta">
+            <span className={`online-pill ${field?.online ? "on" : "off"}`}>
+              <span className={`dot ${field?.online ? "on" : "off"}`} />
+              {field?.online ? "SSL-VISION LIVE" : "NO VISION"}
+            </span>
+            <span className="field-legend">
+              <span className="swatch blue" /> blue
+              <span className="swatch yellow" /> yellow
+              <span className="swatch ball" /> ball
+            </span>
+          </span>
+        </div>
+        <FieldView field={field} team={config?.team ?? "blue"} highlightId={rid} />
       </div>
     </div>
   );

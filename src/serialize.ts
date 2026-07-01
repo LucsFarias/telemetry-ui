@@ -4,11 +4,12 @@
  * the browser. velocity/current become [m1..m4] arrays — convenient for bars.
  */
 
-import { MULTICAST_GROUP, RECEIVE_PORT, STALE_MS } from "./config";
+import { MULTICAST_GROUP, RECEIVE_PORT, STALE_MS, VISION_GROUP, VISION_PORT } from "./config";
 import { getSettings } from "./settings";
 import type { Summary } from "./collector";
 import type { Alert } from "./types";
 import type { RobotView } from "./registry";
+import type { FieldSnapshot } from "./field";
 
 export interface RobotJson {
   id: number;
@@ -32,9 +33,11 @@ export interface StateJson {
   ts: number;
   summary: Summary;
   robots: RobotJson[];
+  field: FieldSnapshot;
 }
 
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
+const r0 = (n: number): number => Math.round(n);
 
 const mg = (g: { m1: number; m2: number; m3: number; m4: number }): [number, number, number, number] => [
   r3(g.m1),
@@ -64,11 +67,23 @@ export function serializeRobot(v: RobotView): RobotJson {
   };
 }
 
-export function serializeState(views: RobotView[], summary: Summary): StateJson {
+export function serializeState(views: RobotView[], summary: Summary, field: FieldSnapshot): StateJson {
   return {
     ts: Date.now(),
     summary,
     robots: views.map(serializeRobot),
+    field: serializeField(field),
+  };
+}
+
+/** Rounds field coordinates to whole mm to keep the SSE payload small. */
+function serializeField(f: FieldSnapshot): FieldSnapshot {
+  return {
+    online: f.online,
+    ageMs: f.ageMs,
+    geometry: f.geometry,
+    robots: f.robots.map((r) => ({ ...r, x: r0(r.x), y: r0(r.y), orientation: r3(r.orientation) })),
+    ball: f.ball ? { x: r0(f.ball.x), y: r0(f.ball.y) } : null,
   };
 }
 
@@ -79,7 +94,9 @@ export function serializeConfig() {
     scales: s.scales,
     maxRobots: s.maxRobots,
     names: s.names,
+    team: s.team,
     staleMs: STALE_MS,
     multicast: { group: MULTICAST_GROUP, port: RECEIVE_PORT },
+    vision: { group: VISION_GROUP, port: VISION_PORT },
   };
 }

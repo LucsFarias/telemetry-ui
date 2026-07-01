@@ -138,7 +138,7 @@ async function main(): Promise<void> {
     }
 
     if (url === "/api/state") {
-      sendJson(res, serializeState(collector.view(), collector.summary()));
+      sendJson(res, serializeState(collector.view(), collector.summary(), collector.fieldView()));
       return;
     }
 
@@ -165,7 +165,7 @@ async function main(): Promise<void> {
       });
 
       const tick = () => {
-        const payload = serializeState(collector.view(), collector.summary());
+        const payload = serializeState(collector.view(), collector.summary(), collector.fieldView());
         res.write(`data: ${JSON.stringify(payload)}\n\n`);
       };
       tick(); // send immediately so the client doesn't wait a full interval

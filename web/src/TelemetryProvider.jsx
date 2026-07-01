@@ -14,6 +14,7 @@ const HISTORY_LEN = 300; // ~30 s at 10 Hz
 export function TelemetryProvider({ children }) {
   const [robots, setRobots] = useState({}); // { [id]: robotJson }
   const [summary, setSummary] = useState({ packets: 0, errors: 0, robots: 0, online: 0 });
+  const [field, setField] = useState(null); // SSL-Vision field snapshot
   const [config, setConfig] = useState(null);
   const [connected, setConnected] = useState(false);
 
@@ -46,6 +47,7 @@ export function TelemetryProvider({ children }) {
       }
       setRobots(byId);
       setSummary(state.summary);
+      setField(state.field ?? null);
       setConnected(true);
     };
 
@@ -55,7 +57,7 @@ export function TelemetryProvider({ children }) {
   const getHistory = useCallback((id) => historyRef.current[id] ?? [], []);
 
   return (
-    <TelemetryContext.Provider value={{ robots, summary, config, connected, getHistory, reloadConfig }}>
+    <TelemetryContext.Provider value={{ robots, summary, field, config, connected, getHistory, reloadConfig }}>
       {children}
     </TelemetryContext.Provider>
   );

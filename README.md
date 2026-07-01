@@ -3,20 +3,32 @@
 Self-contained **Node + TypeScript** monitor and **React** web UI for SSL robot
 telemetry. It listens to the same UDP multicast `Feedback` protobuf packets as the
 Python `telemetry_monitor`, decodes them, evaluates alerts, and shows up to **16 robots**
-live in the browser.
+live in the browser. It also joins the standard SSL-Vision multicast group to
+render a live top-down **field view** on the per-robot page.
 
 ```
 robot / fake_robot ──UDP multicast (raw Feedback proto, 224.0.1.99:19903)──▶
   collector (receiver → protobuf decode → alerts → registry)
     └─ HTTP + SSE server (:8080)  ──/stream JSON @10Hz──▶  React app
+
+SSL-Vision  ──UDP multicast (SSL_WrapperPacket proto, 224.5.23.2:10006)──▶
+  collector (vision receiver → protobuf decode → field registry) ──/stream──▶
 ```
 
 Two pages (client-side routing):
 - **`/` Overview** — fixed 4×4 grid of robot cards.
-- **`/robot/:id` Detail** — enlarged pattern, stat tiles (with sparklines) and live
-  per-motor line charts (current/desired speed, speed error, current, pwm).
+- **`/robot/:id` Detail** — enlarged pattern, stat tiles (with sparklines), live
+  per-motor line charts (current/desired speed, speed error, current, pwm), and
+  a full-width **field view** from SSL-Vision showing every detected robot
+  (blue & yellow) + ball, with the currently selected robot highlighted.
 A persistent left **rail** lists every robot (pattern + id, colored by status) for
 one-click navigation.
+
+The SSL-Vision `.proto` files under `proto/vision/` are vendored from
+[RoboCup-SSL/ssl-vision-client](https://github.com/RoboCup-SSL/ssl-vision-client)
+so this project has **no runtime dependency** on ssl-vision-client — telemetry-ui
+speaks the wire protocol itself. If no vision packets arrive, the field view
+simply says "waiting for SSL-Vision…" and the rest of the UI is unaffected.
 
 ## Requirements
 - Node 18+ (uses `dgram`, built-in `fetch` not needed). Tested on Node 25.
@@ -48,6 +60,9 @@ Open **http://localhost:5173**.
 python telemetry_monitor/test/fake_robot.py --robots 16 --hz 10
 # scenarios: normal | bateria_critica | sobrecorrente | alta_velocidade | caos
 python telemetry_monitor/test/fake_robot.py --robots 8 --scenario caos --hz 10
+
+# to also exercise the field view, run the fake SSL-Vision emitter in parallel:
+python telemetry_monitor/test/fake_vision.py --robots 6 --hz 30
 ```
 
 ### Console monitor (no browser)
@@ -59,11 +74,12 @@ npm run monitor      # prints the live telemetry table in the terminal
 | Port  | What |
 |-------|------|
 | 19903 | UDP multicast in (telemetry) |
+| 10006 | UDP multicast in (SSL-Vision, standard `224.5.23.2:10006`) |
 | 8080  | HTTP + SSE (API and, in prod, the UI) |
 | 5173  | Vite dev server (dev only) |
 
-> macOS note: only one process can bind UDP 19903 at a time. Stop other listeners
-> (e.g. `src/main.py`) before starting.
+> macOS note: only one process can bind each UDP port at a time (19903 for
+> telemetry, 10006 for vision). Stop other listeners before starting.
 
 ## HTTP API
 - `GET /api/state` — one-shot JSON snapshot of all robots.
@@ -74,19 +90,26 @@ npm run monitor      # prints the live telemetry table in the terminal
 ## Layout
 ```
 telemetry-ui/
-├── proto/SSLMessage.proto      # protobuf schema (source of truth)
-├── src/                        # Node/TS backend
-│   ├── config.ts   types.ts   proto.ts   parser.ts   alerts.ts
-│   ├── receiver.ts registry.ts collector.ts serialize.ts
+├── proto/
+│   ├── SSLMessage.proto            # robot Feedback proto (source of truth)
+│   └── vision/                     # vendored SSL-Vision protos (from
+│       ├── ssl_vision_wrapper.proto        #   RoboCup-SSL/ssl-vision-client)
+│       ├── ssl_vision_detection.proto
+│       └── ssl_vision_geometry.proto
+├── src/                            # Node/TS backend
+│   ├── config.ts   types.ts   proto.ts   visionProto.ts
+│   ├── parser.ts   alerts.ts   receiver.ts   registry.ts   field.ts
+│   ├── collector.ts   serialize.ts   settings.ts
 │   ├── server.ts   (npm run serve / start)
 │   └── monitor.ts  (npm run monitor)
-└── web/                        # React (Vite) frontend
+└── web/                            # React (Vite) frontend
     ├── public/standard2010_16.png   # SSL team patterns sprite (4x4, cropped)
     └── src/
         ├── main.jsx  AppShell.jsx  RobotRail.jsx  TelemetryProvider.jsx
         ├── Overview.jsx  RobotCard.jsx  Bar.jsx  RobotPattern.jsx
         ├── RobotDetail.jsx  StatTile.jsx  Sparkline.jsx
-        ├── MotorChartCard.jsx  LineChart.jsx
+        ├── MotorChartCard.jsx  LineChart.jsx  FieldView.jsx
+        ├── Settings.jsx
         └── colors.js  defaults.js  status.js  styles.css
 ```
 

@@ -5,9 +5,17 @@
  * identically to the Python one.
  */
 
-// network
+// network — robot feedback (telemetry)
 export const MULTICAST_GROUP = "224.0.1.99";
 export const RECEIVE_PORT = 19903;
+
+// network — SSL-Vision (field positions). Standard SSL multicast for
+// SSL_WrapperPacket (detection + geometry). Matches ssl-vision-client defaults.
+export const VISION_GROUP = "224.5.23.2";
+export const VISION_PORT = 10006;
+// vision detections arrive at ~30-60 Hz; drop a robot/ball from the field view
+// after this much silence, and mark the whole field feed offline.
+export const VISION_STALE_MS = 3000;
 
 // robots report ~1 Hz; consider a robot offline only after 2s of silence
 // (tolerates one missed packet)

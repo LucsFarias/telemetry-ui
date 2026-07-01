@@ -31,11 +31,14 @@ export interface Scales {
   bodySpeedMax: number;
 }
 
+export type TeamColor = "blue" | "yellow";
+
 export interface Settings {
   thresholds: Thresholds;
   scales: Scales;
   maxRobots: number;
   names: Record<string, string>;
+  team: TeamColor; // which team's robots (on the vision field) are "ours"
 }
 
 const DEFAULT_NAMES: Record<string, string> = {
@@ -59,6 +62,7 @@ function defaults(): Settings {
     scales: { ...SCALES },
     maxRobots: MAX_ROBOTS,
     names: { ...DEFAULT_NAMES },
+    team: "blue",
   };
 }
 
@@ -91,6 +95,7 @@ function normalize(input: Partial<Settings> | undefined, base: Settings): Settin
     },
     maxRobots: clampInt(input?.maxRobots, 1, 64, base.maxRobots),
     names: { ...base.names, ...(input?.names ?? {}) },
+    team: input?.team === "yellow" || input?.team === "blue" ? input.team : base.team,
   };
 }
 
