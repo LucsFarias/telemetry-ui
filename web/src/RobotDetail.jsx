@@ -24,6 +24,7 @@ const STATUS_LABEL = {
 
 const dirLabel = (v, pos, neg, dead = 0.1) => (Math.abs(v) < dead ? "—" : v > 0 ? pos : neg);
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const formatAge = (ms) => (ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60000)}m`);
 
 export default function RobotDetail() {
   const { id } = useParams();
@@ -33,6 +34,7 @@ export default function RobotDetail() {
   const t = config?.thresholds ?? DEFAULT_THRESHOLDS;
   const sc = config?.scales ?? DEFAULT_SCALES;
   const st = robotStatus(data);
+  const online = !!(data && data.online);
 
   const hist = getHistory(rid);
   const series = (pick) => hist.map((h) => pick(h.r));
@@ -42,8 +44,16 @@ export default function RobotDetail() {
       <header className="detail-head">
         <RobotPattern id={rid} size={40} />
         <h1>Robot {rid}</h1>
-        <span className={`dot ${st === "empty" || st === "offline" ? "off" : "on"}`} />
-        <span className={`detail-status ${st}`}>{STATUS_LABEL[st]}</span>
+        <span className={`online-pill ${online ? "on" : "off"}`}>
+          <span className={`dot ${online ? "on" : "off"}`} />
+          {online ? "ONLINE" : "OFFLINE"}
+        </span>
+        {online && data.alerts.length > 0 ? (
+          <span className={`detail-status ${st}`}>{STATUS_LABEL[st]}</span>
+        ) : null}
+        {!online ? (
+          <span className="detail-age">{data ? `last seen ${formatAge(data.ageMs)} ago` : "never seen"}</span>
+        ) : null}
       </header>
 
       <div className="detail-body">
@@ -63,7 +73,7 @@ export default function RobotDetail() {
                 spark={series((r) => r.battery)}
               />
               <StatTile
-                label={<><span className={`bolt ${data.kickLoad >= t.capacityWarn ? "hot" : ""}`}>⚡</span> Charge</>}
+                label={<><span className="bolt">⚡</span> Charge</>}
                 value={data.kickLoad.toFixed(0)}
                 unit="%"
                 sub={data.kickLoad >= t.capacityCritical ? "charged" : data.kickLoad >= t.capacityWarn ? "charging" : "discharged"}

@@ -68,7 +68,7 @@ function RobotCard({ id, data, thresholds: t, scales: sc }) {
             color={batteryColor(data.battery, t)}
           />
           <Bar
-            label={<span className={`bolt ${data.kickLoad >= t.capacityWarn ? "hot" : ""}`}>⚡</span>}
+            label={<span className="bolt">⚡</span>}
             value={data.kickLoad}
             max={100}
             unit="%"
