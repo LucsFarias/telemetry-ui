@@ -49,12 +49,12 @@ export function parseFeedback(
       m3: num(fb.error_m3),
       m4: num(fb.error_m4),
     },
-    // motor current (A)
+    // motor current (A) — magnitude only; direction is not meaningful here
     current: {
-      m1: num(fb.current_m1),
-      m2: num(fb.current_m2),
-      m3: num(fb.current_m3),
-      m4: num(fb.current_m4),
+      m1: Math.abs(num(fb.current_m1)),
+      m2: Math.abs(num(fb.current_m2)),
+      m3: Math.abs(num(fb.current_m3)),
+      m4: Math.abs(num(fb.current_m4)),
     },
     // pwm / command (≈ desired torque)
     pwm: {

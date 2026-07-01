@@ -2,9 +2,9 @@
  * Bar.jsx
  * Two tiny "chart" primitives built from divs (no chart library — fast for the
  * dense 16-robot grid):
- *   - Bar:       left-to-right fill (battery, kick load)
+ *   - Bar:       left-to-right fill (battery, kick load, motor current |x|)
  *   - SignedBar: center-zero fill, grows left for negative / right for positive
- *                (motor velocity & current, which are signed)
+ *                (motor velocity, which is signed)
  */
 
 export function Bar({ label, value, max, min = 0, unit = "", digits = 2, color }) {

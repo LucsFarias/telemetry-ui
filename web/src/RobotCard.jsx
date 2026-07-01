@@ -1,7 +1,7 @@
 /**
  * RobotCard.jsx
  * One robot's panel: battery + kick bars, IR ball, vx/vy/w, motor velocity and
- * current bars, and active alerts. memo'd so a card only re-renders when its own
+ * current (|x|) bars, and active alerts. memo'd so a card only re-renders when its own
  * data changes. `data` undefined => the slot has never reported (placeholder).
  */
 
@@ -12,12 +12,13 @@ import { batteryColor, capacityColor, currentColor, speedColor } from "./colors.
 
 const s1 = (n) => `${n >= 0 ? "+" : ""}${n.toFixed(1)}`;
 
-function MotorColumn({ title, values, max, unit, digits, colorFn }) {
+function MotorColumn({ title, values, max, unit, digits, colorFn, signed = true }) {
+  const BarComp = signed ? SignedBar : Bar;
   return (
     <div className="motor-col">
       <div className="section">{title}</div>
       {values.map((v, i) => (
-        <SignedBar
+        <BarComp
           key={i}
           label={`M${i + 1}`}
           value={v}
@@ -106,6 +107,7 @@ function RobotCard({ id, data, thresholds: t, scales: sc, name }) {
               unit=""
               digits={1}
               colorFn={(v) => currentColor(v, t)}
+              signed={false}
             />
           </div>
 
