@@ -1177,3 +1177,43 @@ body {
   border: none;
   padding: 0;
 }
+
+/* network section in Settings */
+.settings-hint {
+  margin: -4px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.net-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.net-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.net-note {
+  color: var(--yellow);
+  font-size: 11px;
+}
+.net-group {
+  width: 110px;
+  flex: none;
+  text-align: right;
+}
+.net-sep {
+  color: var(--muted);
+}
+.net-port {
+  width: 70px;
+  flex: none;
+  text-align: right;
+}
+.net-port-solo {
+  margin-left: auto;
+}

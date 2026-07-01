@@ -12,7 +12,8 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { HTTP_PORT, PUSH_HZ } from "./config";
+import { PUSH_HZ } from "./config";
+import { getSettings } from "./settings";
 import { Collector } from "./collector";
 import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
@@ -240,9 +241,10 @@ async function main(): Promise<void> {
     res.end("not found");
   });
 
-  server.listen(HTTP_PORT, () => {
+  const httpPort = getSettings().network.httpPort;
+  server.listen(httpPort, () => {
     const mode = fs.existsSync(DIST) ? "serving built UI" : "dev (use Vite :5173)";
-    console.log(`HTTP + SSE on http://localhost:${HTTP_PORT}  (iface ${collector.interface}) — ${mode}`);
+    console.log(`HTTP + SSE on http://localhost:${httpPort}  (iface ${collector.interface}) — ${mode}`);
     console.log(`  GET /api/state   GET /api/config   GET /stream   GET / (UI)`);
     console.log("Ctrl+C to stop");
   });

@@ -3,6 +3,9 @@
  * Shared backend pipeline: multicast receiver -> protobuf parse -> alerts ->
  * registry. Both the console monitor and the HTTP/SSE server use this so the
  * wiring lives in exactly one place.
+ *
+ * Endpoints (multicast group + port) live in mutable settings, so the collector
+ * re-binds its receivers whenever they change via POST /api/config.
  */
 
 import { loadFeedbackType } from "./proto";
@@ -13,7 +16,7 @@ import { MulticastReceiver } from "./receiver";
 import { RobotRegistry, type RobotView } from "./registry";
 import { FieldRegistry, type FieldSnapshot } from "./field";
 import { CommandSender } from "./sender";
-import { VISION_GROUP, VISION_PORT } from "./config";
+import { getSettings, onSettingsChange, networkChanged, type Endpoint } from "./settings";
 
 export interface Summary {
   packets: number;
@@ -28,21 +31,38 @@ export interface Summary {
 
 export class Collector {
   private readonly registry = new RobotRegistry();
-  private readonly receiver = new MulticastReceiver();
-  private readonly Feedback = loadFeedbackType();
-
   private readonly field = new FieldRegistry();
-  private readonly visionReceiver = new MulticastReceiver(VISION_GROUP, VISION_PORT);
+  private readonly Feedback = loadFeedbackType();
   private readonly VisionWrapper = loadVisionWrapperType();
-
   private readonly commander = new CommandSender();
+
+  private telemetryReceiver: MulticastReceiver | null = null;
+  private visionReceiver: MulticastReceiver | null = null;
 
   private packets = 0;
   private errors = 0;
   private localIp = "";
+  private unsubscribeSettings: (() => void) | null = null;
 
   async start(): Promise<void> {
-    this.localIp = await this.receiver.open((data) => {
+    const net = getSettings().network;
+
+    this.telemetryReceiver = await this.openTelemetry(net.telemetry);
+    this.visionReceiver = await this.openVision(net.vision);
+
+    // outbound control (fail-safe: stops if the browser stops setting commands)
+    await this.commander.start();
+
+    // re-bind receivers / sender when the user edits the network settings
+    this.unsubscribeSettings = onSettingsChange((next, prev) => {
+      if (!networkChanged(next, prev)) return;
+      void this.applyNetwork();
+    });
+  }
+
+  private async openTelemetry(ep: Endpoint): Promise<MulticastReceiver> {
+    const rx = new MulticastReceiver(ep.group, ep.port);
+    this.localIp = await rx.open((data) => {
       try {
         const snapshot = parseFeedback(this.Feedback, data);
         this.registry.ingest(snapshot, evaluateAlerts(snapshot));
@@ -51,10 +71,13 @@ export class Collector {
         this.errors++;
       }
     });
+    return rx;
+  }
 
-    // SSL-Vision field positions (best-effort — absence just means no field view)
+  private async openVision(ep: Endpoint): Promise<MulticastReceiver | null> {
+    const rx = new MulticastReceiver(ep.group, ep.port);
     try {
-      await this.visionReceiver.open((data) => {
+      await rx.open((data) => {
         try {
           const msg = this.VisionWrapper.decode(data);
           const pkt = this.VisionWrapper.toObject(msg, { defaults: true });
@@ -63,17 +86,38 @@ export class Collector {
           /* ignore malformed vision packets */
         }
       });
+      return rx;
     } catch (e) {
       console.warn("vision receiver unavailable (field view disabled):", (e as Error).message);
+      return null;
     }
+  }
 
-    // outbound control (fail-safe: stops if the browser stops setting commands)
-    await this.commander.start();
+  /** Re-open every receiver + retarget the sender to the current settings. */
+  private async applyNetwork(): Promise<void> {
+    const net = getSettings().network;
+    try { this.telemetryReceiver?.close(); } catch { /* ignore */ }
+    try { this.visionReceiver?.close(); } catch { /* ignore */ }
+    this.telemetryReceiver = null;
+    this.visionReceiver = null;
+    try {
+      this.telemetryReceiver = await this.openTelemetry(net.telemetry);
+    } catch (e) {
+      console.error("telemetry re-bind failed:", (e as Error).message);
+    }
+    this.visionReceiver = await this.openVision(net.vision);
+    this.commander.setEndpoint(net.control.group, net.control.port);
+    console.log(
+      `net re-bound: telemetry=${net.telemetry.group}:${net.telemetry.port}` +
+        ` vision=${net.vision.group}:${net.vision.port}` +
+        ` control=${net.control.group}:${net.control.port}`,
+    );
   }
 
   stop(): void {
-    this.receiver.close();
-    this.visionReceiver.close();
+    if (this.unsubscribeSettings) this.unsubscribeSettings();
+    try { this.telemetryReceiver?.close(); } catch { /* ignore */ }
+    try { this.visionReceiver?.close(); } catch { /* ignore */ }
     this.commander.stop();
   }
 

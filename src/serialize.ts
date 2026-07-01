@@ -4,15 +4,7 @@
  * the browser. velocity/current become [m1..m4] arrays — convenient for bars.
  */
 
-import {
-  MULTICAST_GROUP,
-  RECEIVE_PORT,
-  STALE_MS,
-  VISION_GROUP,
-  VISION_PORT,
-  CONTROL_GROUP,
-  CONTROL_PORT,
-} from "./config";
+import { STALE_MS } from "./config";
 import { getSettings } from "./settings";
 import type { Summary } from "./collector";
 import type { Alert } from "./types";
@@ -104,8 +96,10 @@ export function serializeConfig() {
     names: s.names,
     team: s.team,
     staleMs: STALE_MS,
-    multicast: { group: MULTICAST_GROUP, port: RECEIVE_PORT },
-    vision: { group: VISION_GROUP, port: VISION_PORT },
-    control: { group: CONTROL_GROUP, port: CONTROL_PORT },
+    network: s.network,
+    // legacy aliases (kept so older UI builds don't crash)
+    multicast: s.network.telemetry,
+    vision: s.network.vision,
+    control: s.network.control,
   };
 }

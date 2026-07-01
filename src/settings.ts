@@ -9,7 +9,18 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_ROBOTS, SCALES, THRESHOLDS } from "./config";
+import {
+  MAX_ROBOTS,
+  SCALES,
+  THRESHOLDS,
+  MULTICAST_GROUP,
+  RECEIVE_PORT,
+  VISION_GROUP,
+  VISION_PORT,
+  CONTROL_GROUP,
+  CONTROL_PORT,
+  HTTP_PORT,
+} from "./config";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SETTINGS_PATH = path.resolve(here, "../settings.json");
@@ -33,12 +44,26 @@ export interface Scales {
 
 export type TeamColor = "blue" | "yellow";
 
+/** Group+port pair for a UDP multicast channel. */
+export interface Endpoint {
+  group: string;
+  port: number;
+}
+
+export interface Network {
+  telemetry: Endpoint; // robot Feedback in
+  vision: Endpoint;    // SSL-Vision in
+  control: Endpoint;   // WrapperMessage.command out
+  httpPort: number;    // read-only in the running process, but stored for reference / next start
+}
+
 export interface Settings {
   thresholds: Thresholds;
   scales: Scales;
   maxRobots: number;
   names: Record<string, string>;
   team: TeamColor; // which team's robots (on the vision field) are "ours"
+  network: Network;
 }
 
 const DEFAULT_NAMES: Record<string, string> = {
@@ -63,6 +88,12 @@ function defaults(): Settings {
     maxRobots: MAX_ROBOTS,
     names: { ...DEFAULT_NAMES },
     team: "blue",
+    network: {
+      telemetry: { group: MULTICAST_GROUP, port: RECEIVE_PORT },
+      vision:    { group: VISION_GROUP,    port: VISION_PORT },
+      control:   { group: CONTROL_GROUP,   port: CONTROL_PORT },
+      httpPort:  HTTP_PORT,
+    },
   };
 }
 
@@ -73,6 +104,26 @@ const clampInt = (v: unknown, lo: number, hi: number, fallback: number): number 
   const n = Math.round(num(v, fallback));
   return Math.max(lo, Math.min(hi, n));
 };
+
+/** Very loose IPv4 validator — good enough for a multicast group input. */
+function isIPv4(s: unknown): s is string {
+  if (typeof s !== "string") return false;
+  const parts = s.split(".");
+  if (parts.length !== 4) return false;
+  for (const p of parts) {
+    if (!/^\d{1,3}$/.test(p)) return false;
+    const n = Number(p);
+    if (n < 0 || n > 255) return false;
+  }
+  return true;
+}
+
+function normEndpoint(input: Partial<Endpoint> | undefined, base: Endpoint): Endpoint {
+  return {
+    group: isIPv4(input?.group) ? input.group : base.group,
+    port: clampInt(input?.port, 1, 65535, base.port),
+  };
+}
 
 function normalize(input: Partial<Settings> | undefined, base: Settings): Settings {
   const t = (input?.thresholds ?? {}) as Partial<Thresholds>;
@@ -96,6 +147,12 @@ function normalize(input: Partial<Settings> | undefined, base: Settings): Settin
     maxRobots: clampInt(input?.maxRobots, 1, 64, base.maxRobots),
     names: { ...base.names, ...(input?.names ?? {}) },
     team: input?.team === "yellow" || input?.team === "blue" ? input.team : base.team,
+    network: {
+      telemetry: normEndpoint(input?.network?.telemetry, base.network.telemetry),
+      vision:    normEndpoint(input?.network?.vision,    base.network.vision),
+      control:   normEndpoint(input?.network?.control,   base.network.control),
+      httpPort:  clampInt(input?.network?.httpPort, 1, 65535, base.network.httpPort),
+    },
   };
 }
 
@@ -113,16 +170,38 @@ function load(): Settings {
 
 let current: Settings = load();
 
+/** Listeners are notified after every updateSettings() with (next, prev). */
+type SettingsListener = (next: Settings, prev: Settings) => void;
+const listeners = new Set<SettingsListener>();
+
 export function getSettings(): Settings {
   return current;
 }
 
+export function onSettingsChange(fn: SettingsListener): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
 export function updateSettings(patch: Partial<Settings>): Settings {
-  current = normalize(patch, current);
+  const prev = current;
+  const next = normalize(patch, current);
+  current = next;
   try {
     fs.writeFileSync(SETTINGS_PATH, JSON.stringify(current, null, 2));
   } catch {
     /* persistence is best-effort */
   }
+  for (const l of listeners) {
+    try { l(next, prev); } catch (e) { console.error("settings listener error:", e); }
+  }
   return current;
+}
+
+/** True iff any part of the (multicast) network config changed. */
+export function networkChanged(a: Settings, b: Settings): boolean {
+  const eqEp = (x: Endpoint, y: Endpoint) => x.group === y.group && x.port === y.port;
+  return !eqEp(a.network.telemetry, b.network.telemetry)
+      || !eqEp(a.network.vision,    b.network.vision)
+      || !eqEp(a.network.control,   b.network.control);
 }

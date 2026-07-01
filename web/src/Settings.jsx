@@ -1,8 +1,11 @@
 /**
  * Settings.jsx
  * Reads the current config and lets the user edit it: alert thresholds, display
- * scales/limits, the max robot count (ids 0…max-1), and per-robot names.
+ * scales/limits, the max robot count (ids 0…max-1), per-robot names, and the
+ * network endpoints (multicast groups + ports for telemetry, vision, control).
  * Saving POSTs to /api/config (backend persists) then reloads the shared config.
+ * Network endpoint changes take effect live (backend re-binds receivers/sender);
+ * HTTP port changes require a process restart.
  */
 
 import { useEffect, useState } from "react";
@@ -25,12 +28,26 @@ const S_FIELDS = [
   ["bodySpeedMax", "Body speed max (m/s)"],
 ];
 
+const NET_ROWS = [
+  ["telemetry", "Robot telemetry in (multicast)"],
+  ["vision", "SSL-Vision in (multicast)"],
+  ["control", "Command out (multicast)"],
+];
+
+const DEFAULT_NETWORK = {
+  telemetry: { group: "224.0.1.99", port: 19903 },
+  vision:    { group: "224.5.23.2", port: 10006 },
+  control:   { group: "224.0.1.99", port: 19901 },
+  httpPort: 8080,
+};
+
 export default function Settings() {
   const { config, reloadConfig } = useTelemetry();
   const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS);
   const [scales, setScales] = useState(DEFAULT_SCALES);
   const [maxRobots, setMaxRobots] = useState(16);
   const [names, setNames] = useState({});
+  const [network, setNetwork] = useState(DEFAULT_NETWORK);
   const [status, setStatus] = useState("");
 
   useEffect(() => {
@@ -39,6 +56,7 @@ export default function Settings() {
     setScales({ ...DEFAULT_SCALES, ...config.scales });
     setMaxRobots(config.maxRobots ?? 16);
     setNames({ ...config.names });
+    setNetwork({ ...DEFAULT_NETWORK, ...(config.network ?? {}) });
   }, [config]);
 
   const numHandler = (obj, setter, key) => (e) => {
@@ -46,13 +64,30 @@ export default function Settings() {
     setter({ ...obj, [key]: v === "" ? "" : Number(v) });
   };
 
+  const setEndpoint = (which, field, value) =>
+    setNetwork((n) => ({
+      ...n,
+      [which]: { ...n[which], [field]: field === "port" ? (value === "" ? "" : Number(value)) : value },
+    }));
+
   const save = async () => {
     setStatus("saving…");
     try {
       const res = await fetch("/api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ thresholds, scales, maxRobots: Number(maxRobots), names }),
+        body: JSON.stringify({
+          thresholds,
+          scales,
+          maxRobots: Number(maxRobots),
+          names,
+          network: {
+            telemetry: { group: network.telemetry.group, port: Number(network.telemetry.port) || 0 },
+            vision:    { group: network.vision.group,    port: Number(network.vision.port)    || 0 },
+            control:   { group: network.control.group,   port: Number(network.control.port)   || 0 },
+            httpPort:  Number(network.httpPort) || 0,
+          },
+        }),
       });
       if (!res.ok) throw new Error("bad response");
       await reloadConfig();
@@ -112,6 +147,46 @@ export default function Settings() {
               ))}
             </section>
           </div>
+
+          <section className="settings-card">
+            <h2>Network</h2>
+            <p className="settings-hint">
+              Multicast endpoint changes apply live (backend re-binds). HTTP port
+              change requires a process restart.
+            </p>
+            {NET_ROWS.map(([key, label]) => (
+              <div className="net-row" key={key}>
+                <span className="net-label">{label}</span>
+                <input
+                  className="net-group"
+                  type="text"
+                  value={network[key]?.group ?? ""}
+                  placeholder="224.x.x.x"
+                  onChange={(e) => setEndpoint(key, "group", e.target.value)}
+                />
+                <span className="net-sep">:</span>
+                <input
+                  className="net-port"
+                  type="number"
+                  min="1"
+                  max="65535"
+                  value={network[key]?.port ?? ""}
+                  onChange={(e) => setEndpoint(key, "port", e.target.value)}
+                />
+              </div>
+            ))}
+            <div className="net-row">
+              <span className="net-label">HTTP port <span className="net-note">(restart required)</span></span>
+              <input
+                className="net-port net-port-solo"
+                type="number"
+                min="1"
+                max="65535"
+                value={network.httpPort ?? ""}
+                onChange={(e) => setNetwork({ ...network, httpPort: e.target.value === "" ? "" : Number(e.target.value) })}
+              />
+            </div>
+          </section>
         </div>
 
         <section className="settings-card names-card">
