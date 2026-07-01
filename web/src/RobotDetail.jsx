@@ -55,7 +55,7 @@ export default function RobotDetail() {
           {data ? (
             <div className="stat-grid">
               <StatTile
-                label="Battery"
+                label={`${data.battery <= t.batteryWarn ? "🪫" : "🔋"} Battery`}
                 value={data.battery.toFixed(2)}
                 unit="V"
                 sub={`${Math.round(clamp((data.battery - sc.batteryEmpty) / (sc.batteryFull - sc.batteryEmpty), 0, 1) * 100)}%`}
@@ -63,7 +63,7 @@ export default function RobotDetail() {
                 spark={series((r) => r.battery)}
               />
               <StatTile
-                label="Charge"
+                label={<><span className={`bolt ${data.kickLoad >= t.capacityWarn ? "hot" : ""}`}>⚡</span> Charge</>}
                 value={data.kickLoad.toFixed(0)}
                 unit="%"
                 sub={data.kickLoad >= t.capacityCritical ? "charged" : data.kickLoad >= t.capacityWarn ? "charging" : "discharged"}
@@ -73,9 +73,8 @@ export default function RobotDetail() {
               />
               <StatTile
                 label="IR Ball"
-                value={data.irBall ? "●" : "○"}
+                value={<span className={`ir-light ${data.irBall ? "on" : "off"}`}>💡</span>}
                 sub={data.irBall ? "detected" : "none"}
-                color={data.irBall ? "#33c46a" : "#7c8194"}
                 spark={series((r) => (r.irBall ? 1 : 0))}
                 sparkColor="#33c46a"
                 sparkStep

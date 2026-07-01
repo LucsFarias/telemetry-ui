@@ -521,7 +521,7 @@ body {
   filter: grayscale(1);
   opacity: 0.5;
 }
-/* kick / capacitor bolt — red badge when charge is over 40% */
+/* kick / capacitor bolt — yellow badge when charge is over 40% */
 .bolt {
   display: inline-flex;
   align-items: center;
@@ -532,8 +532,8 @@ body {
   font-size: 10px;
 }
 .bolt.hot {
-  background: rgba(228, 72, 74, 0.9);
-  box-shadow: 0 0 7px rgba(228, 72, 74, 0.7);
+  background: rgba(224, 169, 46, 0.9);
+  box-shadow: 0 0 7px rgba(224, 169, 46, 0.7);
 }
 .kine {
   color: var(--text);
