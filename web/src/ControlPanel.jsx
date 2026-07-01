@@ -314,7 +314,7 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
           title="Toggle dribbler (D)"
         >
           <span className="action-key">D</span>
-          <span className="action-label">🌀 Dribble</span>
+          <span className="action-label">🌀 Dribbler</span>
           <span className={`action-state ${dribbler ? "on" : "off"}`}>{dribbler ? "ON" : "OFF"}</span>
         </button>
         <button

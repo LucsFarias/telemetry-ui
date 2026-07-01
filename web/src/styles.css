@@ -916,7 +916,7 @@ body {
 .field-legend .swatch.ball { background: #ff7a1a; }
 .field-view {
   position: relative;
-  width: 85%;             /* leave a bit of breathing room (was full-width, ~15% smaller now) */
+  width: 96%;             /* was 85% — reduce side margin so the field fills the panel better */
   max-width: 100%;
   margin: 0 auto;
   aspect-ratio: 1.4545;   /* full SSL field with boundary: 9600 / 6600 */
@@ -1091,17 +1091,17 @@ body {
   color: var(--text);
 }
 
-/* kick / charge / dribbler action buttons */
+/* kick / charge / dribbler action buttons (one per row so labels breathe) */
 .control-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: 1fr;
+  gap: 5px;
 }
 .action-btn {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: 8px;
+  padding: 6px 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--panel-2);
@@ -1151,9 +1151,6 @@ body {
 .action-label {
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .action-state {
   font-size: 10px;

@@ -32,9 +32,13 @@ export function FieldView({ field, team = "blue", highlightId }) {
   const geo = field?.geometry ?? DEFAULT_GEOMETRY;
   const L = geo.fieldLength;
   const W = geo.fieldWidth;
-  const bnd = geo.boundaryWidth;
-  const totalW = L + 2 * bnd;
-  const totalH = W + 2 * bnd;
+  // Use a display-only boundary that's tighter than the real SSL boundary
+  // (typically 300 mm — visually a big letterbox at zoomed-out sizes). The
+  // goal boxes still stick out past the goal line, so keep enough padding for
+  // them plus a small hairline.
+  const displayBnd = Math.max(geo.goalDepth + 30, 80);
+  const totalW = L + 2 * displayBnd;
+  const totalH = W + 2 * displayBnd;
   const viewBox = `${-totalW / 2} ${-totalH / 2} ${totalW} ${totalH}`;
 
   const penD = geo.penaltyAreaDepth;
