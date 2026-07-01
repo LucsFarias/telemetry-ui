@@ -6,23 +6,7 @@
 
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import RobotCard from "./RobotCard.jsx";
-
-// used until /api/config arrives, so colors are sane on first paint
-const DEFAULT_THRESHOLDS = {
-  batteryWarn: 16.0,
-  batteryCritical: 15.5,
-  capacityWarn: 40,
-  capacityCritical: 70,
-  currentWarn: 20,
-  currentCritical: 32,
-};
-const DEFAULT_SCALES = {
-  batteryFull: 16.8,
-  batteryEmpty: 14.0,
-  currentMax: 40,
-  motorSpeedMax: 200,
-  bodySpeedMax: 5,
-};
+import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
 
 export default function Overview() {
   const { robots, summary, config, connected } = useTelemetry();

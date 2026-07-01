@@ -1,13 +1,17 @@
 /**
  * RobotDetail.jsx
- * Per-robot detail view. Phase 1: header + enlarged pattern + status only.
- * Phases 3–4 add the stat tiles and per-motor charts.
+ * Per-robot detail: header, enlarged SSL pattern hero, and stat tiles (battery,
+ * capacitor charge, IR ball, vx/vy/w) with sparklines from the live history.
+ * Phase 4 fills the charts region on the right.
  */
 
 import { useParams } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
+import { StatTile } from "./StatTile.jsx";
 import { robotStatus } from "./status.js";
+import { batteryColor, capacityColor, CYAN } from "./colors.js";
+import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
 
 const STATUS_LABEL = {
   empty: "no data",
@@ -17,24 +21,98 @@ const STATUS_LABEL = {
   critical: "critical",
 };
 
+const dirLabel = (v, pos, neg, dead = 0.1) => (Math.abs(v) < dead ? "—" : v > 0 ? pos : neg);
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
 export default function RobotDetail() {
   const { id } = useParams();
   const rid = Number(id);
-  const { robots } = useTelemetry();
+  const { robots, config, getHistory } = useTelemetry();
   const data = robots[rid];
+  const t = config?.thresholds ?? DEFAULT_THRESHOLDS;
+  const sc = config?.scales ?? DEFAULT_SCALES;
   const st = robotStatus(data);
+
+  const hist = getHistory(rid);
+  const series = (pick) => hist.map((h) => pick(h.r));
 
   return (
     <div className="detail">
       <header className="detail-head">
         <RobotPattern id={rid} size={40} />
         <h1>Robot {rid}</h1>
+        <span className={`dot ${st === "empty" || st === "offline" ? "off" : "on"}`} />
         <span className={`detail-status ${st}`}>{STATUS_LABEL[st]}</span>
       </header>
 
-      <p className="placeholder">
-        Detail view — stats &amp; per-motor charts coming next (Phases 3–4).
-      </p>
+      <div className="detail-body">
+        <div className="detail-left">
+          <div className="robot-hero">
+            <RobotPattern id={rid} size={200} />
+          </div>
+
+          {data ? (
+            <div className="stat-grid">
+              <StatTile
+                label="Battery"
+                value={data.battery.toFixed(2)}
+                unit="V"
+                sub={`${Math.round(clamp((data.battery - sc.batteryEmpty) / (sc.batteryFull - sc.batteryEmpty), 0, 1) * 100)}%`}
+                color={batteryColor(data.battery, t)}
+                spark={series((r) => r.battery)}
+              />
+              <StatTile
+                label="Charge"
+                value={data.kickLoad.toFixed(0)}
+                unit="%"
+                sub={data.kickLoad >= t.capacityCritical ? "charged" : data.kickLoad >= t.capacityWarn ? "charging" : "discharged"}
+                color={capacityColor(data.kickLoad, t)}
+                spark={series((r) => r.kickLoad)}
+                sparkColor={capacityColor(data.kickLoad, t)}
+              />
+              <StatTile
+                label="IR Ball"
+                value={data.irBall ? "●" : "○"}
+                sub={data.irBall ? "detected" : "none"}
+                color={data.irBall ? "#33c46a" : "#7c8194"}
+              />
+
+              <StatTile
+                label="Vx"
+                value={data.vx.toFixed(1)}
+                unit="m/s"
+                sub={dirLabel(data.vx, "forward", "backward")}
+                color={Math.abs(data.vx) > sc.bodySpeedMax ? "#e4484a" : undefined}
+                spark={series((r) => r.vx)}
+                sparkColor={CYAN}
+              />
+              <StatTile
+                label="Vy"
+                value={data.vy.toFixed(1)}
+                unit="m/s"
+                sub={dirLabel(data.vy, "left", "right")}
+                color={Math.abs(data.vy) > sc.bodySpeedMax ? "#e4484a" : undefined}
+                spark={series((r) => r.vy)}
+                sparkColor={CYAN}
+              />
+              <StatTile
+                label="W"
+                value={data.w.toFixed(1)}
+                unit="rad/s"
+                sub={dirLabel(data.w, "counterclockwise", "clockwise")}
+                spark={series((r) => r.w)}
+                sparkColor={CYAN}
+              />
+            </div>
+          ) : (
+            <div className="charts-placeholder">no data for robot {rid}</div>
+          )}
+        </div>
+
+        <div className="detail-charts">
+          <div className="charts-placeholder">Per-motor charts — Phase 4</div>
+        </div>
+      </div>
     </div>
   );
 }
