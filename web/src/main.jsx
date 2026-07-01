@@ -1,10 +1,24 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App.jsx";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { TelemetryProvider } from "./TelemetryProvider.jsx";
+import AppShell from "./AppShell.jsx";
+import Overview from "./Overview.jsx";
+import RobotDetail from "./RobotDetail.jsx";
 import "./styles.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <App />
+    <TelemetryProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/" element={<Overview />} />
+            <Route path="/robot/:id" element={<RobotDetail />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </TelemetryProvider>
   </StrictMode>,
 );

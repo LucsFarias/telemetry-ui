@@ -25,6 +25,131 @@ body {
   padding: 12px 16px 24px;
 }
 
+/* ---- app shell: left rail + main ---- */
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+.shell-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.rail {
+  width: 72px;
+  flex: none;
+  background: #10131c;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.rail-home,
+.rail-settings {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 18px;
+  flex: none;
+}
+.rail-home {
+  background: var(--panel);
+}
+.rail-home.active {
+  color: var(--text);
+  outline: 2px solid var(--border);
+}
+.rail-list {
+  flex: 1;
+  width: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+.rail-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  text-decoration: none;
+  color: var(--muted);
+}
+.rail-item .rail-id {
+  font-size: 10px;
+  line-height: 1;
+}
+.rail-item.ok {
+  border-color: var(--green);
+}
+.rail-item.warn {
+  border-color: var(--yellow);
+}
+.rail-item.critical {
+  border-color: var(--red);
+}
+.rail-item.offline {
+  opacity: 0.4;
+}
+.rail-item.empty {
+  opacity: 0.25;
+}
+.rail-item.selected {
+  background: rgba(232, 149, 31, 0.16);
+  outline: 2px solid #e8951f;
+}
+
+/* ---- robot detail ---- */
+.detail {
+  padding: 16px;
+}
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.detail-head h1 {
+  font-size: 20px;
+  margin: 0;
+}
+.detail-status {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--muted);
+}
+.detail-status.ok {
+  color: var(--green);
+}
+.detail-status.warn {
+  color: var(--yellow);
+}
+.detail-status.critical {
+  color: var(--red);
+}
+.placeholder {
+  color: var(--muted);
+  margin-top: 16px;
+}
+
 /* top bar */
 .topbar {
   display: flex;

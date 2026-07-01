@@ -1,10 +1,10 @@
 /**
- * App.jsx
- * Top bar (live status + counters) and a fixed grid of up to maxRobots slots.
- * Always renders every slot so missing robots show as placeholders.
+ * Overview.jsx
+ * The fleet overview: top status bar + a fixed 4x4 grid of RobotCards.
+ * (Formerly App.jsx; now a route rendered inside AppShell.)
  */
 
-import { useTelemetry } from "./useTelemetry.js";
+import { useTelemetry } from "./TelemetryProvider.jsx";
 import RobotCard from "./RobotCard.jsx";
 
 // used until /api/config arrives, so colors are sane on first paint
@@ -24,7 +24,7 @@ const DEFAULT_SCALES = {
   bodySpeedMax: 5,
 };
 
-export default function App() {
+export default function Overview() {
   const { robots, summary, config, connected } = useTelemetry();
   const maxRobots = config?.maxRobots ?? 16;
   const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
