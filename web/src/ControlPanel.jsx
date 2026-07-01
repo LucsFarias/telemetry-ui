@@ -52,7 +52,8 @@ async function postControl(payload) {
 }
 
 export function ControlPanel({ robotId, robotName, robotOnline }) {
-  const [speed, setSpeed] = useState(1.0);       // m/s (vx / vy magnitude)
+  const [speedX, setSpeedX] = useState(1.0);     // m/s (vx magnitude)
+  const [speedY, setSpeedY] = useState(1.0);     // m/s (vy magnitude)
   const [rotSpeed, setRotSpeed] = useState(2.0); // rad/s (w magnitude)
   const [kickStrength, setKickStrength] = useState(0.5); // 0..1 (Speed.kickStrength)
   const [charge, setCharge] = useState(false);       // persistent toggle
@@ -63,14 +64,16 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
 
   // refs so the send loop always sees the latest values without re-subscribing
   const activeRef = useRef(active);
-  const speedRef = useRef(speed);
+  const speedXRef = useRef(speedX);
+  const speedYRef = useRef(speedY);
   const rotSpeedRef = useRef(rotSpeed);
   const pressedRef = useRef(pressed);
   const kickStrengthRef = useRef(kickStrength);
   const chargeRef = useRef(charge);
   const dribblerRef = useRef(dribbler);
   useEffect(() => { activeRef.current = active; }, [active]);
-  useEffect(() => { speedRef.current = speed; }, [speed]);
+  useEffect(() => { speedXRef.current = speedX; }, [speedX]);
+  useEffect(() => { speedYRef.current = speedY; }, [speedY]);
   useEffect(() => { rotSpeedRef.current = rotSpeed; }, [rotSpeed]);
   useEffect(() => { pressedRef.current = pressed; }, [pressed]);
   useEffect(() => { kickStrengthRef.current = kickStrength; }, [kickStrength]);
@@ -82,7 +85,10 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
     for (const k of pressedRef.current) {
       const m = AXIS_KEYS[k];
       if (!m) continue;
-      const mag = m.axis === "w" ? rotSpeedRef.current : speedRef.current;
+      const mag =
+        m.axis === "w"  ? rotSpeedRef.current :
+        m.axis === "vx" ? speedXRef.current :
+                          speedYRef.current;
       v[m.axis] += m.dir * mag;
     }
     return v;
@@ -228,14 +234,26 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
 
       <div className="control-inputs">
         <label className="control-row">
-          <span>Speed</span>
+          <span>Vx speed</span>
           <input
             type="number"
             min={0}
             max={5}
             step={0.1}
-            value={speed}
-            onChange={(e) => setSpeed(Number(e.target.value) || 0)}
+            value={speedX}
+            onChange={(e) => setSpeedX(Number(e.target.value) || 0)}
+          />
+          <span className="control-unit">m/s</span>
+        </label>
+        <label className="control-row">
+          <span>Vy speed</span>
+          <input
+            type="number"
+            min={0}
+            max={5}
+            step={0.1}
+            value={speedY}
+            onChange={(e) => setSpeedY(Number(e.target.value) || 0)}
           />
           <span className="control-unit">m/s</span>
         </label>
