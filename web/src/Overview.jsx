@@ -4,6 +4,7 @@
  * (Formerly App.jsx; now a route rendered inside AppShell.)
  */
 
+import { Link } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import RobotCard from "./RobotCard.jsx";
 import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
@@ -33,14 +34,15 @@ export default function Overview() {
 
       <main className="grid">
         {ids.map((id) => (
-          <RobotCard
-            key={id}
-            id={id}
-            data={robots[id]}
-            thresholds={thresholds}
-            scales={scales}
-            name={names?.[id]}
-          />
+          <Link key={id} to={`/robot/${id}`} className="card-link">
+            <RobotCard
+              id={id}
+              data={robots[id]}
+              thresholds={thresholds}
+              scales={scales}
+              name={names?.[id]}
+            />
+          </Link>
         ))}
       </main>
     </div>

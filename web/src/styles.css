@@ -193,7 +193,7 @@ body {
 .robot-hero {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 18px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -201,6 +201,24 @@ body {
 }
 .robot-hero .pattern {
   border-radius: 10px;
+  flex: none;
+}
+.hero-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.hero-id {
+  color: var(--muted);
+  font-size: 13px;
+}
+.hero-name {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  word-break: break-word;
 }
 .stat-grid {
   display: grid;
@@ -410,6 +428,15 @@ body {
 }
 
 /* card — fixed size, never reflows with data */
+.card-link {
+  display: block;
+  height: 100%;
+  text-decoration: none;
+  color: inherit;
+}
+.card-link:hover .card {
+  border-color: var(--muted);
+}
 .card {
   height: 100%;
   background: var(--panel);

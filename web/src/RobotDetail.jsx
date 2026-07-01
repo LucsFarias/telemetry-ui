@@ -41,28 +41,26 @@ export default function RobotDetail() {
 
   return (
     <div className="detail">
-      <header className="detail-head">
-        <RobotPattern id={rid} size={40} />
-        <h1>
-          #{rid}
-          {config?.names?.[rid] ? ` - ${config.names[rid]}` : ""}
-        </h1>
-        <span className={`online-pill ${online ? "on" : "off"}`}>
-          <span className={`dot ${online ? "on" : "off"}`} />
-          {online ? "ONLINE" : "OFFLINE"}
-        </span>
-        {online && data.alerts.length > 0 ? (
-          <span className={`detail-status ${st}`}>{STATUS_LABEL[st]}</span>
-        ) : null}
-        {!online ? (
-          <span className="detail-age">{data ? `last seen ${formatAge(data.ageMs)} ago` : "never seen"}</span>
-        ) : null}
-      </header>
-
       <div className="detail-body">
         <div className="detail-left">
           <div className="robot-hero">
-            <RobotPattern id={rid} size={200} />
+            <RobotPattern id={rid} size={82} />
+            <div className="hero-info">
+              <div className="hero-id">#{rid}</div>
+              <div className="hero-name">{config?.names?.[rid] || `Robot ${rid}`}</div>
+              <span className={`online-pill ${online ? "on" : "off"}`}>
+                <span className={`dot ${online ? "on" : "off"}`} />
+                {online ? "ONLINE" : "OFFLINE"}
+              </span>
+              {online && data.alerts.length > 0 ? (
+                <span className={`detail-status ${st}`}>{STATUS_LABEL[st]}</span>
+              ) : null}
+              {!online ? (
+                <span className="detail-age">
+                  {data ? `last seen ${formatAge(data.ageMs)} ago` : "never seen"}
+                </span>
+              ) : null}
+            </div>
           </div>
 
           {data ? (
