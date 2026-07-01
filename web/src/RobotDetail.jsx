@@ -5,11 +5,12 @@
  * Phase 4 fills the charts region on the right.
  */
 
+import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
 import { StatTile } from "./StatTile.jsx";
-import { MotorChartCard } from "./MotorChartCard.jsx";
+import { MotorChartCard, buildMetrics } from "./MotorChartCard.jsx";
 import { robotStatus } from "./status.js";
 import { batteryColor, capacityColor, CYAN } from "./colors.js";
 import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
@@ -38,6 +39,12 @@ export default function RobotDetail() {
 
   const hist = getHistory(rid);
   const series = (pick) => hist.map((h) => pick(h.r));
+
+  const metrics = buildMetrics(t, sc);
+  const [page, setPage] = useState(0);
+  const metric = metrics[page];
+  const prevMetric = () => setPage((p) => (p - 1 + metrics.length) % metrics.length);
+  const nextMetric = () => setPage((p) => (p + 1) % metrics.length);
 
   return (
     <div className="detail">
@@ -129,9 +136,27 @@ export default function RobotDetail() {
         </div>
 
         <div className="detail-charts">
+          <div className="motor-charts-head">
+            <button className="chart-nav" onClick={prevMetric} aria-label="previous metric">‹</button>
+            <div className="chart-nav-mid">
+              <span className="chart-nav-label">{metric.label}</span>
+              <div className="chart-dots">
+                {metrics.map((m, i) => (
+                  <button
+                    key={m.key}
+                    className={`dot-btn ${i === page ? "active" : ""}`}
+                    title={m.label}
+                    aria-label={m.label}
+                    onClick={() => setPage(i)}
+                  />
+                ))}
+              </div>
+            </div>
+            <button className="chart-nav" onClick={nextMetric} aria-label="next metric">›</button>
+          </div>
           <div className="motor-charts">
             {[0, 1, 2, 3].map((m) => (
-              <MotorChartCard key={m} motor={m} hist={hist} thresholds={t} scales={sc} />
+              <MotorChartCard key={m} motor={m} hist={hist} metric={metric} />
             ))}
           </div>
         </div>

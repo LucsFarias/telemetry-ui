@@ -364,6 +364,51 @@ body {
   justify-content: center;
   margin-top: 6px;
 }
+.motor-charts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.chart-nav-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.chart-nav-mid .chart-dots {
+  margin-top: 0;
+}
+.chart-nav-label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.chart-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.12s, border-color 0.12s;
+}
+.chart-nav:hover {
+  background: var(--border);
+  border-color: var(--muted);
+}
+.chart-nav:active {
+  transform: translateY(1px);
+}
 .dot-btn {
   width: 7px;
   height: 7px;
