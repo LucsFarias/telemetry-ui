@@ -18,9 +18,11 @@ SSL-Vision  ──UDP multicast (SSL_WrapperPacket proto, 224.5.23.2:10006)─�
 Two pages (client-side routing):
 - **`/` Overview** — fixed 4×4 grid of robot cards.
 - **`/robot/:id` Detail** — enlarged pattern, stat tiles (with sparklines), live
-  per-motor line charts (current/desired speed, speed error, current, pwm), and
-  a full-width **field view** from SSL-Vision showing every detected robot
-  (blue & yellow) + ball, with the currently selected robot highlighted.
+  per-motor line charts (current/desired speed, speed error, current, pwm), a
+  reduced **field view** from SSL-Vision showing every detected robot
+  (blue & yellow) + ball with the currently selected robot highlighted, and a
+  **manual control panel** with keyboard driving (arrows for vx/vy, `<`/`>`
+  for w, Space to arm/disarm — see below). Whole page fits in one viewport.
 A persistent left **rail** lists every robot (pattern + id, colored by status) for
 one-click navigation.
 
@@ -74,6 +76,7 @@ npm run monitor      # prints the live telemetry table in the terminal
 | Port  | What |
 |-------|------|
 | 19903 | UDP multicast in (telemetry) |
+| 19901 | UDP multicast out (control — WrapperMessage.command → the raspberry pi) |
 | 10006 | UDP multicast in (SSL-Vision, standard `224.5.23.2:10006`) |
 | 8080  | HTTP + SSE (API and, in prod, the UI) |
 | 5173  | Vite dev server (dev only) |
@@ -85,6 +88,12 @@ npm run monitor      # prints the live telemetry table in the terminal
 - `GET /api/state` — one-shot JSON snapshot of all robots.
 - `GET /api/config` — thresholds + multicast info (the UI colors itself from this).
 - `GET /stream` — Server-Sent Events: a JSON snapshot pushed at `PUSH_HZ` (10 Hz).
+- `POST /api/control` — manual-drive one robot. Body `{id, vx, vy, w, active?}`
+  (m/s, m/s, rad/s). The backend keeps the last-set velocity per robot and
+  re-emits it as `WrapperMessage{command:{speed:[Speed{...}]}}` on
+  `224.0.1.99:19901` at 30 Hz (matches `ssl-embedded/python/scripts/test.py`).
+  A command not refreshed in 500 ms is auto-dropped (fail-safe stop).
+- `DELETE /api/control` — stop **all** robots (clears every active command).
 - `GET /` — the React UI (built) or a tiny dev probe page if `web/dist` isn't built.
 
 ## Layout
@@ -99,6 +108,7 @@ telemetry-ui/
 ├── src/                            # Node/TS backend
 │   ├── config.ts   types.ts   proto.ts   visionProto.ts
 │   ├── parser.ts   alerts.ts   receiver.ts   registry.ts   field.ts
+│   ├── sender.ts                          # outbound WrapperMessage.command
 │   ├── collector.ts   serialize.ts   settings.ts
 │   ├── server.ts   (npm run serve / start)
 │   └── monitor.ts  (npm run monitor)
@@ -109,6 +119,7 @@ telemetry-ui/
         ├── Overview.jsx  RobotCard.jsx  Bar.jsx  RobotPattern.jsx
         ├── RobotDetail.jsx  StatTile.jsx  Sparkline.jsx
         ├── MotorChartCard.jsx  LineChart.jsx  FieldView.jsx
+        ├── ControlPanel.jsx                    # keyboard driving
         ├── Settings.jsx
         └── colors.js  defaults.js  status.js  styles.css
 ```

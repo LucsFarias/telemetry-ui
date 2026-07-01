@@ -9,6 +9,21 @@
 export const MULTICAST_GROUP = "224.0.1.99";
 export const RECEIVE_PORT = 19903;
 
+// network — outbound control (WrapperMessage.command). Same multicast group
+// as feedback but the raspberry pi listens on FROM_UNIFICATION_PORT=19901,
+// see ssl-embedded/python/src/networkConstants.py.
+export const CONTROL_GROUP = "224.0.1.99";
+export const CONTROL_PORT = 19901;
+
+// how often we resend the latest velocity to keep the robot moving.
+// ssl-embedded's test.py uses 100 Hz; 30 Hz is enough with the pi's forwarder
+// and keeps CPU/bandwidth low.
+export const CONTROL_SEND_HZ = 30;
+
+// stop the robot automatically if the UI has not touched the command in this
+// long (fail-safe if the browser tab freezes or the network drops).
+export const CONTROL_STALE_MS = 500;
+
 // network — SSL-Vision (field positions). Standard SSL multicast for
 // SSL_WrapperPacket (detection + geometry). Matches ssl-vision-client defaults.
 export const VISION_GROUP = "224.5.23.2";

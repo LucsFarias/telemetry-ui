@@ -177,18 +177,60 @@ body {
   margin-top: 16px;
 }
 
+/* detail page fits within the viewport (no scrolling). The two rows share the
+   available height: the top row (hero+stats | motor charts) gets whatever is
+   left after subtracting the fixed-ish bottom row (field | control panel). */
+.detail {
+  padding: 12px 16px;
+  height: 100vh;
+  display: grid;
+  grid-template-rows: 1fr minmax(260px, 40%);
+  gap: 12px;
+  overflow: hidden;
+}
+
 /* detail body: left (hero + stats) | charts */
 .detail-body {
   display: grid;
   grid-template-columns: minmax(300px, 38%) 1fr;
   gap: 16px;
-  margin-top: 16px;
-  align-items: start;
+  margin-top: 0;
+  align-items: stretch;
+  min-height: 0;
+}
+.detail-bottom {
+  display: grid;
+  grid-template-columns: 1fr minmax(280px, 380px);
+  gap: 16px;
+  min-height: 0;
 }
 .detail-left {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
+}
+.detail-charts {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+.stat-tile {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .robot-hero {
   display: flex;
@@ -225,18 +267,6 @@ body {
   gap: 8px;
   flex-wrap: wrap;
   min-height: 22px;
-}
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-.stat-tile {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px;
-  min-width: 0;
 }
 .stat-label {
   color: var(--muted);
@@ -288,13 +318,19 @@ body {
 .motor-charts {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
   gap: 12px;
+  flex: 1;
+  min-height: 0;
 }
 .chart-card {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 .chart-card.critical {
   border-color: rgba(228, 72, 74, 0.5);
@@ -325,7 +361,8 @@ body {
 }
 .linechart {
   position: relative;
-  height: 120px;
+  flex: 1;
+  min-height: 60px;
 }
 .linechart-svg {
   width: 100%;
@@ -830,18 +867,24 @@ body {
 
 /* SSL-Vision field view */
 .field-panel {
-  margin-top: 16px;
+  margin-top: 0;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 14px 16px 16px;
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 .field-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
+  flex: none;
 }
 .field-title {
   font-weight: 700;
@@ -874,7 +917,8 @@ body {
 .field-view {
   position: relative;
   width: 100%;
-  aspect-ratio: 3 / 2;
+  flex: 1;
+  min-height: 0;
   background: #0b0f14;
   border-radius: 8px;
   overflow: hidden;
@@ -893,4 +937,153 @@ body {
   color: var(--muted);
   background: rgba(11, 15, 20, 0.55);
   font-size: 14px;
+}
+
+/* manual control panel (bottom-right of the robot page) */
+.control-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+.control-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.control-pill {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: rgba(124, 129, 148, 0.18);
+  color: var(--muted);
+}
+.control-pill.armed {
+  background: rgba(224, 169, 46, 0.18);
+  color: var(--yellow);
+}
+.control-pill.driving {
+  background: rgba(51, 196, 106, 0.18);
+  color: var(--green);
+}
+.control-pill.idle {
+  background: rgba(124, 129, 148, 0.18);
+  color: var(--muted);
+}
+.control-target {
+  color: var(--muted);
+  font-size: 12px;
+}
+.control-target b {
+  color: var(--text);
+}
+.control-warn {
+  color: var(--red);
+  font-weight: 700;
+}
+.control-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.control-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.control-row > span:first-child {
+  color: var(--muted);
+  width: 68px;
+  flex: none;
+}
+.control-row input {
+  flex: 1;
+  min-width: 0;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+  text-align: right;
+}
+.control-unit {
+  color: var(--muted);
+  font-size: 11px;
+  width: 40px;
+  flex: none;
+}
+.control-keys {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+}
+.key-cross {
+  display: grid;
+  grid-template-columns: 28px 28px 28px;
+  grid-template-rows: 28px 28px;
+  gap: 4px;
+  justify-content: center;
+}
+.key-cross .key:nth-child(1) { grid-column: 2; grid-row: 1; }
+.key-cross .key:nth-child(2) { grid-column: 1; grid-row: 2; }
+.key-cross .key:nth-child(3) { grid-column: 2; grid-row: 2; }
+.key-cross .key:nth-child(4) { grid-column: 3; grid-row: 2; }
+.key-rot {
+  display: flex;
+  gap: 4px;
+}
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 14px;
+  transition: background 0.05s, border-color 0.05s, transform 0.05s;
+}
+.key.on {
+  background: rgba(34, 211, 238, 0.25);
+  border-color: rgba(34, 211, 238, 0.7);
+  color: #eafcff;
+  transform: translateY(1px);
+}
+.control-readout {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.control-readout b {
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.control-hint {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.control-hint b {
+  color: var(--text);
 }

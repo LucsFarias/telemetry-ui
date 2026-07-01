@@ -156,6 +156,46 @@ async function main(): Promise<void> {
       return;
     }
 
+    if (url === "/api/control") {
+      if (req.method === "POST") {
+        try {
+          const body = (await readJsonBody(req)) as {
+            id?: number;
+            vx?: number;
+            vy?: number;
+            w?: number;
+            active?: boolean;
+          };
+          const id = Number(body.id);
+          if (!Number.isFinite(id) || id < 0) {
+            sendJson(res, { error: "id required" }, 400);
+            return;
+          }
+          if (body.active === false) {
+            collector.commands.clear(id);
+          } else {
+            collector.commands.set({
+              id,
+              vx: Number(body.vx ?? 0),
+              vy: Number(body.vy ?? 0),
+              w: Number(body.w ?? 0),
+            });
+          }
+          sendJson(res, { ok: true, ...collector.commands.status() });
+        } catch {
+          sendJson(res, { error: "invalid body" }, 400);
+        }
+        return;
+      }
+      if (req.method === "DELETE") {
+        collector.commands.clearAll();
+        sendJson(res, { ok: true, ...collector.commands.status() });
+        return;
+      }
+      sendJson(res, { error: "method not allowed" }, 405);
+      return;
+    }
+
     if (url === "/stream") {
       res.writeHead(200, {
         "Content-Type": "text/event-stream",

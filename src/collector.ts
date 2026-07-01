@@ -12,6 +12,7 @@ import { evaluateAlerts } from "./alerts";
 import { MulticastReceiver } from "./receiver";
 import { RobotRegistry, type RobotView } from "./registry";
 import { FieldRegistry, type FieldSnapshot } from "./field";
+import { CommandSender } from "./sender";
 import { VISION_GROUP, VISION_PORT } from "./config";
 
 export interface Summary {
@@ -21,6 +22,8 @@ export interface Summary {
   online: number;
   visionPackets: number;
   visionOnline: boolean;
+  controlActive: number;
+  controlPackets: number;
 }
 
 export class Collector {
@@ -31,6 +34,8 @@ export class Collector {
   private readonly field = new FieldRegistry();
   private readonly visionReceiver = new MulticastReceiver(VISION_GROUP, VISION_PORT);
   private readonly VisionWrapper = loadVisionWrapperType();
+
+  private readonly commander = new CommandSender();
 
   private packets = 0;
   private errors = 0;
@@ -61,11 +66,15 @@ export class Collector {
     } catch (e) {
       console.warn("vision receiver unavailable (field view disabled):", (e as Error).message);
     }
+
+    // outbound control (fail-safe: stops if the browser stops setting commands)
+    await this.commander.start();
   }
 
   stop(): void {
     this.receiver.close();
     this.visionReceiver.close();
+    this.commander.stop();
   }
 
   view(): RobotView[] {
@@ -76,9 +85,14 @@ export class Collector {
     return this.field.view();
   }
 
+  get commands(): CommandSender {
+    return this.commander;
+  }
+
   summary(): Summary {
     const views = this.registry.view();
     const field = this.field.view();
+    const cmd = this.commander.status();
     return {
       packets: this.packets,
       errors: this.errors,
@@ -86,6 +100,8 @@ export class Collector {
       online: views.filter((v) => v.online).length,
       visionPackets: this.field.packetCount,
       visionOnline: field.online,
+      controlActive: cmd.active,
+      controlPackets: cmd.packets,
     };
   }
 

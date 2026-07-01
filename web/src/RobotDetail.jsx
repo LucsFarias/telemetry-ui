@@ -12,6 +12,7 @@ import { RobotPattern } from "./RobotPattern.jsx";
 import { StatTile } from "./StatTile.jsx";
 import { MotorChartCard, buildMetrics } from "./MotorChartCard.jsx";
 import { FieldView } from "./FieldView.jsx";
+import { ControlPanel } from "./ControlPanel.jsx";
 import { robotStatus } from "./status.js";
 import { batteryColor, capacityColor, CYAN } from "./colors.js";
 import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
@@ -170,22 +171,30 @@ export default function RobotDetail() {
         </div>
       </div>
 
-      <div className="field-panel">
-        <div className="field-head">
-          <span className="field-title">Field view</span>
-          <span className="field-meta">
-            <span className={`online-pill ${field?.online ? "on" : "off"}`}>
-              <span className={`dot ${field?.online ? "on" : "off"}`} />
-              {field?.online ? "SSL-VISION LIVE" : "NO VISION"}
+      <div className="detail-bottom">
+        <div className="field-panel">
+          <div className="field-head">
+            <span className="field-title">Field view</span>
+            <span className="field-meta">
+              <span className={`online-pill ${field?.online ? "on" : "off"}`}>
+                <span className={`dot ${field?.online ? "on" : "off"}`} />
+                {field?.online ? "SSL-VISION LIVE" : "NO VISION"}
+              </span>
+              <span className="field-legend">
+                <span className="swatch blue" /> blue
+                <span className="swatch yellow" /> yellow
+                <span className="swatch ball" /> ball
+              </span>
             </span>
-            <span className="field-legend">
-              <span className="swatch blue" /> blue
-              <span className="swatch yellow" /> yellow
-              <span className="swatch ball" /> ball
-            </span>
-          </span>
+          </div>
+          <FieldView field={field} team={config?.team ?? "blue"} highlightId={rid} />
         </div>
-        <FieldView field={field} team={config?.team ?? "blue"} highlightId={rid} />
+
+        <ControlPanel
+          robotId={rid}
+          robotName={config?.names?.[rid]}
+          robotOnline={online}
+        />
       </div>
     </div>
   );
