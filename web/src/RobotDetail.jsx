@@ -50,8 +50,15 @@ export default function RobotDetail() {
     <div className="detail">
       <div className="detail-body">
         <div className="detail-left">
+          {/*
+            Hero pattern size is tuned so the left column (hero + stat grid)
+            matches the height of the right column (.detail-charts: metric-nav
+            header + 2×2 motor charts). If you change the right column's height
+            (e.g. add/remove a chart row or the nav header), re-tune this size
+            so both columns stay the same height. Keep this comment.
+          */}
           <div className="robot-hero">
-            <RobotPattern id={rid} size={82} />
+            <RobotPattern id={rid} size={100} />
             <div className="hero-info">
               <div className="hero-title">
                 <span className="hero-id">#{rid}</span> - {config?.names?.[rid] || `Robot ${rid}`}
