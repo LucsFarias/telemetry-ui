@@ -1,8 +1,9 @@
 /**
  * RobotRail.jsx
- * Left rail: app "overview" home at the top, a scrollable list of every robot
- * (SSL pattern + id, border colored by status, highlighted when selected), and a
- * settings placeholder at the bottom. Clicking a robot opens /robot/:id.
+ * Left rail: app "overview" home at the top, the recordings/replay shortcut
+ * right below it, a scrollable list of every robot (SSL pattern + id, border
+ * colored by status, highlighted when selected), and a settings placeholder at
+ * the bottom. Clicking a robot opens /robot/:id.
  */
 
 import { NavLink } from "react-router-dom";
@@ -20,7 +21,16 @@ export default function RobotRail() {
   return (
     <nav className="rail">
       <NavLink to="/" end className="rail-home" title="Overview">
-        ⌂
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="3" y="3" width="8" height="8" rx="1.5" />
+          <rect x="13" y="3" width="8" height="8" rx="1.5" />
+          <rect x="3" y="13" width="8" height="8" rx="1.5" />
+          <rect x="13" y="13" width="8" height="8" rx="1.5" />
+        </svg>
+      </NavLink>
+
+      <NavLink to="/log" className="rail-home" title="Recordings & replay">
+        ⏺
       </NavLink>
 
       <div className="rail-list">
@@ -40,9 +50,6 @@ export default function RobotRail() {
         })}
       </div>
 
-      <NavLink to="/log" className="rail-settings" title="Recordings & replay">
-        ⏺
-      </NavLink>
       <NavLink to="/settings" className="rail-settings" title="Settings">
         ⚙
       </NavLink>

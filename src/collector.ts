@@ -69,6 +69,8 @@ export class Collector {
 
     // re-bind receivers / sender when the user edits the network settings
     this.unsubscribeSettings = onSettingsChange((next, prev) => {
+      // turning the game on mid-replay: unload it so live state takes over
+      if (next.gameOn && !prev.gameOn && this.replayEngine) this.unloadReplay();
       if (!networkChanged(next, prev)) return;
       void this.applyNetwork();
     });
@@ -194,6 +196,9 @@ export class Collector {
   }
 
   async loadReplay(id: string, name: string): Promise<void> {
+    // safety: never replay while a live match is on — replay would overwrite
+    // the live field / GC / robot view and mislead operators during a game.
+    if (getSettings().gameOn) throw new Error("cannot replay while the game is on");
     const p = logPath(id);
     if (!p) throw new Error("log not found");
     // stop any live recording — replay would loop it back through the taps

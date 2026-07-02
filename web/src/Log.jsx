@@ -38,11 +38,17 @@ function fmtWhen(ts) {
 }
 
 export default function Log() {
-  const { recording } = useTelemetry();
+  const { recording, gameOn, gc } = useTelemetry();
   const [list, setList] = useState([]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // when the Game-Controller reports both team names, offer "blue-vs-yellow" as
+  // the default recording name (the backend prefixes the date -> date_blue-vs-yellow)
+  const blueName = gc?.blue?.name?.trim();
+  const yellowName = gc?.yellow?.name?.trim();
+  const gcDefaultName = blueName && yellowName ? `${blueName}-vs-${yellowName}` : "";
 
   const refresh = useCallback(async () => {
     try {
@@ -63,7 +69,7 @@ export default function Log() {
       await fetch("/api/log/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim() || undefined }),
+        body: JSON.stringify({ name: name.trim() || gcDefaultName || undefined }),
       });
     } catch (e) {
       setError(`start failed: ${e.message}`);
@@ -88,12 +94,17 @@ export default function Log() {
   };
   const replayNow = async (id, name) => {
     setError("");
+    if (gameOn) { setError("cannot replay while the game is on"); return; }
     try {
-      await fetch("/api/replay/load", {
+      const r = await fetch("/api/replay/load", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, name, autoplay: true }),
       });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        setError(body.error || `replay failed (${r.status})`);
+      }
     } catch (e) {
       setError(`replay failed: ${e.message}`);
     }
@@ -114,7 +125,7 @@ export default function Log() {
           <input
             type="text"
             value={name}
-            placeholder="Session name (optional)"
+            placeholder={gcDefaultName || "Session name (optional)"}
             onChange={(e) => setName(e.target.value)}
             disabled={recording.active}
           />
@@ -171,7 +182,12 @@ export default function Log() {
                     </span>
                   </td>
                   <td className="actions">
-                    <button className="btn small primary" onClick={() => replayNow(f.id, f.name)}>▶ Replay</button>
+                    <button
+                      className="btn small primary"
+                      onClick={() => replayNow(f.id, f.name)}
+                      disabled={gameOn}
+                      title={gameOn ? "Locked while the game is on" : "Replay this recording"}
+                    >▶ Replay</button>
                     <a className="btn small" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
                     <button className="btn small danger" onClick={() => del(f.id)}>Delete</button>
                   </td>
