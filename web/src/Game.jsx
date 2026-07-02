@@ -70,7 +70,7 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
           ⚡ {robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}
         </div>
         <div className={`game-robot-alert ${critical ? "critical" : alerts ? "warn" : ""}`} title="Alerts">
-          {alerts ? `⚠ ${alerts}` : "✓"}
+          {alerts ? `⚠️ ${alerts}` : "✓"}
         </div>
       </div>
       <div className="game-robot-hover">
@@ -200,7 +200,7 @@ export default function Game() {
       <section className="game-robots-card">
         <div className="game-robots-head">
           <span>Robots</span>
-          <span className="game-robots-sub">🔋 bat · 💡 IR · ⚡ cap · ⚠</span>
+          <span className="game-robots-sub">🔋 bat · 💡 IR · ⚡ cap · ⚠️</span>
         </div>
         <div className="game-robots-list">
           {robotIds.map((id) => (

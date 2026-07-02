@@ -113,7 +113,7 @@ function RobotTooltip({ hover, ours, data, name, thresholds }) {
           <div><dt>↻ ω</dt><dd>{s1(data.w)} rad/s</dd></div>
           <div className="disabled"><dt>🔌 Current</dt><dd>unavailable</dd></div>
           {data.alerts?.length ? (
-            <div><dt>⚠ Alerts</dt><dd className="field-tip-alert">{data.alerts.length}</dd></div>
+            <div><dt>⚠️ Alerts</dt><dd className="field-tip-alert">{data.alerts.length}</dd></div>
           ) : null}
         </dl>
       ) : ours ? (

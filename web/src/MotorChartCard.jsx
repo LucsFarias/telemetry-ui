@@ -1,7 +1,7 @@
 /**
  * MotorChartCard.jsx
  * One motor's chart card. The selected metric is controlled by the parent
- * (RobotDetail) so all four motor cards page together. Shows a ⚠ when the
+ * (RobotDetail) so all four motor cards page together. Shows ⚠️ when the
  * current metric's latest value crosses its threshold.
  */
 
@@ -27,7 +27,7 @@ export function MotorChartCard({ motor, hist, metric }) {
     <div className={`chart-card ${level} ${metric.disabled ? "disabled" : ""}`}>
       <div className="chart-head">
         <span className="chart-title">M{motor + 1}</span>
-        {level ? <span className={`chart-warn ${level}`}>⚠</span> : null}
+        {level ? <span className={`chart-warn ${level}`}>⚠️</span> : null}
         <span className="chart-metric">{metric.label}</span>
       </div>
 

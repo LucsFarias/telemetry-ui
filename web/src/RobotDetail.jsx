@@ -182,7 +182,7 @@ export default function RobotDetail() {
             <ul className="warnings-list">
               {data.alerts.map((a, i) => (
                 <li key={i} className={a.level}>
-                  <span className="warn-icon">{a.level === "critical" ? "🔴" : "🟡"}</span>
+                  <span className="warn-icon">⚠️</span>
                   <span className="warn-msg">{a.message}</span>
                 </li>
               ))}

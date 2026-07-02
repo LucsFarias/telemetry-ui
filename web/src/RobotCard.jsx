@@ -42,7 +42,7 @@ function RobotCard({ id, data, thresholds: t, scales: sc, name }) {
     : offline
       ? "OFFLINE"
       : data.alerts.length
-        ? `⚠ ${data.alerts.length}`
+        ? `⚠️ ${data.alerts.length}`
         : "✓ OK";
 
   const overVx = data && Math.abs(data.vx) > sc.bodySpeedMax ? "over" : "";
@@ -116,7 +116,7 @@ function RobotCard({ id, data, thresholds: t, scales: sc, name }) {
           <ul className="alerts">
             {data.alerts.map((a, i) => (
               <li key={i} className={a.level}>
-                {a.level === "critical" ? "🔴" : "🟡"} {a.message}
+                ⚠️ {a.message}
               </li>
             ))}
           </ul>
