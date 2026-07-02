@@ -8,7 +8,7 @@
  * a small RECORDING pill appears whenever a recording is active.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { useHeaderState } from "./PageHeaderContext.jsx";
@@ -36,6 +36,7 @@ function RecordingPill() {
   const [open, setOpen] = useState(false);
   const [logs, setLogs] = useState([]);
   const [busy, setBusy] = useState(false);
+  const closeTimer = useRef(null);
   const active = !!recording?.active;
 
   const refreshLogs = useCallback(async () => {
@@ -50,6 +51,9 @@ function RecordingPill() {
   useEffect(() => {
     if (open && !active) void refreshLogs();
   }, [open, active, refreshLogs]);
+  useEffect(() => () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+  }, []);
 
   const post = async (url, body) => {
     setBusy(true);
@@ -64,6 +68,15 @@ function RecordingPill() {
     }
   };
 
+  const keepOpen = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setOpen(true);
+  };
+  const closeSoon = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setOpen(false), 180);
+  };
+
   const latest = logs[0];
   const s = Math.floor((recording.durationMs || 0) / 1000);
   const mm = String(Math.floor(s / 60)).padStart(2, "0");
@@ -71,8 +84,10 @@ function RecordingPill() {
   return (
     <div
       className={`rec-control ${open ? "open" : ""}`}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onMouseEnter={keepOpen}
+      onMouseLeave={closeSoon}
+      onFocus={keepOpen}
+      onBlur={closeSoon}
     >
       <button
         type="button"
