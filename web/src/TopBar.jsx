@@ -8,6 +8,7 @@
  * a small RECORDING pill appears whenever a recording is active.
  */
 
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { useHeaderState } from "./PageHeaderContext.jsx";
@@ -32,15 +33,78 @@ function GameToggle() {
 
 function RecordingPill() {
   const { recording } = useTelemetry();
-  if (!recording?.active) return null;
+  const [open, setOpen] = useState(false);
+  const [logs, setLogs] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const active = !!recording?.active;
+
+  const refreshLogs = useCallback(async () => {
+    try {
+      const r = await fetch("/api/log/list");
+      if (r.ok) setLogs(await r.json());
+    } catch {
+      setLogs([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open && !active) void refreshLogs();
+  }, [open, active, refreshLogs]);
+
+  const post = async (url, body) => {
+    setBusy(true);
+    try {
+      await fetch(url, {
+        method: "POST",
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const latest = logs[0];
   const s = Math.floor((recording.durationMs || 0) / 1000);
   const mm = String(Math.floor(s / 60)).padStart(2, "0");
   const ss = String(s % 60).padStart(2, "0");
   return (
-    <Link to="/log" className="rec-pill" title="Recording — click for details">
-      <span className="rec-dot" />
-      REC {mm}:{ss}
-    </Link>
+    <div
+      className={`rec-control ${open ? "open" : ""}`}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        className={`rec-pill ${active ? "active" : "idle"}`}
+        title={active ? "Recording — hover for stop controls" : "Not recording — hover to start or resume"}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className={active ? "rec-dot" : "rec-idle-dot"} />
+        {active ? `REC ${mm}:${ss}` : "REC"}
+      </button>
+      {open ? (
+        <div className="rec-popover">
+          <div className="rec-pop-title">{active ? "Recording active" : "Recording"}</div>
+          {active ? (
+            <>
+              <div className="rec-pop-meta">{recording.name || "session"} · {mm}:{ss}</div>
+              <button className="btn small danger" disabled={busy} onClick={() => post("/api/log/stop")}>Stop recording</button>
+            </>
+          ) : (
+            <>
+              <button className="btn small primary" disabled={busy} onClick={() => post("/api/log/start")}>Start new recording</button>
+              {latest ? (
+                <button className="btn small" disabled={busy} onClick={() => post("/api/log/resume", { id: latest.id })}>
+                  Continue latest: {latest.name}
+                </button>
+              ) : null}
+            </>
+          )}
+          <Link to="/log" className="btn small">Open logs</Link>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

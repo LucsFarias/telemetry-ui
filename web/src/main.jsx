@@ -4,7 +4,6 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { TelemetryProvider } from "./TelemetryProvider.jsx";
 import { PageHeaderProvider } from "./PageHeaderContext.jsx";
 import AppShell from "./AppShell.jsx";
-import Overview from "./Overview.jsx";
 import RobotDetail from "./RobotDetail.jsx";
 import Settings from "./Settings.jsx";
 import Log from "./Log.jsx";
@@ -18,7 +17,7 @@ createRoot(document.getElementById("root")).render(
         <BrowserRouter>
           <Routes>
             <Route element={<AppShell />}>
-              <Route path="/" element={<Overview />} />
+              <Route path="/" element={<Game />} />
               <Route path="/game" element={<Game />} />
               <Route path="/robot/:id" element={<RobotDetail />} />
               <Route path="/log" element={<Log />} />

@@ -6,6 +6,7 @@
  */
 
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 import { FieldView } from "./FieldView.jsx";
@@ -45,23 +46,25 @@ function fmtTimeMs(ms) {
 const shortStage = (s) => (s ? s.replace(/^NORMAL_/, "").replace(/_/g, " ").toLowerCase() : "—");
 const shortCommand = (c) => (c ? c.replace(/_/g, " ") : "—");
 
-function RobotMini({ id, robot, name, thresholds }) {
+function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   const st = robotStatus(robot);
   const critical = robot?.alerts?.some((a) => a.level === "critical");
   const alerts = robot?.alerts?.length ?? 0;
+  const label = name || `Robot ${id}`;
   return (
-    <div className={`game-robot-mini ${st}`}>
+    <Link className={`game-robot-mini ${st}`} to={`/robot/${id}`}>
       <div className="game-robot-id">
         <RobotPattern id={id} size={20} />
         <span>#{id}</span>
       </div>
-      <div className="game-robot-name" title={name || `Robot ${id}`}>{name || `Robot ${id}`}</div>
+      <div className="game-robot-name" title={label}>{label}</div>
+      <div className={`game-robot-vision ${visionOnline ? "on" : "off"}`} title={visionOnline ? "Seen by SSL-Vision" : "Not seen by SSL-Vision"}>👁</div>
       <div className="game-robot-metrics">
         <div className="game-robot-stat" title="Battery" style={{ color: robot ? batteryColor(robot.battery, thresholds) : undefined }}>
           {robot && robot.battery <= thresholds.batteryWarn ? "🪫" : "🔋"} {robot ? `${robot.battery.toFixed(1)}V` : "—"}
         </div>
         <div className={`game-robot-ir ${robot?.irBall ? "on" : "off"}`} title={robot?.irBall ? "IR sees ball" : "IR no ball"}>
-          💡 {robot?.irBall ? "on" : "off"}
+          💡
         </div>
         <div className="game-robot-stat" title="Capacitor charge" style={{ color: robot ? capacityColor(robot.kickLoad, thresholds) : undefined }}>
           ⚡ {robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}
@@ -70,7 +73,17 @@ function RobotMini({ id, robot, name, thresholds }) {
           {alerts ? `⚠ ${alerts}` : "✓"}
         </div>
       </div>
-    </div>
+      <div className="game-robot-hover">
+        <div className="game-robot-hover-title">#{id} · {label}</div>
+        <div><span>Status</span><b>{robot ? (robot.online ? "online" : "offline") : "no telemetry"}</b></div>
+        <div><span>Vision</span><b>{visionOnline ? "seen" : "missing"}</b></div>
+        <div><span>Battery</span><b>{robot ? `${robot.battery.toFixed(2)} V` : "—"}</b></div>
+        <div><span>IR ball</span><b>{robot?.irBall ? "yes" : "no"}</b></div>
+        <div><span>Capacitor</span><b>{robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}</b></div>
+        {alerts ? <div><span>Alerts</span><b>{alerts}</b></div> : null}
+        <div className="game-robot-hover-foot">click to open robot page</div>
+      </div>
+    </Link>
   );
 }
 
@@ -95,6 +108,13 @@ export default function Game() {
   const scales = config?.scales;
   const maxRobots = Math.max(1, Math.min(64, Number(config?.maxRobots) || 16));
   const robotIds = Array.from({ length: maxRobots }, (_, i) => i);
+  const visionIds = useMemo(() => {
+    const seen = new Set();
+    for (const r of field?.robots ?? []) {
+      if (r.team === ourTeam) seen.add(r.id);
+    }
+    return seen;
+  }, [field, ourTeam]);
 
   const subtitle = useMemo(
     () => (
@@ -202,6 +222,7 @@ export default function Game() {
               robot={robots[id]}
               name={config?.names?.[id]}
               thresholds={thresholds}
+              visionOnline={visionIds.has(id)}
             />
           ))}
         </div>

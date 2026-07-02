@@ -234,6 +234,18 @@ async function main(): Promise<void> {
       return;
     }
 
+    if (url === "/api/log/resume" && req.method === "POST") {
+      try {
+        const body = (await readJsonBody(req)) as { id?: string };
+        if (!body?.id) { sendJson(res, { error: "id required" }, 400); return; }
+        const s = collector.record.resume(body.id);
+        sendJson(res, s);
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 400);
+      }
+      return;
+    }
+
     if (url === "/api/log/stop" && req.method === "POST") {
       const s = collector.record.stop();
       sendJson(res, s);

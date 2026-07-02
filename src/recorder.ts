@@ -60,6 +60,7 @@ export class Recorder {
   private name = "";
   private filePath: string | null = null;
   private startedAt = 0;
+  private baseDurationMs = 0;
   private bytes = 0;
   private counts = { vision: 0, referee: 0, feedback: 0 };
 
@@ -72,6 +73,7 @@ export class Recorder {
     fs.mkdirSync(LOGS_DIR, { recursive: true });
 
     this.startedAt = Date.now();
+    this.baseDurationMs = 0;
     const iso = new Date(this.startedAt).toISOString().replace(/[:.]/g, "-");
     const safeName = (name || "session").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 40);
     this.id = `${iso}_${safeName}`;
@@ -91,6 +93,30 @@ export class Recorder {
     return this.status();
   }
 
+  resume(id: string): RecorderStatus {
+    if (this.fd !== null) return this.status();
+    const p = logPath(id);
+    if (!p) throw new Error("log not found");
+    const st = fs.statSync(p);
+    const meta = scanLogMeta(p, st.size);
+
+    this.id = id;
+    this.name = listLogs().find((f) => f.id === id)?.name ?? id;
+    this.filePath = p;
+    this.startedAt = Date.now();
+    this.baseDurationMs = meta.durationMs;
+    this.bytes = st.size;
+    this.counts = {
+      vision: meta.packets.vision,
+      referee: meta.packets.referee,
+      feedback: meta.packets.feedback,
+    };
+    this.fd = fs.openSync(this.filePath, "a");
+
+    console.log(`recording resumed -> ${this.filePath}`);
+    return this.status();
+  }
+
   stop(): RecorderStatus {
     const s = this.status();
     if (this.fd !== null) {
@@ -100,6 +126,7 @@ export class Recorder {
     this.fd = null;
     this.id = null;
     this.filePath = null;
+    this.baseDurationMs = 0;
     return { ...s, recording: false };
   }
 
@@ -137,7 +164,7 @@ export class Recorder {
       name: this.name,
       path: this.filePath,
       startedAt: this.startedAt,
-      durationMs: this.startedAt ? Date.now() - this.startedAt : 0,
+      durationMs: this.startedAt ? this.baseDurationMs + Date.now() - this.startedAt : this.baseDurationMs,
       bytes: this.bytes,
       packets: { ...this.counts },
     };
