@@ -336,6 +336,10 @@ body {
 .chart-card.warn {
   border-color: rgba(224, 169, 46, 0.5);
 }
+.chart-card.disabled {
+  border-color: rgba(156, 163, 175, 0.35);
+  color: #9ca3af;
+}
 .chart-head {
   display: flex;
   align-items: center;
@@ -376,6 +380,16 @@ body {
   align-items: center;
   justify-content: center;
   color: var(--muted);
+  font-size: 12px;
+}
+.linechart.disabled {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9ca3af;
+  background: rgba(156, 163, 175, 0.08);
+  border: 1px dashed rgba(156, 163, 175, 0.32);
+  border-radius: 6px;
   font-size: 12px;
 }
 .grid-line {
@@ -725,6 +739,17 @@ body {
   text-align: right;
   color: var(--text);
   font-size: 11px;
+}
+.bar-row.disabled .bar-label,
+.bar-row.disabled .bar-val,
+.motor-col.disabled .section {
+  color: #9ca3af;
+}
+.bar-row.disabled .bar-track {
+  background: rgba(156, 163, 175, 0.14);
+}
+.bar-row.disabled .bar-fill {
+  background: #9ca3af !important;
 }
 
 /* meta */
@@ -1453,6 +1478,10 @@ body {
 .field-tip-stats dd {
   margin: 0;
   font-weight: 600;
+}
+.field-tip-stats div.disabled dt,
+.field-tip-stats div.disabled dd {
+  color: #9ca3af;
 }
 .field-tip-alert { color: var(--yellow); }
 .field-tip-empty {

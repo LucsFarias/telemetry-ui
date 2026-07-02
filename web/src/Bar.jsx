@@ -7,24 +7,23 @@
  *                (motor velocity, which is signed)
  */
 
-export function Bar({ label, value, max, min = 0, unit = "", digits = 2, color }) {
-  const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+export function Bar({ label, value, max, min = 0, unit = "", digits = 2, color, disabled = false }) {
+  const pct = disabled ? 0 : Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
   return (
-    <div className="bar-row">
+    <div className={`bar-row ${disabled ? "disabled" : ""}`}>
       <span className="bar-label">{label}</span>
       <div className="bar-track">
         <div className="bar-fill" style={{ width: `${pct}%`, background: color }} />
       </div>
       <span className="bar-val">
-        {value.toFixed(digits)}
-        {unit}
+        {disabled ? "—" : `${value.toFixed(digits)}${unit}`}
       </span>
     </div>
   );
 }
 
-export function SignedBar({ label, value, max, unit = "", digits = 2, color }) {
-  const half = Math.min(100, (Math.abs(value) / max) * 100) / 2; // half-width per side
+export function SignedBar({ label, value, max, unit = "", digits = 2, color, disabled = false }) {
+  const half = disabled ? 0 : Math.min(100, (Math.abs(value) / max) * 100) / 2; // half-width per side
   const negative = value < 0;
   const style = {
     width: `${half}%`,
@@ -32,15 +31,13 @@ export function SignedBar({ label, value, max, unit = "", digits = 2, color }) {
     marginLeft: negative ? `${50 - half}%` : "50%",
   };
   return (
-    <div className="bar-row">
+    <div className={`bar-row ${disabled ? "disabled" : ""}`}>
       <span className="bar-label">{label}</span>
       <div className="bar-track signed">
         <div className="bar-fill" style={style} />
       </div>
       <span className="bar-val">
-        {value >= 0 ? "+" : ""}
-        {value.toFixed(digits)}
-        {unit}
+        {disabled ? "—" : `${value >= 0 ? "+" : ""}${value.toFixed(digits)}${unit}`}
       </span>
     </div>
   );

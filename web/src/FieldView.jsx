@@ -73,7 +73,6 @@ function RobotTooltip({ hover, ours, data, name, thresholds }) {
   const label = name ? `#${r.id} · ${name}` : `#${r.id}`;
   const online = !!data?.online;
   const speedMag = data ? Math.hypot(data.vx ?? 0, data.vy ?? 0) : null;
-  const maxCurrent = data?.current ? Math.max(...data.current.map((c) => Math.abs(c))) : null;
 
   // Clamp the tooltip so it always fits inside the field panel: place it to the
   // right of the cursor, flip to the left when it would overflow the right edge,
@@ -112,7 +111,7 @@ function RobotTooltip({ hover, ours, data, name, thresholds }) {
           <div><dt>🏃 Speed |v|</dt><dd>{speedMag != null ? speedMag.toFixed(2) : "—"} m/s</dd></div>
           <div><dt>↔️ vx / vy</dt><dd>{s1(data.vx)} / {s1(data.vy)} m/s</dd></div>
           <div><dt>↻ ω</dt><dd>{s1(data.w)} rad/s</dd></div>
-          <div><dt>🔌 Max current</dt><dd>{maxCurrent != null ? maxCurrent.toFixed(1) : "—"} A</dd></div>
+          <div className="disabled"><dt>🔌 Current</dt><dd>unavailable</dd></div>
           {data.alerts?.length ? (
             <div><dt>⚠ Alerts</dt><dd className="field-tip-alert">{data.alerts.length}</dd></div>
           ) : null}

@@ -8,14 +8,14 @@
 import { memo } from "react";
 import { Bar, SignedBar } from "./Bar.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
-import { batteryColor, capacityColor, currentColor, speedColor } from "./colors.js";
+import { batteryColor, capacityColor, speedColor } from "./colors.js";
 
 const s1 = (n) => `${n >= 0 ? "+" : ""}${n.toFixed(1)}`;
 
-function MotorColumn({ title, values, max, unit, digits, colorFn, signed = true }) {
+function MotorColumn({ title, values, max, unit, digits, colorFn, signed = true, disabled = false }) {
   const BarComp = signed ? SignedBar : Bar;
   return (
-    <div className="motor-col">
+    <div className={`motor-col ${disabled ? "disabled" : ""}`}>
       <div className="section">{title}</div>
       {values.map((v, i) => (
         <BarComp
@@ -26,6 +26,7 @@ function MotorColumn({ title, values, max, unit, digits, colorFn, signed = true 
           unit={unit}
           digits={digits}
           color={colorFn(v)}
+          disabled={disabled}
         />
       ))}
     </div>
@@ -101,13 +102,14 @@ function RobotCard({ id, data, thresholds: t, scales: sc, name }) {
               colorFn={speedColor}
             />
             <MotorColumn
-              title="Current (A)"
+              title="Current (disabled)"
               values={data.current}
               max={sc.currentMax}
               unit=""
               digits={1}
-              colorFn={(v) => currentColor(v, t)}
+              colorFn={() => "#9ca3af"}
               signed={false}
+              disabled
             />
           </div>
 
