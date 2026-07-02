@@ -49,12 +49,16 @@ export function parseFeedback(
       m3: num(fb.error_m3),
       m4: num(fb.error_m4),
     },
-    // motor current (A) — magnitude only; direction is not meaningful here
+    // Motor current is intentionally disabled in telemetry-ui.
+    // The robot firmware/Raspberry path can report unreliable current values
+    // (analog mux/ADC settling and calibration issues), so the UI hard-codes
+    // current to zero and renders current charts/bars greyed out until the
+    // end-to-end sensor path is fixed.
     current: {
-      m1: Math.abs(num(fb.current_m1)),
-      m2: Math.abs(num(fb.current_m2)),
-      m3: Math.abs(num(fb.current_m3)),
-      m4: Math.abs(num(fb.current_m4)),
+      m1: 0,
+      m2: 0,
+      m3: 0,
+      m4: 0,
     },
     // pwm / command (≈ desired torque)
     pwm: {
