@@ -118,6 +118,45 @@ export default function Game() {
   return (
     <div className="game-page">
       <div className="game-field field-panel">
+        <div className="game-field-top">
+          <div className="game-scoreboard">
+            <div className="game-team blue">
+              <span className="game-team-swatch" />
+              <span className="game-team-name" title={gc?.blue?.name || "Blue"}>{gc?.blue?.name || "Blue"}</span>
+              <span className="game-team-score">{gc?.blue?.score ?? 0}</span>
+            </div>
+            <span className="game-team-sep">vs</span>
+            <div className="game-team yellow">
+              <span className="game-team-swatch" />
+              <span className="game-team-name" title={gc?.yellow?.name || "Yellow"}>{gc?.yellow?.name || "Yellow"}</span>
+              <span className="game-team-score">{gc?.yellow?.score ?? 0}</span>
+            </div>
+          </div>
+
+          <div className="game-gc-status">
+            <div className="game-gc-cell">
+              <span className="game-gc-label">Command</span>
+              <span className={`gc-cmd ${cmdCls}`} title={gc?.command}>{shortCommand(gc?.command)}</span>
+            </div>
+            <div className="game-gc-cell">
+              <span className="game-gc-label">Stage</span>
+              <span className="game-gc-value">{shortStage(gc?.stage)}</span>
+            </div>
+            <div className="game-gc-cell">
+              <span className="game-gc-label">Time left</span>
+              <span className="game-gc-value">{fmtTimeMs(gc?.stageTimeLeftMs)}</span>
+            </div>
+            {gc?.nextCommand ? (
+              <div className="game-gc-cell">
+                <span className="game-gc-label">Next</span>
+                <span className={`gc-cmd ${nextCls}`}>{shortCommand(gc.nextCommand)}</span>
+              </div>
+            ) : null}
+          </div>
+
+          {!online ? <div className="game-gc-offline">waiting for Game-Controller…</div> : null}
+        </div>
+
         <div className="field-head">
           <span className="field-title">Field</span>
           <span className="field-meta">
@@ -142,50 +181,6 @@ export default function Game() {
         />
       </div>
 
-      <aside className="game-gc">
-        <div className="game-scoreboard">
-          <div className="game-team blue">
-            <span className="game-team-swatch" />
-            <span className="game-team-name" title={gc?.blue?.name || "Blue"}>{gc?.blue?.name || "Blue"}</span>
-            <span className="game-team-score">{gc?.blue?.score ?? 0}</span>
-          </div>
-          <span className="game-team-sep">vs</span>
-          <div className="game-team yellow">
-            <span className="game-team-swatch" />
-            <span className="game-team-name" title={gc?.yellow?.name || "Yellow"}>{gc?.yellow?.name || "Yellow"}</span>
-            <span className="game-team-score">{gc?.yellow?.score ?? 0}</span>
-          </div>
-        </div>
-
-        <div className="game-gc-status">
-          <div className="game-gc-cell">
-            <span className="game-gc-label">Command</span>
-            <span className={`gc-cmd ${cmdCls}`} title={gc?.command}>{shortCommand(gc?.command)}</span>
-          </div>
-          <div className="game-gc-cell">
-            <span className="game-gc-label">Stage</span>
-            <span className="game-gc-value">{shortStage(gc?.stage)}</span>
-          </div>
-          <div className="game-gc-cell">
-            <span className="game-gc-label">Time left</span>
-            <span className="game-gc-value">{fmtTimeMs(gc?.stageTimeLeftMs)}</span>
-          </div>
-          {gc?.nextCommand ? (
-            <div className="game-gc-cell">
-              <span className="game-gc-label">Next</span>
-              <span className={`gc-cmd ${nextCls}`}>{shortCommand(gc.nextCommand)}</span>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="gc-pop-teams">
-          <TeamStats side="blue" team={gc?.blue} />
-          <TeamStats side="yellow" team={gc?.yellow} />
-        </div>
-
-        {!online ? <div className="game-gc-offline">waiting for Game-Controller…</div> : null}
-      </aside>
-
       <section className="game-robots-card">
         <div className="game-robots-head">
           <span>Robots</span>
@@ -203,6 +198,13 @@ export default function Game() {
           ))}
         </div>
       </section>
+
+      <aside className="game-gc">
+        <div className="gc-pop-teams">
+          <TeamStats side="blue" team={gc?.blue} />
+          <TeamStats side="yellow" team={gc?.yellow} />
+        </div>
+      </aside>
     </div>
   );
 }

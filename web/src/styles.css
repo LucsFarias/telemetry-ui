@@ -1048,11 +1048,11 @@ body {
 /* ---- Game page: field + game-controller details ---- */
 .game-page {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
-    "field gc"
-    "robots robots";
+    "field robots"
+    "gc robots";
   gap: 12px;
   height: 100%;
   min-height: 0;
@@ -1062,12 +1062,19 @@ body {
 .game-field {
   grid-area: field;
   min-height: 0;
+  gap: 6px;
 }
 .game-gc {
   grid-area: gc;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+.game-field-top {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.9fr) minmax(420px, 1.1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+  flex: none;
   min-height: 0;
   overflow: hidden;
 }
@@ -1079,7 +1086,7 @@ body {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 14px 12px;
+  padding: 8px 10px;
 }
 .game-team {
   display: flex;
@@ -1107,7 +1114,7 @@ body {
   min-width: 0;
 }
 .game-team-score {
-  font-size: 34px;
+  font-size: 26px;
   font-weight: 800;
   line-height: 1;
   flex: none;
@@ -1121,12 +1128,12 @@ body {
 }
 .game-gc-status {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 12px;
+  padding: 8px 10px;
 }
 .game-gc-cell {
   display: flex;
@@ -1148,7 +1155,10 @@ body {
   color: var(--muted);
   font-size: 13px;
   text-align: center;
-  padding: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
 }
 .game-robots-card {
   grid-area: robots;
@@ -1177,16 +1187,16 @@ body {
   text-transform: uppercase;
 }
 .game-robots-list {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(128px, 1fr));
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 .game-robot-mini {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 42px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 6px;
-  padding: 5px 6px 6px;
+  gap: 5px;
+  padding: 3px 5px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel-2);
@@ -1219,9 +1229,9 @@ body {
   font-weight: 700;
 }
 .game-robot-metrics {
-  grid-column: 1 / -1;
+  grid-column: auto;
   display: grid;
-  grid-template-columns: minmax(44px, 1fr) minmax(38px, 0.9fr) minmax(38px, 0.8fr) minmax(24px, 0.6fr);
+  grid-template-columns: 50px 44px 40px 30px;
   align-items: center;
   gap: 3px;
   min-width: 0;
@@ -1267,6 +1277,15 @@ body {
 .game-robot-alert.critical {
   background: rgba(228, 72, 74, 0.20);
   color: var(--red);
+}
+
+.game-gc .gc-pop-teams {
+  height: 100%;
+  padding-top: 0;
+  border-top: none;
+}
+.game-gc .gc-pop-team {
+  min-height: 0;
 }
 
 /* hover tooltip over a robot in the field view */
@@ -1341,15 +1360,17 @@ body {
     grid-template-rows: auto auto auto;
     grid-template-areas:
       "field"
-      "gc"
-      "robots";
+      "robots"
+      "gc";
     overflow: auto;
   }
-  .game-gc {
-    overflow: visible;
+  .game-field-top,
+  .game-gc-status {
+    grid-template-columns: minmax(0, 1fr);
   }
   .game-robots-list {
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
 }
 
