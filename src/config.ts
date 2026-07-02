@@ -32,9 +32,10 @@ export const VISION_PORT = 10006;
 // after this much silence, and mark the whole field feed offline.
 export const VISION_STALE_MS = 3000;
 
-// robots report ~1 Hz; consider a robot offline only after 2s of silence
-// (tolerates one missed packet)
-export const STALE_MS = 2000;
+// Robots usually report around 1 Hz, but real matches showed repeated 3-5s
+// feedback gaps during otherwise healthy operation. Keep a grace period so the
+// UI does not blink offline on missed bursts; true dropouts still show offline.
+export const STALE_MS = 7000;
 
 // http / streaming
 export const HTTP_PORT = 8080;
