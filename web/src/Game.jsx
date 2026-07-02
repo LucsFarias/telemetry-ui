@@ -116,16 +116,7 @@ export default function Game() {
     return seen;
   }, [field, ourTeam]);
 
-  const subtitle = useMemo(
-    () => (
-      <span className="stats">
-        <span className={`dot ${online ? "on" : "off"}`} />
-        <span>{online ? "GC live" : "NO GC"}</span>
-      </span>
-    ),
-    [online],
-  );
-  usePageHeader({ title: "Game", subtitle });
+  usePageHeader({ title: "Game" });
 
   const cmdCls = COMMAND_CLASS[gc?.command] || "";
   const nextCls = COMMAND_CLASS[gc?.nextCommand] || "";
@@ -140,7 +131,10 @@ export default function Game() {
               <span className="game-team-name" title={gc?.blue?.name || "Blue"}>{gc?.blue?.name || "Blue"}</span>
               <span className="game-team-score">{gc?.blue?.score ?? 0}</span>
             </div>
-            <span className="game-team-sep">-</span>
+            <span className="game-team-sep">
+              <span>-</span>
+              {!online ? <span className="offline-status compact"><span className="dot off" />NO GC</span> : null}
+            </span>
             <div className={`game-team yellow ${!online ? "offline" : ""}`}>
               <span className="game-team-score">{gc?.yellow?.score ?? 0}</span>
               <span className="game-team-swatch" />
