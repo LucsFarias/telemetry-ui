@@ -98,6 +98,7 @@ export default function Game() {
   const online = !!gc?.online;
   const ourTeam = config?.team ?? "blue";
   const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
+  const scales = config?.scales;
   const maxRobots = Math.max(1, Math.min(64, Number(config?.maxRobots) || 16));
   const robotIds = Array.from({ length: maxRobots }, (_, i) => i);
 
@@ -178,6 +179,7 @@ export default function Game() {
           robotData={robots}
           names={config?.names}
           thresholds={thresholds}
+          scales={scales}
         />
       </div>
 

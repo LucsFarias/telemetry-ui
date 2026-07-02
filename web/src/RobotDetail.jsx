@@ -216,6 +216,7 @@ export default function RobotDetail() {
           robotData={robots}
           names={config?.names}
           thresholds={t}
+          scales={sc}
         />
       </div>
 

@@ -10,7 +10,7 @@
  */
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { DEFAULT_THRESHOLDS } from "./defaults.js";
+import { DEFAULT_SCALES, DEFAULT_THRESHOLDS } from "./defaults.js";
 
 const DEFAULT_GEOMETRY = {
   fieldLength: 9000,
@@ -33,6 +33,38 @@ const HIGHLIGHT = "#22d3ee";
 const OURS = "#33c46a"; // green border for our (RoboCIn) robots
 
 const s1 = (n) => (n == null || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+function hexToRgb(hex) {
+  const s = hex.replace("#", "");
+  return {
+    r: parseInt(s.slice(0, 2), 16),
+    g: parseInt(s.slice(2, 4), 16),
+    b: parseInt(s.slice(4, 6), 16),
+  };
+}
+
+function mixHex(a, b, t) {
+  const ca = hexToRgb(a);
+  const cb = hexToRgb(b);
+  const m = clamp(t, 0, 1);
+  const ch = (x, y) => Math.round(x + (y - x) * m).toString(16).padStart(2, "0");
+  return `#${ch(ca.r, cb.r)}${ch(ca.g, cb.g)}${ch(ca.b, cb.b)}`;
+}
+
+function batteryTeamFill(team, battery, scales) {
+  const empty = scales.batteryEmpty ?? DEFAULT_SCALES.batteryEmpty;
+  const full = scales.batteryFull ?? DEFAULT_SCALES.batteryFull;
+  const pct = clamp((battery - empty) / Math.max(0.01, full - empty), 0, 1);
+  const base = TEAM_FILL[team] ?? TEAM_FILL.blue;
+  if (team === "yellow") {
+    // Yellow becomes orange first, then red only near empty so it remains
+    // distinguishable from blue robots for most of the discharge curve.
+    if (pct > 0.35) return mixHex("#f97316", base, (pct - 0.35) / 0.65);
+    return mixHex("#ef4444", "#f97316", pct / 0.35);
+  }
+  return mixHex("#ef4444", base, pct);
+}
 
 function RobotTooltip({ hover, ours, data, name, thresholds }) {
   const { r, px, py, cw, ch } = hover;
@@ -97,7 +129,7 @@ function RobotTooltip({ hover, ours, data, name, thresholds }) {
   );
 }
 
-export function FieldView({ field, team = "blue", highlightId, ourTeam, robotData, names, thresholds = DEFAULT_THRESHOLDS }) {
+export function FieldView({ field, team = "blue", highlightId, ourTeam, robotData, names, thresholds = DEFAULT_THRESHOLDS, scales = DEFAULT_SCALES }) {
   const wrapRef = useRef(null);
   const [hover, setHover] = useState(null); // { r, px, py }
 
@@ -164,6 +196,8 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
           const cy = Y(r.y);
           const hx = cx + Math.cos(r.orientation) * ROBOT_R * 1.15;
           const hy = cy - Math.sin(r.orientation) * ROBOT_R * 1.15;
+          const telemetry = ours ? robotData?.[r.id] : null;
+          const fill = telemetry ? batteryTeamFill(r.team, telemetry.battery, scales) : TEAM_FILL[r.team];
           return (
             <g
               key={`${r.team}-${r.id}`}
@@ -175,7 +209,15 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
             >
               {mine ? <circle cx={cx} cy={cy} r={ROBOT_R + 55} fill="none" stroke={HIGHLIGHT} strokeWidth={26} /> : null}
               {ours ? <circle cx={cx} cy={cy} r={ROBOT_R + 30} fill="none" stroke={OURS} strokeWidth={22} /> : null}
-              <circle cx={cx} cy={cy} r={ROBOT_R} fill={TEAM_FILL[r.team]} stroke="#0b0f14" strokeWidth={10} />
+              {ours ? <circle cx={cx} cy={cy} r={ROBOT_R + 8} fill="none" stroke="#0b0f14" strokeWidth={10} /> : null}
+              <circle
+                cx={cx}
+                cy={cy}
+                r={ROBOT_R}
+                fill={fill}
+                stroke={ours ? TEAM_FILL[r.team] : "#0b0f14"}
+                strokeWidth={ours ? 16 : 10}
+              />
               <line x1={cx} y1={cy} x2={hx} y2={hy} stroke="#0b0f14" strokeWidth={22} strokeLinecap="round" />
               <text
                 x={cx}
