@@ -179,6 +179,13 @@ async function main(): Promise<void> {
             sendJson(res, { error: "id required" }, 400);
             return;
           }
+          // safety lock: while the game is on, refuse robot control entirely.
+          // Don't even buffer the command so nothing can leak onto the wire.
+          if (getSettings().gameOn) {
+            collector.commands.clearAll();
+            sendJson(res, { error: "controls locked while the game is on", ...collector.commands.status() }, 423);
+            return;
+          }
           if (body.active === false) {
             collector.commands.clear(id);
           } else {
