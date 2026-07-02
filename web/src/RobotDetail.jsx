@@ -215,6 +215,7 @@ export default function RobotDetail() {
           ourTeam={config?.team ?? "blue"}
           robotData={robots}
           names={config?.names}
+          thresholds={t}
         />
       </div>
 

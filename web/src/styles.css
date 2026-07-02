@@ -28,7 +28,9 @@ body {
 /* ---- app shell: left rail + main ---- */
 .shell {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
 }
 .shell-main {
   flex: 1;
@@ -36,6 +38,7 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
 }
 
 .rail {
@@ -562,6 +565,7 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* legacy .stats block from old inline topbar — kept in case any page still uses it */
@@ -1045,20 +1049,27 @@ body {
 .game-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "field gc"
+    "robots robots";
   gap: 12px;
   height: 100%;
   min-height: 0;
   padding: 12px;
+  overflow: hidden;
 }
 .game-field {
+  grid-area: field;
   min-height: 0;
 }
 .game-gc {
+  grid-area: gc;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
 }
 .game-scoreboard {
   display: grid;
@@ -1140,19 +1151,21 @@ body {
   padding: 8px;
 }
 .game-robots-card {
+  grid-area: robots;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 8px 10px 10px;
   min-height: 0;
+  overflow: hidden;
 }
 .game-robots-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
-  font-size: 13px;
+  margin-bottom: 6px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--text);
 }
@@ -1164,20 +1177,21 @@ body {
   text-transform: uppercase;
 }
 .game-robots-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(128px, 1fr));
+  gap: 6px;
 }
 .game-robot-mini {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) 48px 30px 42px 38px;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
-  padding: 5px 6px;
+  gap: 4px 6px;
+  padding: 5px 6px 6px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel-2);
-  font-size: 11px;
+  font-size: 10px;
+  min-width: 0;
 }
 .game-robot-mini.offline,
 .game-robot-mini.empty {
@@ -1192,7 +1206,7 @@ body {
 .game-robot-id {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
   color: var(--muted);
   font-weight: 800;
@@ -1204,29 +1218,43 @@ body {
   color: var(--text);
   font-weight: 700;
 }
+.game-robot-metrics {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(44px, 1fr) minmax(38px, 0.9fr) minmax(38px, 0.8fr) minmax(24px, 0.6fr);
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
 .game-robot-stat {
-  text-align: right;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 800;
 }
 .game-robot-ir {
-  justify-self: center;
-  padding: 1px 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 4px;
   border-radius: 999px;
   background: rgba(124, 129, 148, 0.18);
   color: var(--muted);
   font-weight: 800;
-  font-size: 10px;
+  font-size: 9px;
+  text-align: center;
 }
 .game-robot-ir.on {
   background: rgba(34, 211, 238, 0.20);
   color: #8eeaff;
 }
 .game-robot-alert {
-  justify-self: end;
-  min-width: 28px;
+  min-width: 0;
   text-align: center;
-  padding: 1px 6px;
+  padding: 1px 4px;
   border-radius: 999px;
   background: rgba(51, 196, 106, 0.16);
   color: var(--green);
@@ -1310,6 +1338,18 @@ body {
 @media (max-width: 900px) {
   .game-page {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      "field"
+      "gc"
+      "robots";
+    overflow: auto;
+  }
+  .game-gc {
+    overflow: visible;
+  }
+  .game-robots-list {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   }
 }
 

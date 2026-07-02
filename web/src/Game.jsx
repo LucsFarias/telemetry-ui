@@ -47,24 +47,28 @@ const shortCommand = (c) => (c ? c.replace(/_/g, " ") : "—");
 
 function RobotMini({ id, robot, name, thresholds }) {
   const st = robotStatus(robot);
+  const critical = robot?.alerts?.some((a) => a.level === "critical");
+  const alerts = robot?.alerts?.length ?? 0;
   return (
     <div className={`game-robot-mini ${st}`}>
       <div className="game-robot-id">
-        <RobotPattern id={id} size={22} />
+        <RobotPattern id={id} size={20} />
         <span>#{id}</span>
       </div>
       <div className="game-robot-name" title={name || `Robot ${id}`}>{name || `Robot ${id}`}</div>
-      <div className="game-robot-stat" style={{ color: robot ? batteryColor(robot.battery, thresholds) : undefined }}>
-        {robot ? `${robot.battery.toFixed(1)}V` : "—"}
-      </div>
-      <div className={`game-robot-ir ${robot?.irBall ? "on" : "off"}`} title={robot?.irBall ? "IR sees ball" : "IR no ball"}>
-        IR
-      </div>
-      <div className="game-robot-stat" style={{ color: robot ? capacityColor(robot.kickLoad, thresholds) : undefined }}>
-        {robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}
-      </div>
-      <div className={`game-robot-alert ${robot?.alerts?.some((a) => a.level === "critical") ? "critical" : robot?.alerts?.length ? "warn" : ""}`}>
-        {robot?.alerts?.length ? `⚠ ${robot.alerts.length}` : "✓"}
+      <div className="game-robot-metrics">
+        <div className="game-robot-stat" title="Battery" style={{ color: robot ? batteryColor(robot.battery, thresholds) : undefined }}>
+          {robot && robot.battery <= thresholds.batteryWarn ? "🪫" : "🔋"} {robot ? `${robot.battery.toFixed(1)}V` : "—"}
+        </div>
+        <div className={`game-robot-ir ${robot?.irBall ? "on" : "off"}`} title={robot?.irBall ? "IR sees ball" : "IR no ball"}>
+          💡 {robot?.irBall ? "on" : "off"}
+        </div>
+        <div className="game-robot-stat" title="Capacitor charge" style={{ color: robot ? capacityColor(robot.kickLoad, thresholds) : undefined }}>
+          ⚡ {robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}
+        </div>
+        <div className={`game-robot-alert ${critical ? "critical" : alerts ? "warn" : ""}`} title="Alerts">
+          {alerts ? `⚠ ${alerts}` : "✓"}
+        </div>
       </div>
     </div>
   );
@@ -134,6 +138,7 @@ export default function Game() {
           ourTeam={ourTeam}
           robotData={robots}
           names={config?.names}
+          thresholds={thresholds}
         />
       </div>
 
@@ -179,25 +184,25 @@ export default function Game() {
         </div>
 
         {!online ? <div className="game-gc-offline">waiting for Game-Controller…</div> : null}
-
-        <section className="game-robots-card">
-          <div className="game-robots-head">
-            <span>Robots</span>
-            <span className="game-robots-sub">battery · IR · cap · alerts</span>
-          </div>
-          <div className="game-robots-list">
-            {robotIds.map((id) => (
-              <RobotMini
-                key={id}
-                id={id}
-                robot={robots[id]}
-                name={config?.names?.[id]}
-                thresholds={thresholds}
-              />
-            ))}
-          </div>
-        </section>
       </aside>
+
+      <section className="game-robots-card">
+        <div className="game-robots-head">
+          <span>Robots</span>
+          <span className="game-robots-sub">🔋 battery · 💡 IR · ⚡ capacitor · ⚠ alerts</span>
+        </div>
+        <div className="game-robots-list">
+          {robotIds.map((id) => (
+            <RobotMini
+              key={id}
+              id={id}
+              robot={robots[id]}
+              name={config?.names?.[id]}
+              thresholds={thresholds}
+            />
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

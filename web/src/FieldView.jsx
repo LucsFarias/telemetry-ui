@@ -10,6 +10,7 @@
  */
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { DEFAULT_THRESHOLDS } from "./defaults.js";
 
 const DEFAULT_GEOMETRY = {
   fieldLength: 9000,
@@ -33,7 +34,7 @@ const OURS = "#33c46a"; // green border for our (RoboCIn) robots
 
 const s1 = (n) => (n == null || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
 
-function RobotTooltip({ hover, ours, data, name }) {
+function RobotTooltip({ hover, ours, data, name, thresholds }) {
   const { r, px, py, cw, ch } = hover;
   const tipRef = useRef(null);
   const [pos, setPos] = useState({ left: px, top: py, ready: false });
@@ -73,30 +74,30 @@ function RobotTooltip({ hover, ours, data, name }) {
 
       {ours && data ? (
         <dl className="field-tip-stats">
-          <div><dt>Battery</dt><dd>{data.battery?.toFixed(2) ?? "—"} V</dd></div>
-          <div><dt>Capacitor / kick</dt><dd>{data.kickLoad?.toFixed(0) ?? "—"} %</dd></div>
-          <div><dt>IR ball</dt><dd>{data.irBall ? "yes" : "no"}</dd></div>
-          <div><dt>Speed |v|</dt><dd>{speedMag != null ? speedMag.toFixed(2) : "—"} m/s</dd></div>
-          <div><dt>vx / vy</dt><dd>{s1(data.vx)} / {s1(data.vy)} m/s</dd></div>
-          <div><dt>ω</dt><dd>{s1(data.w)} rad/s</dd></div>
-          <div><dt>Max current</dt><dd>{maxCurrent != null ? maxCurrent.toFixed(1) : "—"} A</dd></div>
+          <div><dt>{data.battery <= thresholds.batteryWarn ? "🪫" : "🔋"} Battery</dt><dd>{data.battery?.toFixed(2) ?? "—"} V</dd></div>
+          <div><dt>⚡ Capacitor</dt><dd>{data.kickLoad?.toFixed(0) ?? "—"} %</dd></div>
+          <div><dt>💡 IR ball</dt><dd>{data.irBall ? "yes" : "no"}</dd></div>
+          <div><dt>🏃 Speed |v|</dt><dd>{speedMag != null ? speedMag.toFixed(2) : "—"} m/s</dd></div>
+          <div><dt>↔️ vx / vy</dt><dd>{s1(data.vx)} / {s1(data.vy)} m/s</dd></div>
+          <div><dt>↻ ω</dt><dd>{s1(data.w)} rad/s</dd></div>
+          <div><dt>🔌 Max current</dt><dd>{maxCurrent != null ? maxCurrent.toFixed(1) : "—"} A</dd></div>
           {data.alerts?.length ? (
-            <div><dt>Alerts</dt><dd className="field-tip-alert">{data.alerts.length}</dd></div>
+            <div><dt>⚠ Alerts</dt><dd className="field-tip-alert">{data.alerts.length}</dd></div>
           ) : null}
         </dl>
       ) : ours ? (
         <div className="field-tip-empty">no telemetry</div>
       ) : (
         <dl className="field-tip-stats">
-          <div><dt>Team</dt><dd>{r.team}</dd></div>
-          <div><dt>Position</dt><dd>{Math.round(r.x)}, {Math.round(r.y)} mm</dd></div>
+          <div><dt>🏳️ Team</dt><dd>{r.team}</dd></div>
+          <div><dt>📍 Position</dt><dd>{Math.round(r.x)}, {Math.round(r.y)} mm</dd></div>
         </dl>
       )}
     </div>
   );
 }
 
-export function FieldView({ field, team = "blue", highlightId, ourTeam, robotData, names }) {
+export function FieldView({ field, team = "blue", highlightId, ourTeam, robotData, names, thresholds = DEFAULT_THRESHOLDS }) {
   const wrapRef = useRef(null);
   const [hover, setHover] = useState(null); // { r, px, py }
 
@@ -202,6 +203,7 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
           ours={ourTeam != null && hover.r.team === ourTeam}
           data={ourTeam != null && hover.r.team === ourTeam ? robotData?.[hover.r.id] : null}
           name={ourTeam != null && hover.r.team === ourTeam ? names?.[hover.r.id] : undefined}
+          thresholds={thresholds}
         />
       ) : null}
 
