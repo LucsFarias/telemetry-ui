@@ -51,6 +51,7 @@ export interface ReplaySinks {
   Feedback: protobuf.Type;
   VisionWrapper: protobuf.Type;
   Referee: protobuf.Type;
+  broadcast?: (type: number, payload: Buffer) => void;
   /** Clear the live registries when replay starts / stops so we don't mix state. */
   reset: () => void;
 }
@@ -174,7 +175,7 @@ export class ReplayEngine {
     // wipe registries and re-run every packet up to the new cursor (so field /
     // scores are consistent with the seek position — cheap for small files)
     this.sinks.reset();
-    for (let i = 0; i < this.cursor; i++) this.emitAt(i, /* countOnly */ false);
+    for (let i = 0; i < this.cursor; i++) this.emitAt(i, /* countOnly */ true);
     if (wasPlaying) this.play();
   }
   setSpeed(speed: number): void {
@@ -238,12 +239,14 @@ export class ReplayEngine {
           const msg = this.sinks.VisionWrapper.decode(payload);
           const obj = this.sinks.VisionWrapper.toObject(msg, { defaults: true });
           this.sinks.field.ingest(obj);
+          if (!countOnly) this.sinks.broadcast?.(e.type, payload);
           break;
         }
         case REC_TYPE.referee: {
           const msg = this.sinks.Referee.decode(payload);
           const obj = this.sinks.Referee.toObject(msg, { defaults: true, enums: String });
           this.sinks.gc.ingest(obj);
+          if (!countOnly) this.sinks.broadcast?.(e.type, payload);
           break;
         }
         case REC_TYPE.feedback: {

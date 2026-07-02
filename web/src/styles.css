@@ -930,6 +930,11 @@ body {
   width: 96px;
   text-align: right;
 }
+.field.replay-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
 .names-card {
   align-self: stretch;
 }
@@ -1133,6 +1138,107 @@ body {
   font-size: 13px;
   text-align: center;
   padding: 8px;
+}
+.game-robots-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 0;
+}
+.game-robots-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+}
+.game-robots-sub {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.game-robots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.game-robot-mini {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 48px 30px 42px 38px;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  font-size: 11px;
+}
+.game-robot-mini.offline,
+.game-robot-mini.empty {
+  opacity: 0.5;
+}
+.game-robot-mini.warn {
+  border-color: rgba(224, 169, 46, 0.55);
+}
+.game-robot-mini.critical {
+  border-color: rgba(228, 72, 74, 0.65);
+}
+.game-robot-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--muted);
+  font-weight: 800;
+}
+.game-robot-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 700;
+}
+.game-robot-stat {
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 800;
+}
+.game-robot-ir {
+  justify-self: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(124, 129, 148, 0.18);
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 10px;
+}
+.game-robot-ir.on {
+  background: rgba(34, 211, 238, 0.20);
+  color: #8eeaff;
+}
+.game-robot-alert {
+  justify-self: end;
+  min-width: 28px;
+  text-align: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(51, 196, 106, 0.16);
+  color: var(--green);
+  font-weight: 800;
+}
+.game-robot-alert.warn {
+  background: rgba(224, 169, 46, 0.18);
+  color: var(--yellow);
+}
+.game-robot-alert.critical {
+  background: rgba(228, 72, 74, 0.20);
+  color: var(--red);
 }
 
 /* hover tooltip over a robot in the field view */

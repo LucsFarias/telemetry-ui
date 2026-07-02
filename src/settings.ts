@@ -55,6 +55,8 @@ export interface Network {
   vision: Endpoint;         // SSL-Vision in
   control: Endpoint;        // WrapperMessage.command out
   gameController: Endpoint; // SSL Game-Controller referee in
+  replayVision: Endpoint;   // optional replay SSL-Vision out
+  replayGameController: Endpoint; // optional replay Game-Controller out
   httpPort: number;         // read-only in the running process, but stored for reference / next start
 }
 
@@ -66,6 +68,7 @@ export interface Settings {
   team: TeamColor; // which team's robots (on the vision field) are "ours"
   network: Network;
   gameOn: boolean; // when true, backend refuses to forward robot control commands
+  replayBroadcast: boolean; // when true, replay re-emits vision/referee to replay endpoints
 }
 
 const DEFAULT_NAMES: Record<string, string> = {
@@ -95,9 +98,12 @@ function defaults(): Settings {
       vision:         { group: VISION_GROUP,    port: VISION_PORT },
       control:        { group: CONTROL_GROUP,   port: CONTROL_PORT },
       gameController: { group: "224.5.23.1",    port: 10003 },
+      replayVision:   { group: VISION_GROUP,    port: 11006 },
+      replayGameController: { group: "224.5.23.1", port: 11003 },
       httpPort:  HTTP_PORT,
     },
     gameOn: false,
+    replayBroadcast: false,
   };
 }
 
@@ -156,9 +162,12 @@ function normalize(input: Partial<Settings> | undefined, base: Settings): Settin
       vision:         normEndpoint(input?.network?.vision,         base.network.vision),
       control:        normEndpoint(input?.network?.control,        base.network.control),
       gameController: normEndpoint(input?.network?.gameController, base.network.gameController),
+      replayVision:   normEndpoint(input?.network?.replayVision,   base.network.replayVision),
+      replayGameController: normEndpoint(input?.network?.replayGameController, base.network.replayGameController),
       httpPort:  clampInt(input?.network?.httpPort, 1, 65535, base.network.httpPort),
     },
     gameOn: typeof input?.gameOn === "boolean" ? input.gameOn : base.gameOn,
+    replayBroadcast: typeof input?.replayBroadcast === "boolean" ? input.replayBroadcast : base.replayBroadcast,
   };
 }
 

@@ -208,7 +208,14 @@ export default function RobotDetail() {
             </span>
           </span>
         </div>
-        <FieldView field={field} team={config?.team ?? "blue"} highlightId={rid} />
+        <FieldView
+          field={field}
+          team={config?.team ?? "blue"}
+          highlightId={rid}
+          ourTeam={config?.team ?? "blue"}
+          robotData={robots}
+          names={config?.names}
+        />
       </div>
 
       <ControlPanel

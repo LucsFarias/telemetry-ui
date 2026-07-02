@@ -126,6 +126,7 @@ export function serializeConfig() {
     names: s.names,
     team: s.team,
     gameOn: s.gameOn,
+    replayBroadcast: s.replayBroadcast,
     staleMs: STALE_MS,
     network: s.network,
     // legacy aliases (kept so older UI builds don't crash)

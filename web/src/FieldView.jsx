@@ -176,7 +176,17 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
               {ours ? <circle cx={cx} cy={cy} r={ROBOT_R + 30} fill="none" stroke={OURS} strokeWidth={22} /> : null}
               <circle cx={cx} cy={cy} r={ROBOT_R} fill={TEAM_FILL[r.team]} stroke="#0b0f14" strokeWidth={10} />
               <line x1={cx} y1={cy} x2={hx} y2={hy} stroke="#0b0f14" strokeWidth={22} strokeLinecap="round" />
-              <text x={cx} y={cy} dy={ROBOT_R * 0.34} textAnchor="middle" fontSize={ROBOT_R * 1.0} fontWeight="700" fill="#0b0f14">
+              <text
+                x={cx}
+                y={cy - ROBOT_R * 1.45}
+                textAnchor="middle"
+                fontSize={ROBOT_R * 0.95}
+                fontWeight="900"
+                fill="#f8fafc"
+                stroke="#020617"
+                strokeWidth={18}
+                paintOrder="stroke fill"
+              >
                 {r.id}
               </text>
               {/* invisible hit target so the whole disc (and ring) is hoverable */}

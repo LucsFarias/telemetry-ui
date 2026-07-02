@@ -34,6 +34,8 @@ const NET_ROWS = [
   ["vision", "SSL-Vision in (multicast)"],
   ["gameController", "SSL Game-Controller in (multicast)"],
   ["control", "Command out (multicast)"],
+  ["replayVision", "Replay SSL-Vision out (multicast)"],
+  ["replayGameController", "Replay Game-Controller out (multicast)"],
 ];
 
 const DEFAULT_NETWORK = {
@@ -41,6 +43,8 @@ const DEFAULT_NETWORK = {
   vision:         { group: "224.5.23.2", port: 10006 },
   gameController: { group: "224.5.23.1", port: 10003 },
   control:        { group: "224.0.1.99", port: 19901 },
+  replayVision:   { group: "224.5.23.2", port: 11006 },
+  replayGameController: { group: "224.5.23.1", port: 11003 },
   httpPort: 8080,
 };
 
@@ -51,6 +55,7 @@ export default function Settings() {
   const [maxRobots, setMaxRobots] = useState(16);
   const [names, setNames] = useState({});
   const [network, setNetwork] = useState(DEFAULT_NETWORK);
+  const [replayBroadcast, setReplayBroadcast] = useState(false);
   const [status, setStatus] = useState("");
 
   useEffect(() => {
@@ -60,6 +65,7 @@ export default function Settings() {
     setMaxRobots(config.maxRobots ?? 16);
     setNames({ ...config.names });
     setNetwork({ ...DEFAULT_NETWORK, ...(config.network ?? {}) });
+    setReplayBroadcast(!!config.replayBroadcast);
   }, [config]);
 
   const numHandler = (obj, setter, key) => (e) => {
@@ -84,11 +90,14 @@ export default function Settings() {
           scales,
           maxRobots: Number(maxRobots),
           names,
+          replayBroadcast,
           network: {
             telemetry:      { group: network.telemetry.group,      port: Number(network.telemetry.port)      || 0 },
             vision:         { group: network.vision.group,         port: Number(network.vision.port)         || 0 },
             gameController: { group: network.gameController.group, port: Number(network.gameController.port) || 0 },
             control:        { group: network.control.group,        port: Number(network.control.port)        || 0 },
+            replayVision:   { group: network.replayVision.group,   port: Number(network.replayVision.port)   || 0 },
+            replayGameController: { group: network.replayGameController.group, port: Number(network.replayGameController.port) || 0 },
             httpPort:  Number(network.httpPort) || 0,
           },
         }),
@@ -158,8 +167,17 @@ export default function Settings() {
             <h2>Network</h2>
             <p className="settings-hint">
               Multicast endpoint changes apply live (backend re-binds). HTTP port
-              change requires a process restart.
+              change requires a process restart. Replay output is separate from
+              official live ports and only sends while a log replay is playing.
             </p>
+            <label className="field replay-toggle">
+              <span>Enable replay network output</span>
+              <input
+                type="checkbox"
+                checked={replayBroadcast}
+                onChange={(e) => setReplayBroadcast(e.target.checked)}
+              />
+            </label>
             {NET_ROWS.map(([key, label]) => (
               <div className="net-row" key={key}>
                 <span className="net-label">{label}</span>

@@ -9,6 +9,10 @@ import { useMemo } from "react";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 import { FieldView } from "./FieldView.jsx";
+import { RobotPattern } from "./RobotPattern.jsx";
+import { robotStatus } from "./status.js";
+import { batteryColor, capacityColor } from "./colors.js";
+import { DEFAULT_THRESHOLDS } from "./defaults.js";
 
 const COMMAND_CLASS = {
   HALT: "halt",
@@ -41,6 +45,31 @@ function fmtTimeMs(ms) {
 const shortStage = (s) => (s ? s.replace(/^NORMAL_/, "").replace(/_/g, " ").toLowerCase() : "—");
 const shortCommand = (c) => (c ? c.replace(/_/g, " ") : "—");
 
+function RobotMini({ id, robot, name, thresholds }) {
+  const st = robotStatus(robot);
+  return (
+    <div className={`game-robot-mini ${st}`}>
+      <div className="game-robot-id">
+        <RobotPattern id={id} size={22} />
+        <span>#{id}</span>
+      </div>
+      <div className="game-robot-name" title={name || `Robot ${id}`}>{name || `Robot ${id}`}</div>
+      <div className="game-robot-stat" style={{ color: robot ? batteryColor(robot.battery, thresholds) : undefined }}>
+        {robot ? `${robot.battery.toFixed(1)}V` : "—"}
+      </div>
+      <div className={`game-robot-ir ${robot?.irBall ? "on" : "off"}`} title={robot?.irBall ? "IR sees ball" : "IR no ball"}>
+        IR
+      </div>
+      <div className="game-robot-stat" style={{ color: robot ? capacityColor(robot.kickLoad, thresholds) : undefined }}>
+        {robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}
+      </div>
+      <div className={`game-robot-alert ${robot?.alerts?.some((a) => a.level === "critical") ? "critical" : robot?.alerts?.length ? "warn" : ""}`}>
+        {robot?.alerts?.length ? `⚠ ${robot.alerts.length}` : "✓"}
+      </div>
+    </div>
+  );
+}
+
 function TeamStats({ side, team }) {
   return (
     <div className={`gc-pop-team ${side}`}>
@@ -64,6 +93,9 @@ export default function Game() {
   const { gc, field, config, robots } = useTelemetry();
   const online = !!gc?.online;
   const ourTeam = config?.team ?? "blue";
+  const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
+  const maxRobots = Math.max(1, Math.min(64, Number(config?.maxRobots) || 16));
+  const robotIds = Array.from({ length: maxRobots }, (_, i) => i);
 
   const subtitle = useMemo(
     () => (
@@ -147,6 +179,24 @@ export default function Game() {
         </div>
 
         {!online ? <div className="game-gc-offline">waiting for Game-Controller…</div> : null}
+
+        <section className="game-robots-card">
+          <div className="game-robots-head">
+            <span>Robots</span>
+            <span className="game-robots-sub">battery · IR · cap · alerts</span>
+          </div>
+          <div className="game-robots-list">
+            {robotIds.map((id) => (
+              <RobotMini
+                key={id}
+                id={id}
+                robot={robots[id]}
+                name={config?.names?.[id]}
+                thresholds={thresholds}
+              />
+            ))}
+          </div>
+        </section>
       </aside>
     </div>
   );

@@ -20,6 +20,7 @@ import { GcRegistry, type GcSnapshot } from "./gc";
 import { CommandSender } from "./sender";
 import { Recorder, REC_TYPE, logPath } from "./recorder";
 import { ReplayEngine, type ReplayStatus } from "./replay";
+import { ReplayBroadcaster } from "./replayBroadcast";
 import { getSettings, onSettingsChange, networkChanged, type Endpoint } from "./settings";
 
 export interface Summary {
@@ -45,6 +46,7 @@ export class Collector {
   private readonly Referee = loadRefereeType();
   private readonly commander = new CommandSender();
   private readonly recorder = new Recorder();
+  private readonly replayBroadcaster = new ReplayBroadcaster();
 
   private replayEngine: ReplayEngine | null = null;
 
@@ -66,11 +68,13 @@ export class Collector {
 
     // outbound control (fail-safe: stops if the browser stops setting commands)
     await this.commander.start();
+    await this.replayBroadcaster.start();
 
     // re-bind receivers / sender when the user edits the network settings
     this.unsubscribeSettings = onSettingsChange((next, prev) => {
       // turning the game on mid-replay: unload it so live state takes over
       if (next.gameOn && !prev.gameOn && this.replayEngine) this.unloadReplay();
+      this.replayBroadcaster.applySettings();
       if (!networkChanged(next, prev)) return;
       void this.applyNetwork();
     });
@@ -152,6 +156,7 @@ export class Collector {
     this.visionReceiver = await this.openVision(net.vision);
     this.gcReceiver = await this.openGc(net.gameController);
     this.commander.setEndpoint(net.control.group, net.control.port);
+    this.replayBroadcaster.applySettings();
     console.log(
       `net re-bound: telemetry=${net.telemetry.group}:${net.telemetry.port}` +
         ` vision=${net.vision.group}:${net.vision.port}` +
@@ -166,6 +171,7 @@ export class Collector {
     try { this.visionReceiver?.close(); } catch { /* ignore */ }
     try { this.gcReceiver?.close(); } catch { /* ignore */ }
     this.commander.stop();
+    this.replayBroadcaster.stop();
     try { this.recorder.stop(); } catch { /* ignore */ }
     if (this.replayEngine) { try { this.replayEngine.close(); } catch { /* ignore */ } }
   }
@@ -215,6 +221,7 @@ export class Collector {
       Feedback: this.Feedback,
       VisionWrapper: this.VisionWrapper,
       Referee: this.Referee,
+      broadcast: (type, payload) => this.replayBroadcaster.send(type, payload),
       reset: () => {
         this.registry.clear();
         this.field.clear();
