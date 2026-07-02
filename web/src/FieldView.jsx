@@ -197,7 +197,7 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
           const hx = cx + Math.cos(r.orientation) * ROBOT_R * 1.15;
           const hy = cy - Math.sin(r.orientation) * ROBOT_R * 1.15;
           const telemetry = ours ? robotData?.[r.id] : null;
-          const fill = telemetry ? batteryTeamFill(r.team, telemetry.battery, scales) : TEAM_FILL[r.team];
+          const batteryFill = telemetry ? batteryTeamFill(r.team, telemetry.battery, scales) : null;
           return (
             <g
               key={`${r.team}-${r.id}`}
@@ -214,10 +214,21 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
                 cx={cx}
                 cy={cy}
                 r={ROBOT_R}
-                fill={fill}
+                fill={TEAM_FILL[r.team]}
                 stroke={ours ? TEAM_FILL[r.team] : "#0b0f14"}
                 strokeWidth={ours ? 16 : 10}
               />
+              {batteryFill ? (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={ROBOT_R * 0.48}
+                  fill={batteryFill}
+                  stroke="#0b0f14"
+                  strokeWidth={8}
+                  opacity={0.92}
+                />
+              ) : null}
               <line x1={cx} y1={cy} x2={hx} y2={hy} stroke="#0b0f14" strokeWidth={22} strokeLinecap="round" />
               <text
                 x={cx}

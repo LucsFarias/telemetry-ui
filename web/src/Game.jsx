@@ -202,6 +202,13 @@ export default function Game() {
       </section>
 
       <aside className="game-gc">
+        <div className="game-gc-detail-head">
+          <span>Game Controller details</span>
+          <span className={`online-pill ${online ? "on" : "off"}`}>
+            <span className={`dot ${online ? "on" : "off"}`} />
+            {online ? "LIVE" : "OFFLINE"}
+          </span>
+        </div>
         <div className="gc-pop-teams">
           <TeamStats side="blue" team={gc?.blue} />
           <TeamStats side="yellow" team={gc?.yellow} />

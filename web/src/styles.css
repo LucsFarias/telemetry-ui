@@ -1068,6 +1068,10 @@ body {
   grid-area: gc;
   min-height: 0;
   overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
 }
 .game-field-top {
   display: grid;
@@ -1281,11 +1285,63 @@ body {
 
 .game-gc .gc-pop-teams {
   height: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
   padding-top: 0;
   border-top: none;
 }
 .game-gc .gc-pop-team {
   min-height: 0;
+  background: rgba(29, 32, 48, 0.85);
+  border-width: 2px;
+  padding: 10px 12px;
+}
+.game-gc .gc-pop-team.blue {
+  border-color: rgba(79, 142, 240, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(79, 142, 240, 0.18);
+}
+.game-gc .gc-pop-team.yellow {
+  border-color: rgba(234, 179, 8, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(234, 179, 8, 0.18);
+}
+.game-gc-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.game-gc-detail-head .online-pill {
+  font-size: 10px;
+  padding: 2px 8px;
+}
+.game-gc .gc-pop-team-name {
+  font-size: 15px;
+}
+.game-gc .gc-pop-team-score {
+  font-size: 30px;
+}
+.game-gc .gc-pop-stats {
+  gap: 5px;
+}
+.game-gc .gc-pop-stats div {
+  background: rgba(11, 15, 20, 0.22);
+  border: 1px solid rgba(124, 129, 148, 0.14);
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+.game-gc .gc-pop-stats dt {
+  color: #a3a8bb;
+}
+.game-gc .gc-pop-stats dd {
+  color: var(--text);
+  font-weight: 800;
 }
 
 /* hover tooltip over a robot in the field view */
