@@ -120,7 +120,7 @@ export default function Game() {
     () => (
       <span className="stats">
         <span className={`dot ${online ? "on" : "off"}`} />
-        <span>{online ? "GC live" : "GC offline"}</span>
+        <span>{online ? "GC live" : "NO GC"}</span>
       </span>
     ),
     [online],
@@ -135,16 +135,16 @@ export default function Game() {
       <div className="game-field field-panel">
         <div className="game-field-top">
           <div className="game-scoreboard">
-            <div className="game-team blue">
+            <div className={`game-team blue ${!online ? "offline" : ""}`}>
               <span className="game-team-swatch" />
               <span className="game-team-name" title={gc?.blue?.name || "Blue"}>{gc?.blue?.name || "Blue"}</span>
               <span className="game-team-score">{gc?.blue?.score ?? 0}</span>
             </div>
-            <span className="game-team-sep">vs</span>
-            <div className="game-team yellow">
+            <span className="game-team-sep">-</span>
+            <div className={`game-team yellow ${!online ? "offline" : ""}`}>
+              <span className="game-team-score">{gc?.yellow?.score ?? 0}</span>
               <span className="game-team-swatch" />
               <span className="game-team-name" title={gc?.yellow?.name || "Yellow"}>{gc?.yellow?.name || "Yellow"}</span>
-              <span className="game-team-score">{gc?.yellow?.score ?? 0}</span>
             </div>
           </div>
 
@@ -174,14 +174,12 @@ export default function Game() {
               <span>GC details</span>
               <span className={`online-pill ${online ? "on" : "off"}`}>
                 <span className={`dot ${online ? "on" : "off"}`} />
-                {online ? "LIVE" : "OFF"}
+                {online ? "LIVE" : "NO GC"}
               </span>
             </div>
             <CompactTeamStats side="blue" team={gc?.blue} />
             <CompactTeamStats side="yellow" team={gc?.yellow} />
           </div>
-
-          {!online ? <div className="game-gc-offline">waiting for Game-Controller…</div> : null}
         </div>
 
         <div className="field-head">
@@ -189,7 +187,7 @@ export default function Game() {
           <span className="field-meta">
             <span className={`online-pill ${field?.online ? "on" : "off"}`}>
               <span className={`dot ${field?.online ? "on" : "off"}`} />
-              {field?.online ? "SSL-VISION LIVE" : "NO VISION"}
+              {field?.online ? "VISION LIVE" : "NO VISION"}
             </span>
             <span className="field-legend">
               <span className="swatch blue" /> blue

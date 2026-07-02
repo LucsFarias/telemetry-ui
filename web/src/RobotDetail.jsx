@@ -142,7 +142,7 @@ export default function RobotDetail() {
             />
           </div>
         ) : (
-          <div className="charts-placeholder">no data for robot {rid}</div>
+          <div className="charts-placeholder"><span className="offline-status muted"><span className="dot off" />NO DATA FOR ROBOT {rid}</span></div>
         )}
 
         <div className="detail-charts">
@@ -199,7 +199,7 @@ export default function RobotDetail() {
           <span className="field-meta">
             <span className={`online-pill ${field?.online ? "on" : "off"}`}>
               <span className={`dot ${field?.online ? "on" : "off"}`} />
-              {field?.online ? "SSL-VISION LIVE" : "NO VISION"}
+              {field?.online ? "VISION LIVE" : "NO VISION"}
             </span>
             <span className="field-legend">
               <span className="swatch blue" /> blue

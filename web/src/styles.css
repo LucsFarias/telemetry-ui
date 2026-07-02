@@ -1065,9 +1065,25 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--muted);
   background: rgba(11, 15, 20, 0.55);
-  font-size: 14px;
+}
+.offline-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(228, 72, 74, 0.45);
+  background: rgba(228, 72, 74, 0.15);
+  color: #ffb0b1;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.offline-status.muted {
+  border-color: rgba(124, 129, 148, 0.35);
+  background: rgba(124, 129, 148, 0.14);
+  color: var(--muted);
 }
 
 /* ---- Game page: field + game-controller details ---- */
@@ -1124,6 +1140,10 @@ body {
 }
 .game-team.blue { justify-content: flex-end; }
 .game-team.yellow { justify-content: flex-start; }
+.game-team.offline {
+  opacity: 0.55;
+  filter: grayscale(0.5);
+}
 .game-team-swatch {
   width: 12px;
   height: 12px;
@@ -1150,9 +1170,9 @@ body {
 .game-team.blue .game-team-score { color: #4f8ef0; }
 .game-team.yellow .game-team-score { color: var(--yellow); }
 .game-team-sep {
-  color: var(--muted);
-  font-size: 13px;
-  text-transform: uppercase;
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 900;
 }
 .game-gc-status {
   display: grid;
@@ -1178,15 +1198,6 @@ body {
 .game-gc-value {
   font-size: 14px;
   font-weight: 600;
-}
-.game-gc-offline {
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
 }
 .game-gc-compact {
   display: grid;

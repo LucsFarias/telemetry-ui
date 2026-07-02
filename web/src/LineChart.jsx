@@ -12,7 +12,7 @@ export function LineChart({ data, color = "#5aa9e6", height = 120, unit = "" }) 
   const series = (data ?? []).slice(-200);
 
   if (series.length < 2) {
-    return <div className="linechart empty">waiting for data…</div>;
+    return <div className="linechart empty"><span className="offline-status muted"><span className="dot off" />NO DATA</span></div>;
   }
 
   let min = Math.min(...series);

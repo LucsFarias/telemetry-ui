@@ -122,7 +122,7 @@ export function GameControllerBar() {
             <span className="gc-team-name">{gc?.blue?.name || "Blue"}</span>
             <span className="gc-team-score">{gc?.blue?.score ?? 0}</span>
           </span>
-          <span className="gc-sep">—</span>
+          <span className="gc-sep">-</span>
           <span className="gc-team yellow">
             <span className="gc-team-score">{gc?.yellow?.score ?? 0}</span>
             <span className="gc-team-name">{gc?.yellow?.name || "Yellow"}</span>

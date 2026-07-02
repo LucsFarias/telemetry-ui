@@ -60,7 +60,7 @@ function RobotCard({ id, data, thresholds: t, scales: sc, name }) {
       </div>
 
       {empty ? (
-        <div className="empty-note">no data</div>
+        <div className="empty-note"><span className="offline-status muted"><span className="dot off" />NO DATA</span></div>
       ) : (
         <>
           <Bar

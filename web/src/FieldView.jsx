@@ -259,7 +259,7 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
         />
       ) : null}
 
-      {!online ? <div className="field-overlay">waiting for SSL-Vision…</div> : null}
+      {!online ? <div className="field-overlay"><span className="offline-status"><span className="dot off" />NO VISION</span></div> : null}
     </div>
   );
 }
