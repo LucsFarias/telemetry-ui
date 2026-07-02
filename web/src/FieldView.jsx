@@ -9,6 +9,8 @@
  * (kept as a helper rather than a group flip so robot-id labels stay upright).
  */
 
+import { useLayoutEffect, useRef, useState } from "react";
+
 const DEFAULT_GEOMETRY = {
   fieldLength: 9000,
   fieldWidth: 6000,
@@ -27,8 +29,83 @@ const LINE_W = 20; // mm — thicker than real lines so they read when zoomed ou
 const ROBOT_R = 90; // mm
 const TEAM_FILL = { blue: "#3b82f6", yellow: "#eab308" };
 const HIGHLIGHT = "#22d3ee";
+const OURS = "#33c46a"; // green border for our (RoboCIn) robots
 
-export function FieldView({ field, team = "blue", highlightId }) {
+const s1 = (n) => (n == null || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
+
+function RobotTooltip({ hover, ours, data, name }) {
+  const { r, px, py, cw, ch } = hover;
+  const tipRef = useRef(null);
+  const [pos, setPos] = useState({ left: px, top: py, ready: false });
+  const label = name ? `#${r.id} · ${name}` : `#${r.id}`;
+  const online = !!data?.online;
+  const speedMag = data ? Math.hypot(data.vx ?? 0, data.vy ?? 0) : null;
+  const maxCurrent = data?.current ? Math.max(...data.current.map((c) => Math.abs(c))) : null;
+
+  // Clamp the tooltip so it always fits inside the field panel: place it to the
+  // right of the cursor, flip to the left when it would overflow the right edge,
+  // and keep it within the top/bottom bounds.
+  useLayoutEffect(() => {
+    const el = tipRef.current;
+    if (!el) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const M = 8;
+    let left = px + 14;
+    if (left + w > cw - M) left = px - 14 - w; // flip to the left of the cursor
+    left = Math.max(M, Math.min(left, cw - w - M));
+    let top = py - h / 2;
+    top = Math.max(M, Math.min(top, ch - h - M));
+    setPos({ left, top, ready: true });
+  }, [px, py, cw, ch, ours, data, name]);
+
+  return (
+    <div
+      ref={tipRef}
+      className="field-tip"
+      style={{ left: pos.left, top: pos.top, visibility: pos.ready ? "visible" : "hidden" }}
+    >
+      <div className={`field-tip-head ${r.team}`}>
+        <span className="field-tip-swatch" />
+        <span className="field-tip-title">{label}</span>
+        {ours ? <span className={`field-tip-dot ${online ? "on" : "off"}`} /> : null}
+      </div>
+
+      {ours && data ? (
+        <dl className="field-tip-stats">
+          <div><dt>Battery</dt><dd>{data.battery?.toFixed(2) ?? "—"} V</dd></div>
+          <div><dt>Capacitor / kick</dt><dd>{data.kickLoad?.toFixed(0) ?? "—"} %</dd></div>
+          <div><dt>IR ball</dt><dd>{data.irBall ? "yes" : "no"}</dd></div>
+          <div><dt>Speed |v|</dt><dd>{speedMag != null ? speedMag.toFixed(2) : "—"} m/s</dd></div>
+          <div><dt>vx / vy</dt><dd>{s1(data.vx)} / {s1(data.vy)} m/s</dd></div>
+          <div><dt>ω</dt><dd>{s1(data.w)} rad/s</dd></div>
+          <div><dt>Max current</dt><dd>{maxCurrent != null ? maxCurrent.toFixed(1) : "—"} A</dd></div>
+          {data.alerts?.length ? (
+            <div><dt>Alerts</dt><dd className="field-tip-alert">{data.alerts.length}</dd></div>
+          ) : null}
+        </dl>
+      ) : ours ? (
+        <div className="field-tip-empty">no telemetry</div>
+      ) : (
+        <dl className="field-tip-stats">
+          <div><dt>Team</dt><dd>{r.team}</dd></div>
+          <div><dt>Position</dt><dd>{Math.round(r.x)}, {Math.round(r.y)} mm</dd></div>
+        </dl>
+      )}
+    </div>
+  );
+}
+
+export function FieldView({ field, team = "blue", highlightId, ourTeam, robotData, names }) {
+  const wrapRef = useRef(null);
+  const [hover, setHover] = useState(null); // { r, px, py }
+
+  const setHoverAt = (r, e) => {
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setHover({ r, px: e.clientX - rect.left, py: e.clientY - rect.top, cw: rect.width, ch: rect.height });
+  };
+
   const geo = field?.geometry ?? DEFAULT_GEOMETRY;
   const L = geo.fieldLength;
   const W = geo.fieldWidth;
@@ -55,7 +132,7 @@ export function FieldView({ field, team = "blue", highlightId }) {
   );
 
   return (
-    <div className="field-view">
+    <div className="field-view" ref={wrapRef}>
       <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" className="field-svg" role="img" aria-label="field view">
         {/* grass */}
         <rect x={-totalW / 2} y={-totalH / 2} width={totalW} height={totalH} fill="#0f2417" rx={12} />
@@ -81,22 +158,42 @@ export function FieldView({ field, team = "blue", highlightId }) {
         {/* robots */}
         {robots.map((r) => {
           const mine = r.team === team && r.id === highlightId;
+          const ours = ourTeam != null && r.team === ourTeam;
           const cx = r.x;
           const cy = Y(r.y);
           const hx = cx + Math.cos(r.orientation) * ROBOT_R * 1.15;
           const hy = cy - Math.sin(r.orientation) * ROBOT_R * 1.15;
           return (
-            <g key={`${r.team}-${r.id}`} opacity={highlightId != null && !mine ? 0.75 : 1}>
+            <g
+              key={`${r.team}-${r.id}`}
+              opacity={highlightId != null && !mine ? 0.75 : 1}
+              style={{ cursor: "pointer" }}
+              onMouseEnter={(e) => setHoverAt(r, e)}
+              onMouseMove={(e) => setHoverAt(r, e)}
+              onMouseLeave={() => setHover(null)}
+            >
               {mine ? <circle cx={cx} cy={cy} r={ROBOT_R + 55} fill="none" stroke={HIGHLIGHT} strokeWidth={26} /> : null}
+              {ours ? <circle cx={cx} cy={cy} r={ROBOT_R + 30} fill="none" stroke={OURS} strokeWidth={22} /> : null}
               <circle cx={cx} cy={cy} r={ROBOT_R} fill={TEAM_FILL[r.team]} stroke="#0b0f14" strokeWidth={10} />
               <line x1={cx} y1={cy} x2={hx} y2={hy} stroke="#0b0f14" strokeWidth={22} strokeLinecap="round" />
               <text x={cx} y={cy} dy={ROBOT_R * 0.34} textAnchor="middle" fontSize={ROBOT_R * 1.0} fontWeight="700" fill="#0b0f14">
                 {r.id}
               </text>
+              {/* invisible hit target so the whole disc (and ring) is hoverable */}
+              <circle cx={cx} cy={cy} r={ROBOT_R + 40} fill="transparent" />
             </g>
           );
         })}
       </svg>
+
+      {hover ? (
+        <RobotTooltip
+          hover={hover}
+          ours={ourTeam != null && hover.r.team === ourTeam}
+          data={ourTeam != null && hover.r.team === ourTeam ? robotData?.[hover.r.id] : null}
+          name={ourTeam != null && hover.r.team === ourTeam ? names?.[hover.r.id] : undefined}
+        />
+      ) : null}
 
       {!online ? <div className="field-overlay">waiting for SSL-Vision…</div> : null}
     </div>
