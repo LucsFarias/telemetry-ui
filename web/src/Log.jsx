@@ -145,7 +145,9 @@ export default function Log() {
               <tr>
                 <th>Name</th>
                 <th>Started</th>
+                <th className="num">Duration</th>
                 <th className="num">Size</th>
+                <th className="num">Packets</th>
                 <th className="actions">Actions</th>
               </tr>
             </thead>
@@ -154,7 +156,20 @@ export default function Log() {
                 <tr key={f.id}>
                   <td className="log-name" title={f.id}>{f.name}</td>
                   <td>{fmtWhen(f.createdAt)}</td>
+                  <td className="num">{fmtDuration(f.durationMs)}</td>
                   <td className="num">{fmtBytes(f.bytes)}</td>
+                  <td className="num">
+                    <span className="pkt-summary" title={
+                      `vision: ${f.packets?.vision ?? 0}\n`
+                      + `referee: ${f.packets?.referee ?? 0}\n`
+                      + `feedback: ${f.packets?.feedback ?? 0}`
+                      + (f.packets?.other ? `\nother: ${f.packets.other}` : "")
+                    }>
+                      <span className="pkt-chip vision">v {f.packets?.vision ?? 0}</span>
+                      <span className="pkt-chip referee">r {f.packets?.referee ?? 0}</span>
+                      <span className="pkt-chip feedback">f {f.packets?.feedback ?? 0}</span>
+                    </span>
+                  </td>
                   <td className="actions">
                     <button className="btn small primary" onClick={() => replayNow(f.id, f.name)}>▶ Replay</button>
                     <a className="btn small" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>

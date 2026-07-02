@@ -150,6 +150,51 @@ export interface LogFileInfo {
   path: string;
   bytes: number;
   createdAt: number; // unix ms
+  durationMs: number;
+  packets: { vision: number; referee: number; feedback: number; other: number };
+}
+
+/**
+ * Cheap header-only scan of an .rlog to compute duration + per-type packet
+ * counts. Only reads 16-byte record headers, seeking past the payload each
+ * time, so it stays fast even on multi-MB files.
+ */
+function scanLogMeta(p: string, totalBytes: number): { durationMs: number; packets: LogFileInfo["packets"] } {
+  const packets = { vision: 0, referee: 0, feedback: 0, other: 0 };
+  const empty = { durationMs: 0, packets };
+  let fd = -1;
+  try {
+    fd = fs.openSync(p, "r");
+    const header = Buffer.alloc(16); // magic + version
+    if (fs.readSync(fd, header, 0, 16, 0) < 16) return empty;
+    if (header.subarray(0, 12).toString("utf8") !== "SSL_LOG_FILE") return empty;
+
+    let off = 16;
+    const recHead = Buffer.alloc(16);
+    let firstTs: bigint | null = null;
+    let lastTs: bigint = 0n;
+    while (off + 16 <= totalBytes) {
+      const n = fs.readSync(fd, recHead, 0, 16, off);
+      if (n < 16) break;
+      const ts = recHead.readBigInt64BE(0);
+      const type = recHead.readInt32BE(8);
+      const size = recHead.readInt32BE(12);
+      if (size < 0 || off + 16 + size > totalBytes) break;
+      if (firstTs === null) firstTs = ts;
+      lastTs = ts;
+      if (type === REC_TYPE.vision) packets.vision++;
+      else if (type === REC_TYPE.referee) packets.referee++;
+      else if (type === REC_TYPE.feedback) packets.feedback++;
+      else packets.other++;
+      off += 16 + size;
+    }
+    const durationMs = firstTs === null ? 0 : Number((lastTs - firstTs) / 1_000_000n);
+    return { durationMs, packets };
+  } catch {
+    return empty;
+  } finally {
+    if (fd !== -1) { try { fs.closeSync(fd); } catch { /* ignore */ } }
+  }
 }
 
 /** Lists everything currently in the logs directory (best-effort). */
@@ -166,12 +211,15 @@ export function listLogs(): LogFileInfo[] {
       // pull name back out (part after the timestamp we wrote at start)
       const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
       const name = m ? m[2] : id;
+      const meta = scanLogMeta(p, st.size);
       out.push({
         id,
         name,
         path: p,
         bytes: st.size,
         createdAt: st.birthtime ? st.birthtime.getTime() : st.mtime.getTime(),
+        durationMs: meta.durationMs,
+        packets: meta.packets,
       });
     }
     out.sort((a, b) => b.createdAt - a.createdAt);
