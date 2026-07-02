@@ -204,7 +204,7 @@ export default function Game() {
       <section className="game-robots-card">
         <div className="game-robots-head">
           <span>Robots</span>
-          <span className="game-robots-sub">🔋 battery · 💡 IR · ⚡ capacitor · ⚠ alerts</span>
+          <span className="game-robots-sub">🔋 bat · 💡 IR · ⚡ cap · ⚠</span>
         </div>
         <div className="game-robots-list">
           {robotIds.map((id) => (
