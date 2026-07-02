@@ -132,8 +132,8 @@ export default function Game() {
               <span className="game-team-score">{gc?.blue?.score ?? 0}</span>
             </div>
             <span className="game-team-sep">
-              <span>-</span>
               {!online ? <span className="offline-status compact"><span className="dot off" />NO GC</span> : null}
+              <span>-</span>
             </span>
             <div className={`game-team yellow ${!online ? "offline" : ""}`}>
               <span className="game-team-score">{gc?.yellow?.score ?? 0}</span>
@@ -166,10 +166,6 @@ export default function Game() {
           <div className="game-gc-compact">
             <div className="game-gc-compact-head">
               <span>GC details</span>
-              <span className={`online-pill ${online ? "on" : "off"}`}>
-                <span className={`dot ${online ? "on" : "off"}`} />
-                {online ? "LIVE" : "NO GC"}
-              </span>
             </div>
             <CompactTeamStats side="blue" team={gc?.blue} />
             <CompactTeamStats side="yellow" team={gc?.yellow} />
