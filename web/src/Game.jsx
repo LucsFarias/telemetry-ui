@@ -74,21 +74,15 @@ function RobotMini({ id, robot, name, thresholds }) {
   );
 }
 
-function TeamStats({ side, team }) {
+function CompactTeamStats({ side, team }) {
   return (
-    <div className={`gc-pop-team ${side}`}>
-      <div className="gc-pop-team-head">
-        <span className="gc-pop-swatch" />
-        <span className="gc-pop-team-name">{team?.name || side.toUpperCase()}</span>
-        <span className="gc-pop-team-score">{team?.score ?? 0}</span>
-      </div>
-      <dl className="gc-pop-stats">
-        <div><dt>Yellow cards</dt><dd>{team?.yellowCards ?? 0}</dd></div>
-        <div><dt>Red cards</dt><dd>{team?.redCards ?? 0}</dd></div>
-        <div><dt>Timeouts</dt><dd>{team?.timeouts ?? 0}</dd></div>
-        <div><dt>Timeout time</dt><dd>{fmtTimeMs(team?.timeoutTimeMs)}</dd></div>
-        <div><dt>Goalkeeper</dt><dd>#{team?.goalkeeper ?? 0}</dd></div>
-      </dl>
+    <div className={`game-gc-compact-team ${side}`}>
+      <span className="game-gc-compact-side">{side === "blue" ? "Blue" : "Yellow"}</span>
+      <span title="Yellow cards">🟨 {team?.yellowCards ?? 0}</span>
+      <span title="Red cards">🟥 {team?.redCards ?? 0}</span>
+      <span title="Timeouts">⏱ {team?.timeouts ?? 0}</span>
+      <span title="Timeout time">⌛ {fmtTimeMs(team?.timeoutTimeMs)}</span>
+      <span title="Goalkeeper">🧤 #{team?.goalkeeper ?? 0}</span>
     </div>
   );
 }
@@ -155,6 +149,18 @@ export default function Game() {
             ) : null}
           </div>
 
+          <div className="game-gc-compact">
+            <div className="game-gc-compact-head">
+              <span>GC details</span>
+              <span className={`online-pill ${online ? "on" : "off"}`}>
+                <span className={`dot ${online ? "on" : "off"}`} />
+                {online ? "LIVE" : "OFF"}
+              </span>
+            </div>
+            <CompactTeamStats side="blue" team={gc?.blue} />
+            <CompactTeamStats side="yellow" team={gc?.yellow} />
+          </div>
+
           {!online ? <div className="game-gc-offline">waiting for Game-Controller…</div> : null}
         </div>
 
@@ -200,20 +206,6 @@ export default function Game() {
           ))}
         </div>
       </section>
-
-      <aside className="game-gc">
-        <div className="game-gc-detail-head">
-          <span>Game Controller details</span>
-          <span className={`online-pill ${online ? "on" : "off"}`}>
-            <span className={`dot ${online ? "on" : "off"}`} />
-            {online ? "LIVE" : "OFFLINE"}
-          </span>
-        </div>
-        <div className="gc-pop-teams">
-          <TeamStats side="blue" team={gc?.blue} />
-          <TeamStats side="yellow" team={gc?.yellow} />
-        </div>
-      </aside>
     </div>
   );
 }

@@ -222,7 +222,7 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
                 <circle
                   cx={cx}
                   cy={cy}
-                  r={ROBOT_R * 0.48}
+                  r={ROBOT_R * 0.56}
                   fill={batteryFill}
                   stroke="#0b0f14"
                   strokeWidth={8}
