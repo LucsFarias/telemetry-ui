@@ -18,9 +18,6 @@ const T_FIELDS = [
   ["batteryCritical", "Battery critical (V)"],
   ["currentWarn", "Current warn (A)"],
   ["currentCritical", "Current critical (A)"],
-  ["stallDesiredMin", "Stall desired min (rad/s)"],
-  ["stallSpeedMax", "Stall speed max (rad/s)"],
-  ["stallPwmMin", "Stall PWM min"],
   ["capacityWarn", "Capacity warn (%)"],
   ["capacityCritical", "Capacity critical (%)"],
 ];

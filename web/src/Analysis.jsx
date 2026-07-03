@@ -49,10 +49,10 @@ function chartScale(historyByRobot, selectedIds, metricKey) {
   return { min: Math.min(...values), max: Math.max(...values) };
 }
 
-function analysisSummary(historyByRobot, selectedIds, thresholds, names) {
+function analysisSummary(historyByRobot, selectedIds, names) {
   let topRobot = null;
   let topRobotScore = 0;
-  let maxNearZeroPwm = null;
+  let maxPwm = null;
   let newestSample = null;
 
   for (const id of selectedIds) {
@@ -60,20 +60,11 @@ function analysisSummary(historyByRobot, selectedIds, thresholds, names) {
     for (const sample of historyByRobot[id] ?? []) {
       newestSample = newestSample == null ? sample.t : Math.max(newestSample, sample.t);
       for (const motor of MOTOR_INDEXES) {
-        const speed = sample.r.speed?.[motor] ?? 0;
         const pwm = sample.r.pwm?.[motor] ?? 0;
-        const desired = sample.r.desiredSpeed?.[motor] ?? 0;
-        const risk = !!sample.r.stallRisk?.[motor] || (
-          Math.abs(desired) >= thresholds.stallDesiredMin &&
-          Math.abs(speed) <= thresholds.stallSpeedMax &&
-          Math.abs(pwm) >= thresholds.stallPwmMin
-        );
-        if (risk) score++;
-        if (Math.abs(speed) <= thresholds.stallSpeedMax) {
-          const absPwm = Math.abs(pwm);
-          if (!maxNearZeroPwm || absPwm > maxNearZeroPwm.value) {
-            maxNearZeroPwm = { value: absPwm, id, motor };
-          }
+        const absPwm = Math.abs(pwm);
+        score += absPwm;
+        if (!maxPwm || absPwm > maxPwm.value) {
+          maxPwm = { value: absPwm, id, motor };
         }
       }
     }
@@ -86,9 +77,9 @@ function analysisSummary(historyByRobot, selectedIds, thresholds, names) {
   return {
     selected: selectedIds.length,
     topRobot: topRobot == null ? "—" : `#${topRobot}`,
-    topRobotSub: topRobot == null ? "no safety events" : robotName(names, topRobot),
-    maxPwm: maxNearZeroPwm ? maxNearZeroPwm.value.toFixed(1) : "—",
-    maxPwmSub: maxNearZeroPwm ? `#${maxNearZeroPwm.id} M${maxNearZeroPwm.motor + 1} near zero speed` : "no samples",
+    topRobotSub: topRobot == null ? "no samples" : `${robotName(names, topRobot)} · highest total |PWM|`,
+    maxPwm: maxPwm ? maxPwm.value.toFixed(1) : "—",
+    maxPwmSub: maxPwm ? `#${maxPwm.id} M${maxPwm.motor + 1}` : "no samples",
     newest: fmtSampleTime(newestSample),
   };
 }
@@ -175,8 +166,8 @@ export default function Analysis() {
 
   const metrics = buildMetrics(thresholds, scales);
   const summary = useMemo(
-    () => analysisSummary(historyByRobot, selectedIds, thresholds, names),
-    [historyByRobot, names, selectedIds, thresholds],
+    () => analysisSummary(historyByRobot, selectedIds, names),
+    [historyByRobot, names, selectedIds],
   );
   const metricScales = useMemo(() => {
     const out = {};
@@ -196,11 +187,6 @@ export default function Analysis() {
   usePageHeader({
     title: "Analysis",
     subtitle: pausedReplay ? "replay paused — charts held" : "multi-robot motor telemetry",
-    right: (
-      <button className="btn small" onClick={() => setHistoryByRobot({})}>
-        Clear charts
-      </button>
-    ),
   });
 
   return (
@@ -211,6 +197,7 @@ export default function Analysis() {
           <div className="analysis-actions">
             <button className="btn small" onClick={() => { userSelectedRef.current = true; setSelectedIds(availableRobotIds.length ? availableRobotIds : robotIds); }}>All</button>
             <button className="btn small" onClick={() => { userSelectedRef.current = true; setSelectedIds([]); }}>None</button>
+            <button className="btn small" onClick={() => setHistoryByRobot({})}>Clear charts</button>
           </div>
         </div>
         <div className="analysis-robot-list">
@@ -238,12 +225,12 @@ export default function Analysis() {
               <small>{availableRobotIds.length} with data</small>
             </div>
             <div className="analysis-summary-card">
-              <span>Top safety robot</span>
+              <span>Highest total PWM</span>
               <b>{summary.topRobot}</b>
               <small>{summary.topRobotSub}</small>
             </div>
             <div className="analysis-summary-card">
-              <span>Max PWM near zero speed</span>
+              <span>Max PWM sample</span>
               <b>{summary.maxPwm}</b>
               <small>{summary.maxPwmSub}</small>
             </div>

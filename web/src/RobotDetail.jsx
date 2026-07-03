@@ -31,32 +31,6 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const formatAge = (ms) => (ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60000)}m`);
 const motorIndexes = [0, 1, 2, 3];
 
-function motorRiskRows(data, thresholds) {
-  if (!data) return [];
-  return motorIndexes.map((motor) => {
-    const desired = data.desiredSpeed?.[motor] ?? 0;
-    const speed = data.speed?.[motor] ?? 0;
-    const pwm = data.pwm?.[motor] ?? 0;
-    const current = data.current?.[motor] ?? 0;
-    const firmware = !!data.stallRisk?.[motor];
-    const derived =
-      Math.abs(desired) >= thresholds.stallDesiredMin &&
-      Math.abs(speed) <= thresholds.stallSpeedMax &&
-      Math.abs(pwm) >= thresholds.stallPwmMin;
-    return {
-      motor,
-      desired,
-      speed,
-      error: data.error?.[motor] ?? desired - speed,
-      pwm,
-      current,
-      firmware,
-      derived,
-      active: firmware || derived,
-    };
-  });
-}
-
 function sharedMotorScale(hist, metricKey) {
   const values = hist
     .slice(-200)
@@ -87,13 +61,9 @@ export default function RobotDetail() {
 
   const hist = getHistory(rid);
   const series = (pick) => hist.map((h) => pick(h.r));
-  const riskRows = motorRiskRows(data, t);
-  const activeRiskCount = riskRows.filter((r) => r.active).length;
-  const firmwareThresholds = data?.stallRiskThresholds;
 
   const metrics = buildMetrics(t, sc);
   const [page, setPage] = useState(0);
-  const [safetyOpen, setSafetyOpen] = useState(true);
   const metric = metrics[page];
   const yScale = sharedMotorScale(hist, metric.key);
   const prevMetric = () => setPage((p) => (p - 1 + metrics.length) % metrics.length);
@@ -188,17 +158,6 @@ export default function RobotDetail() {
               sparkColor={CYAN}
             />
             <StatTile
-              label="🛑 Stall risk"
-              value={activeRiskCount}
-              sub={activeRiskCount ? "motor(s) flagged" : "clear"}
-              color={activeRiskCount ? "#f59e0b" : "#33c46a"}
-              spark={series((r) => (r.stallRisk?.some((v) => !!v) ? 1 : 0))}
-              sparkColor={activeRiskCount ? "#f59e0b" : "#33c46a"}
-              sparkStep
-              sparkMin={0}
-              sparkMax={1}
-            />
-            <StatTile
               label="Feedback"
               value={<span className={`feedback-state ${online ? "on" : "off"}`}>{online ? "ON" : "OFF"}</span>}
               sub={`#${data.feedbackCount ?? 0} · age ${formatAge(data.ageMs)}`}
@@ -284,70 +243,6 @@ export default function RobotDetail() {
           scales={sc}
           onRobotClick={(id) => navigate(`/robot/${id}`)}
         />
-        {data ? (
-          <div className={`risk-panel ${activeRiskCount ? "warn" : ""}`}>
-            <div className="risk-head">
-              <span>Motor safety telemetry</span>
-              <div className="risk-head-actions">
-                <span className={`risk-pill ${activeRiskCount ? "warn" : "ok"}`}>
-                  {activeRiskCount ? `🛑 ${activeRiskCount} risk` : "✓ clear"}
-                </span>
-                <button
-                  className="risk-toggle"
-                  onClick={() => setSafetyOpen((open) => !open)}
-                  aria-expanded={safetyOpen}
-                  type="button"
-                >
-                  {safetyOpen ? "Collapse" : "Expand"}
-                </button>
-              </div>
-            </div>
-            {safetyOpen ? (
-              <>
-                <div className="risk-thresholds">
-                  <span title="UI/replay derived desired-speed threshold">UI des ≥ {t.stallDesiredMin} rad/s</span>
-                  <span title="UI/replay derived measured-speed threshold">speed ≤ {t.stallSpeedMax} rad/s</span>
-                  <span title="UI/replay derived PWM threshold">PWM ≥ {t.stallPwmMin}</span>
-                </div>
-                {firmwareThresholds ? (
-                  <div className="risk-thresholds firmware">
-                    <span>FW des ≥ {firmwareThresholds.desiredMin}</span>
-                    <span>speed ≤ {firmwareThresholds.speedMax}</span>
-                    <span>PWM ≥ {firmwareThresholds.pwmMin}</span>
-                  </div>
-                ) : null}
-                <div className="risk-table">
-                  <div className="risk-row head">
-                    <span>M</span><span>FW</span><span>UI</span><span>des</span><span>spd</span><span>err</span><span>pwm</span><span>cur raw</span>
-                  </div>
-                  {riskRows.map((row) => (
-                    <div key={row.motor} className={`risk-row ${row.active ? "warn" : ""}`}>
-                      <span>M{row.motor + 1}</span>
-                      <span className={row.firmware ? "risk-yes" : "risk-no"}>{row.firmware ? "yes" : "no"}</span>
-                      <span className={row.derived ? "risk-yes" : "risk-no"}>{row.derived ? "yes" : "no"}</span>
-                      <span>{row.desired.toFixed(1)}</span>
-                      <span>{row.speed.toFixed(1)}</span>
-                      <span>{row.error.toFixed(1)}</span>
-                      <span>{row.pwm.toFixed(1)}</span>
-                      <span>{row.current.toFixed(1)}</span>
-                    </div>
-                  ))}
-                  <div className="risk-rule">
-                    Robot/FW rule: |des| ≥ {firmwareThresholds?.desiredMin ?? t.stallDesiredMin} rad/s + |spd| ≤ {firmwareThresholds?.speedMax ?? t.stallSpeedMax} rad/s + |pwm| ≥ {firmwareThresholds?.pwmMin ?? t.stallPwmMin}.
-                  </div>
-                  <div className="risk-rule muted">
-                    UI rule: |des| ≥ {t.stallDesiredMin} rad/s + |spd| ≤ {t.stallSpeedMax} rad/s + |pwm| ≥ {t.stallPwmMin}.
-                  </div>
-                </div>
-                <div className="risk-note">Current is raw/unverified grounding data; stall risk is telemetry-only.</div>
-              </>
-            ) : (
-              <div className="risk-collapsed-note">
-                {activeRiskCount ? "Safety telemetry is collapsed; expand to inspect motors." : "Clear; expand for thresholds and per-motor values."}
-              </div>
-            )}
-          </div>
-        ) : null}
       </div>
 
       <ControlPanel

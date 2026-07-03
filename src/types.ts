@@ -11,12 +11,6 @@ export interface MotorGroup {
   m4: number;
 }
 
-export interface StallRiskThresholds {
-  desiredMin: number;
-  speedMax: number;
-  pwmMin: number;
-}
-
 export interface RobotSnapshot {
   robotId: number;
   feedbackCount: number;
@@ -31,8 +25,6 @@ export interface RobotSnapshot {
   error: MotorGroup; // speed error, rad/s
   current: MotorGroup; // motor current, A
   pwm: MotorGroup; // pwm / command (≈ desired torque)
-  stallRisk: MotorGroup; // 0/1 instantaneous high-PWM + low-speed risk flag
-  stallRiskThresholds: StallRiskThresholds; // thresholds used by firmware
 }
 
 export type AlertLevel = "warn" | "critical";

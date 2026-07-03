@@ -64,19 +64,5 @@ export function parseFeedback(
       m3: num(fb.pwm_m3),
       m4: num(fb.pwm_m4),
     },
-    // firmware-computed instantaneous stall-risk bits (0/1).
-    // Older logs do not have these fields; alerts can still derive the same
-    // condition from desiredSpeed/speed/pwm for replay simulations.
-    stallRisk: {
-      m1: num(fb.stall_risk_m1),
-      m2: num(fb.stall_risk_m2),
-      m3: num(fb.stall_risk_m3),
-      m4: num(fb.stall_risk_m4),
-    },
-    stallRiskThresholds: {
-      desiredMin: num(fb.stall_risk_desired_min),
-      speedMax: num(fb.stall_risk_speed_max),
-      pwmMin: num(fb.stall_risk_pwm_min),
-    },
   };
 }

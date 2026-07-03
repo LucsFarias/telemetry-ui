@@ -45,7 +45,6 @@ function fmtTimeMs(ms) {
 
 const shortStage = (s) => (s ? s.replace(/^NORMAL_/, "").replace(/_/g, " ").toLowerCase() : "—");
 const shortCommand = (c) => (c ? c.replace(/_/g, " ") : "—");
-const countRisk = (robot) => robot?.stallRisk?.filter((v) => !!v).length ?? 0;
 
 function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   const st = robotStatus(robot);
@@ -53,7 +52,6 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   const alerts = robot?.alerts?.length ?? 0;
   const label = name || `Robot ${id}`;
   const currentPeak = robot?.current?.length ? Math.max(...robot.current.map((v) => Math.abs(v))) : null;
-  const riskCount = countRisk(robot);
   return (
     <Link className={`game-robot-mini ${st}`} to={`/robot/${id}`}>
       <div className="game-robot-id">
@@ -67,9 +65,6 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
         </div>
         <div className="game-robot-stat current" title="Peak motor current" style={{ color: currentPeak != null ? currentColor(currentPeak, thresholds) : undefined }}>
           🔌 {currentPeak != null ? `${currentPeak.toFixed(1)}A` : "—"}
-        </div>
-        <div className={`game-robot-risk ${riskCount ? "on" : ""}`} title="Firmware stall-risk motors">
-          🛑 {riskCount || "—"}
         </div>
         <div className={`game-robot-ir ${robot?.irBall ? "on" : "off"}`} title={robot?.irBall ? "IR sees ball" : "IR no ball"}>
           💡
@@ -87,7 +82,6 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
         <div><span>Vision</span><b>{visionOnline ? "seen" : "missing"}</b></div>
         <div><span>Battery</span><b>{robot ? `${robot.battery.toFixed(2)} V` : "—"}</b></div>
         <div><span>Current</span><b>{robot ? robot.current.map((v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`).join(" / ") + " A" : "—"}</b></div>
-        <div><span>Stall risk</span><b>{robot ? (riskCount ? `${riskCount} motor(s)` : "none") : "—"}</b></div>
         <div><span>IR ball</span><b>{robot?.irBall ? "yes" : "no"}</b></div>
         <div><span>Capacitor</span><b>{robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}</b></div>
         {alerts ? <div><span>Alerts</span><b>{alerts}</b></div> : null}

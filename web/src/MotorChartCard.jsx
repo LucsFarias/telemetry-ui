@@ -15,7 +15,6 @@ export function buildMetrics(t, sc) {
     { key: "error", label: "motor speed error", unit: "rad/s", color: "#e4484a" },
     { key: "current", label: "motor current raw", unit: "A", color: "#9ca3af" },
     { key: "pwm", label: "motor pwm", unit: "%", color: "#a970e0" },
-    { key: "stallRisk", label: "stall risk", unit: "", color: "#f59e0b", alert: (v) => (v ? "warn" : "") },
   ];
 }
 

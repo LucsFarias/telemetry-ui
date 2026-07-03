@@ -31,12 +31,6 @@ export interface RobotJson {
   error: [number, number, number, number]; // rad/s (speed error)
   current: [number, number, number, number]; // A
   pwm: [number, number, number, number]; // pwm / command
-  stallRisk: [number, number, number, number]; // 0/1 high-PWM + low-speed risk
-  stallRiskThresholds: {
-    desiredMin: number;
-    speedMax: number;
-    pwmMin: number;
-  };
   alerts: Alert[];
 }
 
@@ -85,12 +79,6 @@ export function serializeRobot(v: RobotView): RobotJson {
     error: mg(s.error),
     current: mg(s.current),
     pwm: mg(s.pwm),
-    stallRisk: mg(s.stallRisk),
-    stallRiskThresholds: {
-      desiredMin: r3(s.stallRiskThresholds.desiredMin),
-      speedMax: r3(s.stallRiskThresholds.speedMax),
-      pwmMin: r3(s.stallRiskThresholds.pwmMin),
-    },
     alerts: v.alerts,
   };
 }
