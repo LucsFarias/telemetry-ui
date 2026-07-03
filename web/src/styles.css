@@ -1294,8 +1294,8 @@ body {
 .game-robots-list {
   display: flex;
   flex-direction: column;
-  justify-content: space-evenly;
-  gap: 0;
+  justify-content: flex-start;
+  gap: 5px;
   flex: 1;
   min-height: 0;
 }
