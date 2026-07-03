@@ -22,6 +22,7 @@ export function parseFeedback(
 
   return {
     robotId: num(fb.id),
+    feedbackCount: num(fb.feedback_count),
     battery: num(fb.batteryCharge),
     kickLoad: num(fb.capacitorCharge),
     irBall: Boolean(fb.hasBall),
@@ -49,16 +50,12 @@ export function parseFeedback(
       m3: num(fb.error_m3),
       m4: num(fb.error_m4),
     },
-    // Motor current is intentionally disabled in telemetry-ui.
-    // The robot firmware/Raspberry path can report unreliable current values
-    // (analog mux/ADC settling and calibration issues), so the UI hard-codes
-    // current to zero and renders current charts/bars greyed out until the
-    // end-to-end sensor path is fixed.
+    // motor current (A)
     current: {
-      m1: 0,
-      m2: 0,
-      m3: 0,
-      m4: 0,
+      m1: num(fb.current_m1),
+      m2: num(fb.current_m2),
+      m3: num(fb.current_m3),
+      m4: num(fb.current_m4),
     },
     // pwm / command (≈ desired torque)
     pwm: {
@@ -66,6 +63,20 @@ export function parseFeedback(
       m2: num(fb.pwm_m2),
       m3: num(fb.pwm_m3),
       m4: num(fb.pwm_m4),
+    },
+    // firmware-computed instantaneous stall-risk bits (0/1).
+    // Older logs do not have these fields; alerts can still derive the same
+    // condition from desiredSpeed/speed/pwm for replay simulations.
+    stallRisk: {
+      m1: num(fb.stall_risk_m1),
+      m2: num(fb.stall_risk_m2),
+      m3: num(fb.stall_risk_m3),
+      m4: num(fb.stall_risk_m4),
+    },
+    stallRiskThresholds: {
+      desiredMin: num(fb.stall_risk_desired_min),
+      speedMax: num(fb.stall_risk_speed_max),
+      pwmMin: num(fb.stall_risk_pwm_min),
     },
   };
 }

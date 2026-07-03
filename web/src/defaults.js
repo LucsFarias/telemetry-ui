@@ -10,6 +10,9 @@ export const DEFAULT_THRESHOLDS = {
   capacityCritical: 70,
   currentWarn: 20,
   currentCritical: 32,
+  stallDesiredMin: 10,
+  stallSpeedMax: 2,
+  stallPwmMin: 40,
 };
 
 export const DEFAULT_SCALES = {

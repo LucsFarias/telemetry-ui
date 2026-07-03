@@ -102,14 +102,13 @@ function RobotCard({ id, data, thresholds: t, scales: sc, name }) {
               colorFn={speedColor}
             />
             <MotorColumn
-              title="Current (disabled)"
+              title="Current raw (A)"
               values={data.current}
               max={sc.currentMax}
               unit=""
               digits={1}
               colorFn={() => "#9ca3af"}
               signed={false}
-              disabled
             />
           </div>
 

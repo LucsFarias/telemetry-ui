@@ -78,6 +78,16 @@ message Feedback {
   double current_m2 = 25;
   double current_m3 = 26;
   double current_m4 = 27;
+
+  bool stall_risk_m1 = 28;
+  bool stall_risk_m2 = 29;
+  bool stall_risk_m3 = 30;
+  bool stall_risk_m4 = 31;
+
+  double stall_risk_desired_min = 32;
+  double stall_risk_speed_max = 33;
+  double stall_risk_pwm_min = 34;
+  uint32 feedback_count = 35;
 };
 
 message CommandList {

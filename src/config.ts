@@ -51,9 +51,9 @@ export const SCALES = {
   bodySpeedMax: 5, // m/s — vx / vy limit
 } as const;
 
-// alert thresholds — battery: LOWER is worse; capacity: HIGHER is worse.
-// currentWarn/currentCritical are kept in persisted settings for compatibility,
-// but current telemetry and current alerts are disabled until the sensor path is reliable.
+// alert thresholds — battery: LOWER is worse; capacity/stall: HIGHER is worse.
+// Current thresholds are still persisted for raw-current visualization, but
+// current alerts stay disabled until the sensor path is calibrated end-to-end.
 export const THRESHOLDS = {
   batteryWarn: 16.0, // V  — at/below -> warn
   batteryCritical: 15.5, // V  — at/below -> critical
@@ -61,4 +61,7 @@ export const THRESHOLDS = {
   capacityCritical: 70.0, // %  — at/above -> critical
   currentWarn: 20.0, // A  — |x| at/above -> warn
   currentCritical: 32.0, // A  — |x| at/above -> critical
+  stallDesiredMin: 10.0, // rad/s — desired wheel speed high enough to care
+  stallSpeedMax: 2.0, // rad/s — measured wheel speed considered stopped
+  stallPwmMin: 40.0, // pwm — controller effort high enough to flag stall risk
 } as const;

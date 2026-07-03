@@ -32,6 +32,9 @@ export interface Thresholds {
   capacityCritical: number;
   currentWarn: number;
   currentCritical: number;
+  stallDesiredMin: number;
+  stallSpeedMax: number;
+  stallPwmMin: number;
 }
 
 export interface Scales {
@@ -146,6 +149,9 @@ function normalize(input: Partial<Settings> | undefined, base: Settings): Settin
       capacityCritical: num(t.capacityCritical, base.thresholds.capacityCritical),
       currentWarn: num(t.currentWarn, base.thresholds.currentWarn),
       currentCritical: num(t.currentCritical, base.thresholds.currentCritical),
+      stallDesiredMin: num(t.stallDesiredMin, base.thresholds.stallDesiredMin),
+      stallSpeedMax: num(t.stallSpeedMax, base.thresholds.stallSpeedMax),
+      stallPwmMin: num(t.stallPwmMin, base.thresholds.stallPwmMin),
     },
     scales: {
       batteryFull: num(s.batteryFull, base.scales.batteryFull),

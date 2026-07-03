@@ -16,6 +16,11 @@ import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
 const T_FIELDS = [
   ["batteryWarn", "Battery warn (V)"],
   ["batteryCritical", "Battery critical (V)"],
+  ["currentWarn", "Current warn (A)"],
+  ["currentCritical", "Current critical (A)"],
+  ["stallDesiredMin", "Stall desired min (rad/s)"],
+  ["stallSpeedMax", "Stall speed max (rad/s)"],
+  ["stallPwmMin", "Stall PWM min"],
   ["capacityWarn", "Capacity warn (%)"],
   ["capacityCritical", "Capacity critical (%)"],
 ];

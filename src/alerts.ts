@@ -17,9 +17,33 @@ export function evaluateAlerts(s: RobotSnapshot, t: Thresholds = getSettings().t
     alerts.push({ level: "warn", message: `Bateria baixa: ${s.battery.toFixed(2)}V` });
   }
 
-  // Motor current is disabled at the parser/UI layer because the firmware /
-  // Raspberry current path is not reliable yet. Do not generate current alerts
-  // until current telemetry is re-enabled end-to-end.
+  // Current values are kept as grounding data for charts/replay, but current
+  // alerts stay disabled until the sensor path is calibrated end-to-end.
+
+  // motor stall risk — telemetry-only signal, useful in live view and replay.
+  // Replay can tune these thresholds via Settings because the grounding values
+  // (desired speed, measured speed, PWM, current, and firmware thresholds) are
+  // all recorded in the protobuf feedback packet.
+  const desired = [s.desiredSpeed.m1, s.desiredSpeed.m2, s.desiredSpeed.m3, s.desiredSpeed.m4];
+  const measured = [s.speed.m1, s.speed.m2, s.speed.m3, s.speed.m4];
+  const pwm = [s.pwm.m1, s.pwm.m2, s.pwm.m3, s.pwm.m4];
+  const firmwareStallRisk = [s.stallRisk.m1, s.stallRisk.m2, s.stallRisk.m3, s.stallRisk.m4];
+  for (let idx = 0; idx < 4; idx++) {
+    const derivedStallRisk =
+      Math.abs(desired[idx]) >= t.stallDesiredMin &&
+      Math.abs(measured[idx]) <= t.stallSpeedMax &&
+      Math.abs(pwm[idx]) >= t.stallPwmMin;
+    if (firmwareStallRisk[idx] || derivedStallRisk) {
+      alerts.push({
+        level: "warn",
+        message:
+          `Risco de stall M${idx + 1}: ` +
+          `des=${desired[idx].toFixed(1)}rad/s ` +
+          `med=${measured[idx].toFixed(1)}rad/s ` +
+          `pwm=${pwm[idx].toFixed(1)}`,
+      });
+    }
+  }
 
   // capacitor / kick charge (%) — higher is worse
   if (s.kickLoad >= t.capacityCritical) {
