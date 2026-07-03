@@ -24,6 +24,7 @@ export function TelemetryProvider({ children }) {
 
   // rolling per-robot history (kept in a ref; components re-render via `robots`)
   const historyRef = useRef({}); // { [id]: Array<{ t, r }> }
+  const historySourceRef = useRef("live");
 
   const reloadConfig = useCallback(
     () =>
@@ -42,12 +43,24 @@ export function TelemetryProvider({ children }) {
     es.onerror = () => setConnected(false);
     es.onmessage = (e) => {
       const state = JSON.parse(e.data);
+      const replayState = state.replay ?? null;
+      const sourceKey = replayState?.active ? `replay:${replayState.sourceId}` : "live";
+      const holdHistory = !!(replayState?.active && !replayState.playing);
+      if (historySourceRef.current !== sourceKey) {
+        historySourceRef.current = sourceKey;
+        historyRef.current = {};
+      }
       const byId = {};
       for (const r of state.robots) {
         byId[r.id] = r;
         const buf = historyRef.current[r.id] ?? (historyRef.current[r.id] = []);
-        buf.push({ t: state.ts, r });
-        if (buf.length > HISTORY_LEN) buf.shift();
+        // While replay is paused the backend keeps streaming the same current
+        // replay frame. Keep one sample for newly visible robots, but do not
+        // append duplicate paused frames; Robot detail charts should hold.
+        if (!holdHistory || buf.length === 0) {
+          buf.push({ t: replayState?.active ? replayState.currentMs : state.ts, r });
+          if (buf.length > HISTORY_LEN) buf.shift();
+        }
       }
       setRobots(byId);
       setSummary(state.summary);

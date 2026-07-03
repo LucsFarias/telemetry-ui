@@ -8,7 +8,7 @@
 
 import dgram from "node:dgram";
 import { REC_TYPE } from "./recorder";
-import { resolveLocalIp } from "./receiver";
+import { resolveLocalIp, resolveLocalIpSync } from "./receiver";
 import { getSettings, type Endpoint } from "./settings";
 
 export class ReplayBroadcaster {
@@ -63,6 +63,10 @@ export class ReplayBroadcaster {
         ? this.gameController
         : null;
     if (!endpoint) return;
+    const interfaceIp = resolveLocalIpSync(endpoint.interfaceIp) ?? endpoint.interfaceIp;
+    if (interfaceIp) {
+      try { this.sock.setMulticastInterface(interfaceIp); } catch { /* best-effort */ }
+    }
     this.sock.send(payload, 0, payload.length, endpoint.port, endpoint.group, (err) => {
       if (err) {
         this.errors++;

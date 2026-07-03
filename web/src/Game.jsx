@@ -6,13 +6,13 @@
  */
 
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 import { FieldView } from "./FieldView.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
 import { robotStatus } from "./status.js";
-import { batteryColor, capacityColor } from "./colors.js";
+import { batteryColor, capacityColor, currentColor } from "./colors.js";
 import { DEFAULT_THRESHOLDS } from "./defaults.js";
 
 const COMMAND_CLASS = {
@@ -45,12 +45,15 @@ function fmtTimeMs(ms) {
 
 const shortStage = (s) => (s ? s.replace(/^NORMAL_/, "").replace(/_/g, " ").toLowerCase() : "—");
 const shortCommand = (c) => (c ? c.replace(/_/g, " ") : "—");
+const countRisk = (robot) => robot?.stallRisk?.filter((v) => !!v).length ?? 0;
 
 function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   const st = robotStatus(robot);
   const critical = robot?.alerts?.some((a) => a.level === "critical");
   const alerts = robot?.alerts?.length ?? 0;
   const label = name || `Robot ${id}`;
+  const currentPeak = robot?.current?.length ? Math.max(...robot.current.map((v) => Math.abs(v))) : null;
+  const riskCount = countRisk(robot);
   return (
     <Link className={`game-robot-mini ${st}`} to={`/robot/${id}`}>
       <div className="game-robot-id">
@@ -61,6 +64,12 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
       <div className="game-robot-metrics">
         <div className="game-robot-stat battery" title="Battery" style={{ color: robot ? batteryColor(robot.battery, thresholds) : undefined }}>
           {robot && robot.battery <= thresholds.batteryWarn ? "🪫" : "🔋"} {robot ? `${robot.battery.toFixed(2)}V` : "—"}
+        </div>
+        <div className="game-robot-stat current" title="Peak motor current" style={{ color: currentPeak != null ? currentColor(currentPeak, thresholds) : undefined }}>
+          🔌 {currentPeak != null ? `${currentPeak.toFixed(1)}A` : "—"}
+        </div>
+        <div className={`game-robot-risk ${riskCount ? "on" : ""}`} title="Firmware stall-risk motors">
+          🛑 {riskCount || "—"}
         </div>
         <div className={`game-robot-ir ${robot?.irBall ? "on" : "off"}`} title={robot?.irBall ? "IR sees ball" : "IR no ball"}>
           💡
@@ -77,6 +86,8 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
         <div><span>Status</span><b>{robot ? (robot.online ? "online" : "offline") : "no telemetry"}</b></div>
         <div><span>Vision</span><b>{visionOnline ? "seen" : "missing"}</b></div>
         <div><span>Battery</span><b>{robot ? `${robot.battery.toFixed(2)} V` : "—"}</b></div>
+        <div><span>Current</span><b>{robot ? robot.current.map((v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`).join(" / ") + " A" : "—"}</b></div>
+        <div><span>Stall risk</span><b>{robot ? (riskCount ? `${riskCount} motor(s)` : "none") : "—"}</b></div>
         <div><span>IR ball</span><b>{robot?.irBall ? "yes" : "no"}</b></div>
         <div><span>Capacitor</span><b>{robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}</b></div>
         {alerts ? <div><span>Alerts</span><b>{alerts}</b></div> : null}
@@ -100,6 +111,7 @@ function CompactTeamStats({ side, team }) {
 }
 
 export default function Game() {
+  const navigate = useNavigate();
   const { gc, field, config, robots } = useTelemetry();
   const online = !!gc?.online;
   const ourTeam = config?.team ?? "blue";
@@ -193,13 +205,14 @@ export default function Game() {
           names={config?.names}
           thresholds={thresholds}
           scales={scales}
+          onRobotClick={(id) => navigate(`/robot/${id}`)}
         />
       </div>
 
       <section className="game-robots-card">
         <div className="game-robots-head">
           <span>Robots</span>
-          <span className="game-robots-sub">🔋 bat · 💡 IR · ⚡ cap · ⚠️</span>
+          <span className="game-robots-sub">🔋 bat · 🔌 cur · 🛑 risk · 💡 IR · ⚡ cap · ⚠️</span>
         </div>
         <div className="game-robots-list">
           {robotIds.map((id) => (

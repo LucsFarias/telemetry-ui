@@ -33,6 +33,7 @@ const HIGHLIGHT = "#22d3ee";
 const OURS = "#33c46a"; // green border for our (RoboCIn) robots
 
 const s1 = (n) => (n == null || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
+const currentText = (current) => current ? current.map((v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`).join(" / ") : "—";
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 function hexToRgb(hex) {
@@ -52,21 +53,26 @@ function mixHex(a, b, t) {
   return `#${ch(ca.r, cb.r)}${ch(ca.g, cb.g)}${ch(ca.b, cb.b)}`;
 }
 
-function batteryTeamFill(team, battery, scales) {
+function batteryOverlay(team, battery, scales) {
   const empty = scales.batteryEmpty ?? DEFAULT_SCALES.batteryEmpty;
   const full = scales.batteryFull ?? DEFAULT_SCALES.batteryFull;
   const pct = clamp((battery - empty) / Math.max(0.01, full - empty), 0, 1);
   const base = TEAM_FILL[team] ?? TEAM_FILL.blue;
+  const radius = ROBOT_R * 0.8 * (1 - pct);
+  let fill;
   if (team === "yellow") {
     // Yellow becomes orange first, then red only near empty so it remains
     // distinguishable from blue robots for most of the discharge curve.
-    if (pct > 0.35) return mixHex("#f97316", base, (pct - 0.35) / 0.65);
-    return mixHex("#ef4444", "#f97316", pct / 0.35);
+    fill = pct > 0.35
+      ? mixHex("#f97316", base, (pct - 0.35) / 0.65)
+      : mixHex("#ef4444", "#f97316", pct / 0.35);
+  } else {
+    fill = mixHex("#ef4444", base, pct);
   }
-  return mixHex("#ef4444", base, pct);
+  return { fill, radius };
 }
 
-function RobotTooltip({ hover, ours, data, name, thresholds }) {
+function RobotTooltip({ hover, ours, data, name, thresholds, canOpen }) {
   const { r, px, py, cw, ch } = hover;
   const tipRef = useRef(null);
   const [pos, setPos] = useState({ left: px, top: py, ready: false });
@@ -111,7 +117,7 @@ function RobotTooltip({ hover, ours, data, name, thresholds }) {
           <div><dt>🏃 Speed |v|</dt><dd>{speedMag != null ? speedMag.toFixed(2) : "—"} m/s</dd></div>
           <div><dt>↔️ vx / vy</dt><dd>{s1(data.vx)} / {s1(data.vy)} m/s</dd></div>
           <div><dt>↻ ω</dt><dd>{s1(data.w)} rad/s</dd></div>
-          <div className="disabled"><dt>🔌 Current</dt><dd>unavailable</dd></div>
+          <div><dt>🔌 Current</dt><dd>{currentText(data.current)} A</dd></div>
           {data.alerts?.length ? (
             <div><dt>⚠️ Alerts</dt><dd className="field-tip-alert">{data.alerts.length}</dd></div>
           ) : null}
@@ -124,11 +130,12 @@ function RobotTooltip({ hover, ours, data, name, thresholds }) {
           <div><dt>📍 Position</dt><dd>{Math.round(r.x)}, {Math.round(r.y)} mm</dd></div>
         </dl>
       )}
+      {canOpen ? <div className="field-tip-action">click to open robot page</div> : null}
     </div>
   );
 }
 
-export function FieldView({ field, team = "blue", highlightId, ourTeam, robotData, names, thresholds = DEFAULT_THRESHOLDS, scales = DEFAULT_SCALES }) {
+export function FieldView({ field, team = "blue", highlightId, ourTeam, robotData, names, thresholds = DEFAULT_THRESHOLDS, scales = DEFAULT_SCALES, onRobotClick }) {
   const wrapRef = useRef(null);
   const [hover, setHover] = useState(null); // { r, px, py }
 
@@ -196,15 +203,21 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
           const hx = cx + Math.cos(r.orientation) * ROBOT_R * 1.15;
           const hy = cy - Math.sin(r.orientation) * ROBOT_R * 1.15;
           const telemetry = ours ? robotData?.[r.id] : null;
-          const batteryFill = telemetry ? batteryTeamFill(r.team, telemetry.battery, scales) : null;
+          const battery = telemetry ? batteryOverlay(r.team, telemetry.battery, scales) : null;
+          const canOpen = ours && typeof onRobotClick === "function";
           return (
             <g
               key={`${r.team}-${r.id}`}
               opacity={highlightId != null && !mine ? 0.75 : 1}
-              style={{ cursor: "pointer" }}
+              style={{ cursor: canOpen ? "pointer" : "default" }}
               onMouseEnter={(e) => setHoverAt(r, e)}
               onMouseMove={(e) => setHoverAt(r, e)}
               onMouseLeave={() => setHover(null)}
+              onClick={(e) => {
+                if (!canOpen) return;
+                e.stopPropagation();
+                onRobotClick(r.id, r);
+              }}
             >
               {mine ? <circle cx={cx} cy={cy} r={ROBOT_R + 55} fill="none" stroke={HIGHLIGHT} strokeWidth={26} /> : null}
               {ours ? <circle cx={cx} cy={cy} r={ROBOT_R + 30} fill="none" stroke={OURS} strokeWidth={22} /> : null}
@@ -217,12 +230,12 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
                 stroke={ours ? TEAM_FILL[r.team] : "#0b0f14"}
                 strokeWidth={ours ? 16 : 10}
               />
-              {batteryFill ? (
+              {battery && battery.radius > 0.5 ? (
                 <circle
                   cx={cx}
                   cy={cy}
-                  r={ROBOT_R * 0.56}
-                  fill={batteryFill}
+                  r={battery.radius}
+                  fill={battery.fill}
                   stroke="#0b0f14"
                   strokeWidth={8}
                   opacity={0.92}
@@ -256,6 +269,7 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
           data={ourTeam != null && hover.r.team === ourTeam ? robotData?.[hover.r.id] : null}
           name={ourTeam != null && hover.r.team === ourTeam ? names?.[hover.r.id] : undefined}
           thresholds={thresholds}
+          canOpen={ourTeam != null && hover.r.team === ourTeam && typeof onRobotClick === "function"}
         />
       ) : null}
 

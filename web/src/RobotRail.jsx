@@ -34,6 +34,10 @@ export default function RobotRail() {
         ⏺
       </NavLink>
 
+      <NavLink to="/analysis" className="rail-home" title="Analysis">
+        📈
+      </NavLink>
+
       <div className="rail-list">
         {ids.map((id) => {
           const st = robotStatus(robots[id]);

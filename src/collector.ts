@@ -81,7 +81,7 @@ export class Collector {
   }
 
   private async openTelemetry(ep: Endpoint): Promise<MulticastReceiver> {
-    const rx = new MulticastReceiver(ep.group, ep.port);
+    const rx = new MulticastReceiver(ep.group, ep.port, ep.interfaceIp);
     this.localIp = await rx.open((data) => {
       if (this.replayEngine) return; // ignore live packets while replaying
       this.recorder.append(REC_TYPE.feedback, data);
@@ -97,7 +97,7 @@ export class Collector {
   }
 
   private async openVision(ep: Endpoint): Promise<MulticastReceiver | null> {
-    const rx = new MulticastReceiver(ep.group, ep.port);
+    const rx = new MulticastReceiver(ep.group, ep.port, ep.interfaceIp);
     try {
       await rx.open((data) => {
         if (this.replayEngine) return;
@@ -118,7 +118,7 @@ export class Collector {
   }
 
   private async openGc(ep: Endpoint): Promise<MulticastReceiver | null> {
-    const rx = new MulticastReceiver(ep.group, ep.port);
+    const rx = new MulticastReceiver(ep.group, ep.port, ep.interfaceIp);
     try {
       await rx.open((data) => {
         if (this.replayEngine) return;
@@ -155,13 +155,13 @@ export class Collector {
     }
     this.visionReceiver = await this.openVision(net.vision);
     this.gcReceiver = await this.openGc(net.gameController);
-    this.commander.setEndpoint(net.control.group, net.control.port);
+    this.commander.setEndpoint(net.control);
     this.replayBroadcaster.applySettings();
     console.log(
-      `net re-bound: telemetry=${net.telemetry.group}:${net.telemetry.port}` +
-        ` vision=${net.vision.group}:${net.vision.port}` +
-        ` gc=${net.gameController.group}:${net.gameController.port}` +
-        ` control=${net.control.group}:${net.control.port}`,
+      `net re-bound: telemetry=${net.telemetry.group}:${net.telemetry.port}@${net.telemetry.interfaceIp ?? "auto"}` +
+        ` vision=${net.vision.group}:${net.vision.port}@${net.vision.interfaceIp ?? "auto"}` +
+        ` gc=${net.gameController.group}:${net.gameController.port}@${net.gameController.interfaceIp ?? "auto"}` +
+        ` control=${net.control.group}:${net.control.port}@${net.control.interfaceIp ?? "auto"}`,
     );
   }
 

@@ -33,23 +33,58 @@ const S_FIELDS = [
 ];
 
 const NET_ROWS = [
-  ["telemetry", "Robot telemetry in (multicast)"],
-  ["vision", "SSL-Vision in (multicast)"],
-  ["gameController", "SSL Game-Controller in (multicast)"],
-  ["control", "Command out (multicast)"],
-  ["replayVision", "Replay SSL-Vision out (multicast)"],
-  ["replayGameController", "Replay Game-Controller out (multicast)"],
+  { key: "telemetry", label: "Robot feedback", dir: "IN", note: "robot telemetry" },
+  { key: "vision", label: "SSL-Vision", dir: "IN", note: "field/ball/robots" },
+  { key: "gameController", label: "Game Controller", dir: "IN", note: "referee + score" },
+  { key: "control", label: "Robot command", dir: "OUT", note: "manual control" },
+  { key: "replayVision", label: "Replay Vision", dir: "OUT", note: "optional broadcast" },
+  { key: "replayGameController", label: "Replay Game Controller", dir: "OUT", note: "optional broadcast" },
+];
+
+const INPUT_GROUP_KEYS = ["vision", "gameController"];
+const OUTPUT_GROUP_KEYS = ["replayVision", "replayGameController"];
+const ROBOT_GROUP_KEYS = ["telemetry", "control"];
+const NETWORK_GROUPS = [
+  {
+    title: "Robot network",
+    hint: "feedback in + command out",
+    keys: ROBOT_GROUP_KEYS,
+    rows: NET_ROWS.filter((row) => ROBOT_GROUP_KEYS.includes(row.key)),
+  },
+  {
+    title: "SSL input network",
+    hint: "Vision + Game Controller in",
+    keys: INPUT_GROUP_KEYS,
+    rows: NET_ROWS.filter((row) => INPUT_GROUP_KEYS.includes(row.key)),
+  },
+  {
+    title: "Replay output network",
+    hint: "Vision + Game Controller out",
+    keys: OUTPUT_GROUP_KEYS,
+    rows: NET_ROWS.filter((row) => OUTPUT_GROUP_KEYS.includes(row.key)),
+  },
 ];
 
 const DEFAULT_NETWORK = {
-  telemetry:      { group: "224.0.1.99", port: 19903 },
-  vision:         { group: "224.5.23.2", port: 10006 },
-  gameController: { group: "224.5.23.1", port: 10003 },
-  control:        { group: "224.0.1.99", port: 19901 },
-  replayVision:   { group: "224.5.23.2", port: 11006 },
-  replayGameController: { group: "224.5.23.1", port: 11003 },
+  telemetry:      { group: "224.0.1.99", port: 19903, interfaceIp: "" },
+  vision:         { group: "224.5.23.2", port: 10006, interfaceIp: "" },
+  gameController: { group: "224.5.23.1", port: 10003, interfaceIp: "" },
+  control:        { group: "224.0.1.99", port: 19901, interfaceIp: "" },
+  replayVision:   { group: "224.5.23.2", port: 11006, interfaceIp: "" },
+  replayGameController: { group: "224.5.23.1", port: 11003, interfaceIp: "" },
   httpPort: 8080,
 };
+
+const mergeNetwork = (net = {}) => ({
+  ...DEFAULT_NETWORK,
+  ...net,
+  telemetry: { ...DEFAULT_NETWORK.telemetry, ...(net.telemetry ?? {}) },
+  vision: { ...DEFAULT_NETWORK.vision, ...(net.vision ?? {}) },
+  gameController: { ...DEFAULT_NETWORK.gameController, ...(net.gameController ?? {}) },
+  control: { ...DEFAULT_NETWORK.control, ...(net.control ?? {}) },
+  replayVision: { ...DEFAULT_NETWORK.replayVision, ...(net.replayVision ?? {}) },
+  replayGameController: { ...DEFAULT_NETWORK.replayGameController, ...(net.replayGameController ?? {}) },
+});
 
 export default function Settings() {
   const { config, reloadConfig } = useTelemetry();
@@ -58,16 +93,26 @@ export default function Settings() {
   const [maxRobots, setMaxRobots] = useState(16);
   const [names, setNames] = useState({});
   const [network, setNetwork] = useState(DEFAULT_NETWORK);
+  const [interfaces, setInterfaces] = useState([]);
   const [replayBroadcast, setReplayBroadcast] = useState(false);
   const [status, setStatus] = useState("");
 
   useEffect(() => {
     if (!config) return;
+    const currentInterfaces = config.localInterfaces ?? [];
+    const localIps = new Set(currentInterfaces.map((iface) => iface.address));
+    const prunedNetwork = mergeNetwork(config.network);
+    for (const key of Object.keys(DEFAULT_NETWORK)) {
+      if (typeof prunedNetwork[key] === "object" && prunedNetwork[key]?.interfaceIp && !localIps.has(prunedNetwork[key].interfaceIp)) {
+        prunedNetwork[key] = { ...prunedNetwork[key], interfaceIp: "" };
+      }
+    }
     setThresholds({ ...DEFAULT_THRESHOLDS, ...config.thresholds });
     setScales({ ...DEFAULT_SCALES, ...config.scales });
     setMaxRobots(config.maxRobots ?? 16);
     setNames({ ...config.names });
-    setNetwork({ ...DEFAULT_NETWORK, ...(config.network ?? {}) });
+    setNetwork(prunedNetwork);
+    setInterfaces(currentInterfaces);
     setReplayBroadcast(!!config.replayBroadcast);
   }, [config]);
 
@@ -82,6 +127,30 @@ export default function Settings() {
       [which]: { ...n[which], [field]: field === "port" ? (value === "" ? "" : Number(value)) : value },
     }));
 
+  const setInterfaceGroup = (keys, value) =>
+    setNetwork((n) => {
+      const next = { ...n };
+      for (const key of keys) next[key] = { ...next[key], interfaceIp: value };
+      return next;
+    });
+
+  const groupInterface = (keys) => {
+    const values = keys.map((key) => network[key]?.interfaceIp ?? "");
+    return values.every((v) => v === values[0]) ? values[0] : "__mixed__";
+  };
+
+  const endpointPayload = (ep) => ({
+    group: ep.group,
+    port: Number(ep.port) || 0,
+    interfaceIp: interfaces.some((iface) => iface.address === ep.interfaceIp) ? ep.interfaceIp : "",
+  });
+
+  const refreshInterfaces = async () => {
+    setStatus("refreshing interfaces…");
+    await reloadConfig();
+    setStatus("interfaces refreshed");
+  };
+
   const save = async () => {
     setStatus("saving…");
     try {
@@ -95,12 +164,12 @@ export default function Settings() {
           names,
           replayBroadcast,
           network: {
-            telemetry:      { group: network.telemetry.group,      port: Number(network.telemetry.port)      || 0 },
-            vision:         { group: network.vision.group,         port: Number(network.vision.port)         || 0 },
-            gameController: { group: network.gameController.group, port: Number(network.gameController.port) || 0 },
-            control:        { group: network.control.group,        port: Number(network.control.port)        || 0 },
-            replayVision:   { group: network.replayVision.group,   port: Number(network.replayVision.port)   || 0 },
-            replayGameController: { group: network.replayGameController.group, port: Number(network.replayGameController.port) || 0 },
+            telemetry:      endpointPayload(network.telemetry),
+            vision:         endpointPayload(network.vision),
+            gameController: endpointPayload(network.gameController),
+            control:        endpointPayload(network.control),
+            replayVision:   endpointPayload(network.replayVision),
+            replayGameController: endpointPayload(network.replayGameController),
             httpPort:  Number(network.httpPort) || 0,
           },
         }),
@@ -115,21 +184,144 @@ export default function Settings() {
 
   const count = Math.max(1, Math.min(64, Number(maxRobots) || 1));
   const ids = Array.from({ length: count }, (_, i) => i);
+  const interfaceOptions = (currentValue) => (
+    <>
+      <option value="">Auto interface</option>
+      {currentValue === "__mixed__" ? <option value="__mixed__">Mixed interfaces</option> : null}
+      {interfaces.map((iface) => (
+        <option key={`${iface.name}-${iface.address}`} value={iface.address}>
+          {iface.label}
+        </option>
+      ))}
+    </>
+  );
 
   usePageHeader({
     title: "Settings",
     subtitle: status ? <span className="save-status">{status}</span> : "thresholds, scales, network & fleet naming",
-    right: (
-      <button className="btn" onClick={save}>
-        Save
-      </button>
-    ),
   });
 
   return (
     <div className="settings">
+      <div className="settings-action-row">
+        <div>
+          <span className="settings-action-title">Configuration</span>
+          <span className="settings-action-sub">Network changes apply live after saving.</span>
+        </div>
+        <button className="btn primary" onClick={save}>
+          Save settings
+        </button>
+      </div>
       <div className="settings-layout">
         <div className="settings-left">
+          <section className="settings-card">
+            <h2>Network</h2>
+            <div className="settings-card-headline">
+              <span className="settings-chip live">Live rebind</span>
+              <span className="settings-chip muted">HTTP port needs restart</span>
+              <button className="btn small subtle" type="button" onClick={refreshInterfaces}>Refresh interfaces</button>
+            </div>
+            <p className="settings-hint">
+              Multicast endpoint changes apply live (backend re-binds). HTTP port
+              change requires a process restart. Select Wi-Fi for robot feedback/control
+              and Ethernet for SSL-Vision/Game Controller when your match network is split.
+            </p>
+            <div className="network-groups">
+              {NETWORK_GROUPS.map((group) => {
+                const selectedInterface = groupInterface(group.keys);
+                const selectedLabel = selectedInterface === "__mixed__"
+                  ? "Mixed"
+                  : selectedInterface
+                    ? (interfaces.find((iface) => iface.address === selectedInterface)?.label ?? selectedInterface)
+                    : "Auto";
+                return (
+                  <section className="network-group-card" key={group.title}>
+                    <div className="network-group-head">
+                      <div>
+                        <h3>{group.title}</h3>
+                        <small>{group.hint}</small>
+                      </div>
+                      <span className={`interface-pill ${selectedInterface ? "set" : "auto"}`}>{selectedLabel}</span>
+                    </div>
+                    <label className="network-interface-field">
+                      <span>Interface</span>
+                      <select value={selectedInterface} onChange={(e) => setInterfaceGroup(group.keys, e.target.value === "__mixed__" ? "" : e.target.value)}>
+                        {interfaceOptions(selectedInterface)}
+                      </select>
+                    </label>
+                    <div className="network-endpoints">
+                      {group.rows.map(({ key, label, dir, note }) => (
+                        <div className="endpoint-card" key={key}>
+                          <div className="endpoint-head">
+                            <span className="net-label">
+                              <b className={`net-dir ${dir.toLowerCase()}`}>{dir}</b>
+                              <span>
+                                {label}
+                                <small>{note}</small>
+                              </span>
+                            </span>
+                          </div>
+                          <label className="endpoint-input">
+                            <span>Multicast group</span>
+                            <input
+                              type="text"
+                              value={network[key]?.group ?? ""}
+                              placeholder="224.x.x.x"
+                              onChange={(e) => setEndpoint(key, "group", e.target.value)}
+                            />
+                          </label>
+                          <label className="endpoint-input port">
+                            <span>Port</span>
+                            <input
+                              type="number"
+                              min="1"
+                              max="65535"
+                              value={network[key]?.port ?? ""}
+                              onChange={(e) => setEndpoint(key, "port", e.target.value)}
+                            />
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+            <label className={`field replay-toggle ${replayBroadcast ? "on" : "off"}`}>
+              <span>
+                Broadcast replay to network
+                <small>Re-sends replayed SSL-Vision and Game Controller packets to the replay output ports for external tools.</small>
+              </span>
+              <b className={`settings-chip ${replayBroadcast ? "live" : "muted"}`}>{replayBroadcast ? "ON" : "OFF"}</b>
+              <input
+                type="checkbox"
+                checked={replayBroadcast}
+                onChange={(e) => setReplayBroadcast(e.target.checked)}
+              />
+            </label>
+            <div className="endpoint-card http-endpoint-card">
+              <div className="endpoint-head">
+                <span className="net-label">
+                  <b className="net-dir out">HTTP</b>
+                  <span>
+                    HTTP server
+                    <small>restart required</small>
+                  </span>
+                </span>
+              </div>
+              <label className="endpoint-input port">
+                <span>Port</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="65535"
+                  value={network.httpPort ?? ""}
+                  onChange={(e) => setNetwork({ ...network, httpPort: e.target.value === "" ? "" : Number(e.target.value) })}
+                />
+              </label>
+            </div>
+          </section>
+
           <section className="settings-card">
             <h2>Fleet</h2>
             <label className="field">
@@ -165,55 +357,6 @@ export default function Settings() {
               ))}
             </section>
           </div>
-
-          <section className="settings-card">
-            <h2>Network</h2>
-            <p className="settings-hint">
-              Multicast endpoint changes apply live (backend re-binds). HTTP port
-              change requires a process restart. Replay output is separate from
-              official live ports and only sends while a log replay is playing.
-            </p>
-            <label className="field replay-toggle">
-              <span>Enable replay network output</span>
-              <input
-                type="checkbox"
-                checked={replayBroadcast}
-                onChange={(e) => setReplayBroadcast(e.target.checked)}
-              />
-            </label>
-            {NET_ROWS.map(([key, label]) => (
-              <div className="net-row" key={key}>
-                <span className="net-label">{label}</span>
-                <input
-                  className="net-group"
-                  type="text"
-                  value={network[key]?.group ?? ""}
-                  placeholder="224.x.x.x"
-                  onChange={(e) => setEndpoint(key, "group", e.target.value)}
-                />
-                <span className="net-sep">:</span>
-                <input
-                  className="net-port"
-                  type="number"
-                  min="1"
-                  max="65535"
-                  value={network[key]?.port ?? ""}
-                  onChange={(e) => setEndpoint(key, "port", e.target.value)}
-                />
-              </div>
-            ))}
-            <div className="net-row">
-              <span className="net-label">HTTP port <span className="net-note">(restart required)</span></span>
-              <input
-                className="net-port net-port-solo"
-                type="number"
-                min="1"
-                max="65535"
-                value={network.httpPort ?? ""}
-                onChange={(e) => setNetwork({ ...network, httpPort: e.target.value === "" ? "" : Number(e.target.value) })}
-              />
-            </div>
-          </section>
         </div>
 
         <section className="settings-card names-card">

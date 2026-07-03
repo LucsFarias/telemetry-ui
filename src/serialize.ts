@@ -6,6 +6,7 @@
 
 import { STALE_MS } from "./config";
 import { getSettings } from "./settings";
+import { listNetworkInterfaces } from "./receiver";
 import type { Summary } from "./collector";
 import type { Alert } from "./types";
 import type { RobotView } from "./registry";
@@ -143,6 +144,7 @@ export function serializeConfig() {
     replayBroadcast: s.replayBroadcast,
     staleMs: STALE_MS,
     network: s.network,
+    localInterfaces: listNetworkInterfaces(),
     // legacy aliases (kept so older UI builds don't crash)
     multicast: s.network.telemetry,
     vision: s.network.vision,

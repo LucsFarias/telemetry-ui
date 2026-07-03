@@ -21,6 +21,7 @@ import {
   CONTROL_PORT,
   HTTP_PORT,
 } from "./config";
+import { listNetworkInterfaces } from "./receiver";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SETTINGS_PATH = path.resolve(here, "../settings.json");
@@ -51,6 +52,7 @@ export type TeamColor = "blue" | "yellow";
 export interface Endpoint {
   group: string;
   port: number;
+  interfaceIp?: string;
 }
 
 export interface Network {
@@ -90,6 +92,11 @@ const DEFAULT_NAMES: Record<string, string> = {
 };
 
 function defaults(): Settings {
+  const interfaces = listNetworkInterfaces();
+  const wifi = interfaces.find((iface) => iface.name === "en0") ?? interfaces[0];
+  const ethernet = interfaces.find((iface) => iface.name !== wifi?.name) ?? wifi;
+  const robotIface = wifi?.address;
+  const fieldIface = ethernet?.address;
   return {
     thresholds: { ...THRESHOLDS },
     scales: { ...SCALES },
@@ -97,12 +104,12 @@ function defaults(): Settings {
     names: { ...DEFAULT_NAMES },
     team: "blue",
     network: {
-      telemetry:      { group: MULTICAST_GROUP, port: RECEIVE_PORT },
-      vision:         { group: VISION_GROUP,    port: VISION_PORT },
-      control:        { group: CONTROL_GROUP,   port: CONTROL_PORT },
-      gameController: { group: "224.5.23.1",    port: 10003 },
-      replayVision:   { group: VISION_GROUP,    port: 11006 },
-      replayGameController: { group: "224.5.23.1", port: 11003 },
+      telemetry:      { group: MULTICAST_GROUP, port: RECEIVE_PORT, interfaceIp: robotIface },
+      vision:         { group: VISION_GROUP,    port: VISION_PORT, interfaceIp: fieldIface },
+      control:        { group: CONTROL_GROUP,   port: CONTROL_PORT, interfaceIp: robotIface },
+      gameController: { group: "224.5.23.1",    port: 10003, interfaceIp: fieldIface },
+      replayVision:   { group: VISION_GROUP,    port: 11006, interfaceIp: fieldIface },
+      replayGameController: { group: "224.5.23.1", port: 11003, interfaceIp: fieldIface },
       httpPort:  HTTP_PORT,
     },
     gameOn: false,
@@ -132,9 +139,15 @@ function isIPv4(s: unknown): s is string {
 }
 
 function normEndpoint(input: Partial<Endpoint> | undefined, base: Endpoint): Endpoint {
+  const localIps = new Set(listNetworkInterfaces().map((iface) => iface.address));
+  const hasInterfaceIp = !!input && Object.prototype.hasOwnProperty.call(input, "interfaceIp");
+  const interfaceIp = hasInterfaceIp
+    ? (isIPv4(input?.interfaceIp) && localIps.has(input.interfaceIp) ? input.interfaceIp : undefined)
+    : base.interfaceIp;
   return {
     group: isIPv4(input?.group) ? input.group : base.group,
     port: clampInt(input?.port, 1, 65535, base.port),
+    ...(interfaceIp ? { interfaceIp } : {}),
   };
 }
 
@@ -221,7 +234,7 @@ export function updateSettings(patch: Partial<Settings>): Settings {
 
 /** True iff any part of the (multicast) network config changed. */
 export function networkChanged(a: Settings, b: Settings): boolean {
-  const eqEp = (x: Endpoint, y: Endpoint) => x.group === y.group && x.port === y.port;
+  const eqEp = (x: Endpoint, y: Endpoint) => x.group === y.group && x.port === y.port && (x.interfaceIp ?? "") === (y.interfaceIp ?? "");
   return !eqEp(a.network.telemetry, b.network.telemetry)
       || !eqEp(a.network.vision,    b.network.vision)
       || !eqEp(a.network.control,   b.network.control)

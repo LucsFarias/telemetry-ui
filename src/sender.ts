@@ -13,8 +13,8 @@ import dgram from "node:dgram";
 import type protobuf from "protobufjs";
 import { CONTROL_SEND_HZ, CONTROL_STALE_MS } from "./config";
 import { loadWrapperMessageType } from "./proto";
-import { resolveLocalIp } from "./receiver";
-import { getSettings } from "./settings";
+import { resolveLocalIp, resolveLocalIpSync } from "./receiver";
+import { getSettings, type Endpoint } from "./settings";
 
 export interface Command {
   id: number;
@@ -60,10 +60,12 @@ export class CommandSender {
   private blocked = 0;
   private group: string = "";
   private port: number = 0;
+  private interfaceIp: string | undefined;
 
   async start(): Promise<void> {
     if (this.sock) return;
-    const localIp = await resolveLocalIp();
+    const s = getSettings();
+    const localIp = await resolveLocalIp(s.network.control.interfaceIp);
     const sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
     sock.on("error", (err) => console.error("control sender error:", err));
 
@@ -81,16 +83,18 @@ export class CommandSender {
     });
 
     this.sock = sock;
-    const s = getSettings();
-    this.group = s.network.control.group;
-    this.port = s.network.control.port;
+    this.setEndpoint(s.network.control);
     this.timer = setInterval(() => this.tick(), Math.round(1000 / CONTROL_SEND_HZ));
   }
 
   /** Switch outbound destination live (no need to re-bind the source socket). */
-  setEndpoint(group: string, port: number): void {
-    this.group = group;
-    this.port = port;
+  setEndpoint(endpoint: Endpoint): void {
+    this.group = endpoint.group;
+    this.port = endpoint.port;
+    this.interfaceIp = resolveLocalIpSync(endpoint.interfaceIp) ?? endpoint.interfaceIp;
+    if (this.sock && this.interfaceIp) {
+      try { this.sock.setMulticastInterface(this.interfaceIp); } catch { /* best-effort */ }
+    }
   }
 
   stop(): void {

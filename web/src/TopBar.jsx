@@ -13,6 +13,7 @@ import { Link } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { useHeaderState } from "./PageHeaderContext.jsx";
 import { GameControllerBar } from "./GameControllerBar.jsx";
+import { DEFAULT_THRESHOLDS } from "./defaults.js";
 
 function GameToggle() {
   const { gameOn, setGameOn } = useTelemetry();
@@ -123,6 +124,25 @@ function RecordingPill() {
   );
 }
 
+function FleetSummary() {
+  const { robots, config } = useTelemetry();
+  const maxRobots = Math.max(1, Math.min(64, Number(config?.maxRobots) || 16));
+  const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
+  const ids = Array.from({ length: maxRobots }, (_, i) => i);
+  const onlineCount = ids.filter((id) => robots[id]?.online).length;
+  const lowBatteryCount = ids.filter((id) => {
+    const robot = robots[id];
+    return robot && robot.battery <= thresholds.batteryWarn;
+  }).length;
+
+  return (
+    <div className="topbar-fleet" title="Fleet telemetry summary">
+      <span className="fleet-chip online" title="Online robots"><span className="dot on" />{onlineCount}/{maxRobots}</span>
+      <span className={`fleet-chip ${lowBatteryCount ? "warn" : "ok"}`} title="Low battery robots">🪫 {lowBatteryCount}/{maxRobots}</span>
+    </div>
+  );
+}
+
 export function TopBar() {
   const { title, subtitle, right } = useHeaderState();
 
@@ -136,6 +156,7 @@ export function TopBar() {
         <GameControllerBar />
       </div>
       <div className="topbar-right">
+        <FleetSummary />
         <RecordingPill />
         {right ? <div className="topbar-slot">{right}</div> : null}
         <GameToggle />
