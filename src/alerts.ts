@@ -7,9 +7,6 @@
 import { getSettings, type Thresholds } from "./settings";
 import type { Alert, RobotSnapshot } from "./types";
 
-// signed, 2-decimal format -> matches Python's f"{value:+.2f}"
-const signed = (n: number): string => `${n >= 0 ? "+" : ""}${n.toFixed(2)}`;
-
 export function evaluateAlerts(s: RobotSnapshot, t: Thresholds = getSettings().thresholds): Alert[] {
   const alerts: Alert[] = [];
 
@@ -20,15 +17,9 @@ export function evaluateAlerts(s: RobotSnapshot, t: Thresholds = getSettings().t
     alerts.push({ level: "warn", message: `Bateria baixa: ${s.battery.toFixed(2)}V` });
   }
 
-  // motor currents (A) — higher |x| is worse
-  [s.current.m1, s.current.m2, s.current.m3, s.current.m4].forEach((c, i) => {
-    const ac = Math.abs(c);
-    if (ac >= t.currentCritical) {
-      alerts.push({ level: "critical", message: `CORRENTE CRÍTICA M${i + 1}: ${signed(c)}A` });
-    } else if (ac >= t.currentWarn) {
-      alerts.push({ level: "warn", message: `Corrente elevada M${i + 1}: ${signed(c)}A` });
-    }
-  });
+  // Motor current is disabled at the parser/UI layer because the firmware /
+  // Raspberry current path is not reliable yet. Do not generate current alerts
+  // until current telemetry is re-enabled end-to-end.
 
   // capacitor / kick charge (%) — higher is worse
   if (s.kickLoad >= t.capacityCritical) {

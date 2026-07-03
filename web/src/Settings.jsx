@@ -18,8 +18,6 @@ const T_FIELDS = [
   ["batteryCritical", "Battery critical (V)"],
   ["capacityWarn", "Capacity warn (%)"],
   ["capacityCritical", "Capacity critical (%)"],
-  ["currentWarn", "Current warn (A)"],
-  ["currentCritical", "Current critical (A)"],
 ];
 const S_FIELDS = [
   ["batteryFull", "Battery full (V)"],

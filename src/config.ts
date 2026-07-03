@@ -51,7 +51,9 @@ export const SCALES = {
   bodySpeedMax: 5, // m/s — vx / vy limit
 } as const;
 
-// alert thresholds — battery: LOWER is worse; capacity & current: HIGHER is worse
+// alert thresholds — battery: LOWER is worse; capacity: HIGHER is worse.
+// currentWarn/currentCritical are kept in persisted settings for compatibility,
+// but current telemetry and current alerts are disabled until the sensor path is reliable.
 export const THRESHOLDS = {
   batteryWarn: 16.0, // V  — at/below -> warn
   batteryCritical: 15.5, // V  — at/below -> critical
