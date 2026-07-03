@@ -79,8 +79,7 @@ message Feedback {
   double current_m3 = 26;
   double current_m4 = 27;
 
-  reserved 28 to 34;
-  uint32 feedback_count = 35;
+  uint32 feedback_count = 28;
 };
 
 message CommandList {
