@@ -59,13 +59,13 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
       </div>
       <div className={`game-robot-vision ${visionOnline ? "on" : "off"}`} title={visionOnline ? "Seen by SSL-Vision" : "Not seen by SSL-Vision"}>👁</div>
       <div className="game-robot-metrics">
-        <div className="game-robot-stat" title="Battery" style={{ color: robot ? batteryColor(robot.battery, thresholds) : undefined }}>
-          {robot && robot.battery <= thresholds.batteryWarn ? "🪫" : "🔋"} {robot ? `${robot.battery.toFixed(1)}V` : "—"}
+        <div className="game-robot-stat battery" title="Battery" style={{ color: robot ? batteryColor(robot.battery, thresholds) : undefined }}>
+          {robot && robot.battery <= thresholds.batteryWarn ? "🪫" : "🔋"} {robot ? `${robot.battery.toFixed(2)}V` : "—"}
         </div>
         <div className={`game-robot-ir ${robot?.irBall ? "on" : "off"}`} title={robot?.irBall ? "IR sees ball" : "IR no ball"}>
           💡
         </div>
-        <div className="game-robot-stat" title="Capacitor charge" style={{ color: robot ? capacityColor(robot.kickLoad, thresholds) : undefined }}>
+        <div className="game-robot-stat capacitor" title="Capacitor charge" style={{ color: robot ? capacityColor(robot.kickLoad, thresholds) : undefined }}>
           ⚡ {robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}
         </div>
         <div className={`game-robot-alert ${critical ? "critical" : alerts ? "warn" : ""}`} title="Alerts">

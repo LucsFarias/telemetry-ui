@@ -1268,6 +1268,8 @@ body {
   padding: 8px 10px 10px;
   min-height: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 .game-robots-head {
   display: flex;
@@ -1292,14 +1294,17 @@ body {
 .game-robots-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  justify-content: space-evenly;
+  gap: 0;
+  flex: 1;
+  min-height: 0;
 }
 .game-robot-mini {
   position: relative;
   display: grid;
-  grid-template-columns: 40px 18px minmax(0, 1fr);
+  grid-template-columns: 38px 15px minmax(0, 1fr);
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 1px 5px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -1326,7 +1331,7 @@ body {
 .game-robot-id {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
   color: var(--muted);
   font-weight: 800;
@@ -1341,7 +1346,7 @@ body {
 .game-robot-metrics {
   grid-column: auto;
   display: grid;
-  grid-template-columns: 47px 18px 36px 28px;
+  grid-template-columns: minmax(64px, 1.35fr) 18px minmax(44px, 0.95fr) minmax(28px, 0.55fr);
   align-items: center;
   gap: 2px;
   min-width: 0;
@@ -1353,6 +1358,10 @@ body {
   white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 800;
+}
+.game-robot-stat.battery,
+.game-robot-stat.capacitor {
+  letter-spacing: -0.02em;
 }
 .game-robot-ir {
   min-width: 0;
