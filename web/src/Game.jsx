@@ -54,10 +54,9 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   return (
     <Link className={`game-robot-mini ${st}`} to={`/robot/${id}`}>
       <div className="game-robot-id">
-        <RobotPattern id={id} size={20} />
+        <RobotPattern id={id} size={18} />
         <span>#{id}</span>
       </div>
-      <div className="game-robot-name" title={label}>{label}</div>
       <div className={`game-robot-vision ${visionOnline ? "on" : "off"}`} title={visionOnline ? "Seen by SSL-Vision" : "Not seen by SSL-Vision"}>👁</div>
       <div className="game-robot-metrics">
         <div className="game-robot-stat" title="Battery" style={{ color: robot ? batteryColor(robot.battery, thresholds) : undefined }}>

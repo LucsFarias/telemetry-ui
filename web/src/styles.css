@@ -1292,15 +1292,15 @@ body {
 .game-robots-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 .game-robot-mini {
   position: relative;
   display: grid;
-  grid-template-columns: 42px minmax(52px, 1fr) 18px auto;
+  grid-template-columns: 40px 18px minmax(0, 1fr);
   align-items: center;
-  gap: 4px;
-  padding: 2px 5px;
+  gap: 3px;
+  padding: 1px 5px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel-2);
@@ -1370,10 +1370,10 @@ body {
   filter: drop-shadow(0 0 4px rgba(255, 236, 140, 0.85));
 }
 .game-robot-vision {
-  justify-self: end;
+  justify-self: center;
   font-size: 13px;
-  opacity: 0.28;
-  filter: grayscale(1);
+  opacity: 0.12;
+  filter: grayscale(1) blur(0.2px);
 }
 .game-robot-vision.on {
   opacity: 1;
