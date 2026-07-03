@@ -1297,10 +1297,10 @@ body {
 .game-robot-mini {
   position: relative;
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) auto;
+  grid-template-columns: 42px minmax(52px, 1fr) 18px auto;
   align-items: center;
-  gap: 5px;
-  padding: 3px 5px;
+  gap: 4px;
+  padding: 2px 5px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel-2);
@@ -1339,11 +1339,11 @@ body {
   font-weight: 700;
 }
 .game-robot-metrics {
-  grid-column: 1 / -1;
+  grid-column: auto;
   display: grid;
-  grid-template-columns: 50px 22px 40px 30px;
+  grid-template-columns: 47px 18px 36px 28px;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 .game-robot-stat {
