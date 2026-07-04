@@ -75,7 +75,7 @@ export class Recorder {
     this.startedAt = Date.now();
     this.baseDurationMs = 0;
     const iso = new Date(this.startedAt).toISOString().replace(/[:.]/g, "-");
-    const safeName = (name || "session").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 40);
+    const safeName = safeLogName(name);
     this.id = `${iso}_${safeName}`;
     this.name = name || "session";
     this.filePath = path.join(LOGS_DIR, `${this.id}.rlog`);
@@ -262,6 +262,29 @@ export function logPath(id: string): string | null {
   if (safe !== id) return null;
   const p = path.join(LOGS_DIR, `${id}.rlog`);
   return fs.existsSync(p) ? p : null;
+}
+
+export function safeLogName(name?: string): string {
+  return (name || "session").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 40) || "session";
+}
+
+export function renameLog(id: string, name?: string): LogFileInfo {
+  const p = logPath(id);
+  if (!p) throw new Error("log not found");
+
+  const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
+  const prefix = m ? m[1] : id;
+  const nextId = `${prefix}_${safeLogName(name)}`;
+  const nextPath = path.join(LOGS_DIR, `${nextId}.rlog`);
+
+  if (nextPath !== p) {
+    if (fs.existsSync(nextPath)) throw new Error("log name already exists");
+    fs.renameSync(p, nextPath);
+  }
+
+  const updated = listLogs().find((f) => f.id === nextId);
+  if (!updated) throw new Error("renamed log not found");
+  return updated;
 }
 
 export function deleteLog(id: string): boolean {

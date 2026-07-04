@@ -2973,6 +2973,29 @@ body {
   font-weight: 700;
   color: var(--text);
 }
+.log-name-edit {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+.log-name-edit:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.log-rename-input {
+  width: min(260px, 100%);
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+}
 
 /* replay playback bar (below TopBar when a replay is loaded) */
 .replay-bar {

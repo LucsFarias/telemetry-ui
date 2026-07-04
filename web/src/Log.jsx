@@ -41,6 +41,8 @@ export default function Log() {
   const { recording, gameOn, gc } = useTelemetry();
   const [list, setList] = useState([]);
   const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [editingName, setEditingName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -91,6 +93,35 @@ export default function Log() {
     } catch (e) {
       setError(`delete failed: ${e.message}`);
     }
+  };
+  const startRename = (file) => {
+    setEditingId(file.id);
+    setEditingName(file.name || "");
+    setError("");
+  };
+  const cancelRename = () => {
+    setEditingId(null);
+    setEditingName("");
+  };
+  const saveRename = async (id) => {
+    const nextName = editingName.trim();
+    if (!nextName) { setError("name is required"); return; }
+    setBusy(true); setError("");
+    try {
+      const r = await fetch(`/api/log/rename/${encodeURIComponent(id)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: nextName }),
+      });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || `rename failed (${r.status})`);
+      }
+      cancelRename();
+      await refresh();
+    } catch (e) {
+      setError(`rename failed: ${e.message}`);
+    } finally { setBusy(false); }
   };
   const replayNow = async (id, name) => {
     setError("");
@@ -165,7 +196,24 @@ export default function Log() {
             <tbody>
               {list.map((f) => (
                 <tr key={f.id}>
-                  <td className="log-name" title={f.id}>{f.name}</td>
+                  <td className="log-name" title={f.id}>
+                    {editingId === f.id ? (
+                      <input
+                        className="log-rename-input"
+                        value={editingName}
+                        autoFocus
+                        onChange={(e) => setEditingName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") saveRename(f.id);
+                          if (e.key === "Escape") cancelRename();
+                        }}
+                      />
+                    ) : (
+                      <button className="log-name-edit" onClick={() => startRename(f)} title="Rename recording">
+                        {f.name}
+                      </button>
+                    )}
+                  </td>
                   <td>{fmtWhen(f.createdAt)}</td>
                   <td className="num">{fmtDuration(f.durationMs)}</td>
                   <td className="num">{fmtBytes(f.bytes)}</td>
@@ -182,14 +230,23 @@ export default function Log() {
                     </span>
                   </td>
                   <td className="actions">
-                    <button
-                      className="btn small primary"
-                      onClick={() => replayNow(f.id, f.name)}
-                      disabled={gameOn}
-                      title={gameOn ? "Locked while the game is on" : "Replay this recording"}
-                    >▶ Replay</button>
-                    <a className="btn small" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
-                    <button className="btn small danger" onClick={() => del(f.id)}>Delete</button>
+                    {editingId === f.id ? (
+                      <>
+                        <button className="btn small primary" onClick={() => saveRename(f.id)} disabled={busy}>Save</button>
+                        <button className="btn small" onClick={cancelRename} disabled={busy}>Cancel</button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          className="btn small primary"
+                          onClick={() => replayNow(f.id, f.name)}
+                          disabled={gameOn}
+                          title={gameOn ? "Locked while the game is on" : "Replay this recording"}
+                        >▶ Replay</button>
+                        <a className="btn small" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
+                        <button className="btn small danger" onClick={() => del(f.id)}>Delete</button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}

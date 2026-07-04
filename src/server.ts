@@ -17,7 +17,7 @@ import { getSettings } from "./settings";
 import { Collector } from "./collector";
 import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
-import { listLogs, logPath, deleteLog } from "./recorder";
+import { listLogs, logPath, deleteLog, renameLog } from "./recorder";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
@@ -267,6 +267,22 @@ async function main(): Promise<void> {
         ...CORS,
       });
       fs.createReadStream(p).pipe(res);
+      return;
+    }
+
+    if (url.startsWith("/api/log/rename/") && req.method === "POST") {
+      try {
+        const id = url.slice("/api/log/rename/".length);
+        const active = collector.record.status();
+        if (active.recording && active.id === id) {
+          sendJson(res, { error: "cannot rename active recording" }, 409);
+          return;
+        }
+        const body = (await readJsonBody(req)) as { name?: string };
+        sendJson(res, renameLog(id, body?.name));
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 400);
+      }
       return;
     }
 
