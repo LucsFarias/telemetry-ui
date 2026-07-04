@@ -254,12 +254,15 @@ export function listLogs(): LogFileInfo[] {
     if (!fs.existsSync(LOGS_DIR)) return [];
     const entries = fs.readdirSync(LOGS_DIR);
     const trimmedEntries = fs.existsSync(TRIMMED_LOGS_DIR) ? fs.readdirSync(TRIMMED_LOGS_DIR) : [];
+    const backupEntries = fs.existsSync(BACKUP_LOGS_DIR) ? fs.readdirSync(BACKUP_LOGS_DIR) : [];
+    const sslEntries = fs.existsSync(SSL_LOGTOOLS_DIR) ? fs.readdirSync(SSL_LOGTOOLS_DIR) : [];
     const rootIds = new Set(entries.filter((f) => f.endsWith(".rlog")).map((f) => f.replace(/\.rlog$/, "")));
     const trimmedIds = new Set(trimmedEntries.filter((f) => f.endsWith(".rlog")).map((f) => f.replace(/\.rlog$/, "")));
-    const hiddenOriginalIds = new Set<string>();
-    for (const id of rootIds) {
-      const originalId = legacyTrimmedOriginalId(id);
-      if (originalId && rootIds.has(originalId)) hiddenOriginalIds.add(originalId);
+    const backupIds = new Set(backupEntries.filter((f) => f.endsWith(".rlog")).map((f) => f.replace(/\.rlog$/, "")));
+    const sslIds = new Set(sslEntries.filter((f) => f.endsWith(".log.gz")).map((f) => f.replace(/\.log\.gz$/, "")));
+    const canonicalIds = new Set<string>();
+    for (const ids of [rootIds, trimmedIds, backupIds, sslIds]) {
+      for (const id of ids) canonicalIds.add(legacyTrimmedOriginalId(id) ?? id);
     }
     const out: LogFileInfo[] = [];
     const startedAtFromId = (id: string): number | null => {
@@ -272,52 +275,53 @@ export function listLogs(): LogFileInfo[] {
       const parsed = Date.parse(iso);
       return Number.isFinite(parsed) ? parsed : null;
     };
-    const addEntry = (id: string, p: string) => {
+    const addEntry = (id: string) => {
+      const legacyTrimmedId = [...rootIds].find((rootId) => legacyTrimmedOriginalId(rootId) === id);
+      const p =
+        fs.existsSync(trimmedLogPath(id)) ? trimmedLogPath(id) :
+        fs.existsSync(rootLogPath(legacyTrimmedId ?? id)) ? rootLogPath(legacyTrimmedId ?? id) :
+        fs.existsSync(rootLogPath(id)) ? rootLogPath(id) :
+        fs.existsSync(backupLogPath(id)) ? backupLogPath(id) :
+        null;
+      if (!p) return;
+
       const st = fs.statSync(p);
-      const legacyOriginalId = legacyTrimmedOriginalId(id);
+      const legacyOriginalId = legacyTrimmedOriginalId(legacyTrimmedId ?? id);
+      const canonicalId = legacyOriginalId ?? id;
       const legacyOriginalPath = legacyOriginalId ? rootLogPath(legacyOriginalId) : null;
       const hasLegacyOriginal = !!legacyOriginalPath && fs.existsSync(legacyOriginalPath);
-      const backupPath = backupLogPath(legacyOriginalId ?? id);
+      const backupPath = backupLogPath(canonicalId);
       const originalPath = fs.existsSync(backupPath)
         ? backupPath
         : hasLegacyOriginal
           ? legacyOriginalPath
           : p;
       const originalStat = fs.statSync(originalPath);
-      const sslPath = sslLogPath(legacyOriginalId ?? id);
-      const hasBackup = fs.existsSync(backupPath) || hasLegacyOriginal;
+      const sslPath = sslLogPath(canonicalId);
+      const isCurrentBackup = p === backupPath && !fs.existsSync(rootLogPath(canonicalId)) && !fs.existsSync(trimmedLogPath(canonicalId));
+      const hasBackup = !isCurrentBackup && (fs.existsSync(backupPath) || hasLegacyOriginal);
       const backupBytes = fs.existsSync(backupPath)
         ? fs.statSync(backupPath).size
         : hasLegacyOriginal
           ? fs.statSync(legacyOriginalPath).size
           : undefined;
       const hasSslLog = fs.existsSync(sslPath);
-      const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
-      let name = m ? m[2] : id;
+      const m = canonicalId.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
+      let name = m ? m[2] : canonicalId;
       if (hasLegacyOriginal) name = name.replace(/_trimmed(?:_\d+)?$/, "");
       out.push({
-        id,
+        id: canonicalId,
         name,
         path: p,
         bytes: st.size,
-        createdAt: startedAtFromId(legacyOriginalId ?? id) ?? originalStat.mtime.getTime(),
+        createdAt: startedAtFromId(canonicalId) ?? originalStat.mtime.getTime(),
         hasBackup,
-        backupBytes,
+        backupBytes: hasBackup ? backupBytes : undefined,
         hasSslLog,
         sslLogBytes: hasSslLog ? fs.statSync(sslPath).size : undefined,
       });
     };
-    for (const f of trimmedEntries) {
-      if (!f.endsWith(".rlog")) continue;
-      const id = f.replace(/\.rlog$/, "");
-      addEntry(id, trimmedLogPath(id));
-    }
-    for (const f of entries) {
-      if (!f.endsWith(".rlog")) continue;
-      const id = f.replace(/\.rlog$/, "");
-      if (trimmedIds.has(id) || hiddenOriginalIds.has(id)) continue;
-      addEntry(id, rootLogPath(id));
-    }
+    for (const id of canonicalIds) addEntry(id);
     out.sort((a, b) => b.createdAt - a.createdAt);
     return out;
   } catch (e) {
@@ -332,7 +336,9 @@ export function logPath(id: string): string | null {
   const trimmed = trimmedLogPath(id);
   if (fs.existsSync(trimmed)) return trimmed;
   const p = rootLogPath(id);
-  return fs.existsSync(p) ? p : null;
+  if (fs.existsSync(p)) return p;
+  const backup = backupLogPath(id);
+  return fs.existsSync(backup) ? backup : null;
 }
 
 function rootLogPath(id: string): string {

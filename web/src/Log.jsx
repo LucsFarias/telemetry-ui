@@ -309,7 +309,7 @@ export default function Log() {
                           <button className="btn small log-action-btn" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
                         )}
                         {f.hasSslLog ? (
-                          <a className="btn small log-action-btn" href={`/api/log/download-ssl/${encodeURIComponent(f.id)}`} title={`Download SSL LogPlayer file${f.sslLogBytes ? ` (${fmtBytes(f.sslLogBytes)})` : ""}`}>SSL log</a>
+                          <a className="btn small subtle log-action-btn" href={`/api/log/download-ssl/${encodeURIComponent(f.id)}`} title={`Download SSL LogPlayer file${f.sslLogBytes ? ` (${fmtBytes(f.sslLogBytes)})` : ""}`}>SSL log</a>
                         ) : (
                           <button className="btn small log-action-btn" onClick={() => exportSsl(f.id)} disabled={busy}>Export SSL</button>
                         )}
