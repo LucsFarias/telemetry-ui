@@ -2908,6 +2908,16 @@ body {
   color: var(--muted);
   text-transform: uppercase;
 }
+.log-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.log-section-head h2 {
+  margin: 0;
+}
 .log-count {
   color: var(--muted);
   font-size: 12px;
@@ -3013,7 +3023,16 @@ body {
   width: 1%;
   white-space: nowrap;
 }
-.log-table td.actions .btn { margin-left: 6px; }
+.log-table td.actions .btn {
+  margin-left: 6px;
+}
+.log-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  text-align: center;
+}
 .log-name {
   font-weight: 700;
   color: var(--text);

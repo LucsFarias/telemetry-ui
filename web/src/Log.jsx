@@ -152,6 +152,18 @@ export default function Log() {
       setError(`restore failed: ${e.message}`);
     } finally { setBusy(false); }
   };
+  const openFolder = async () => {
+    setError("");
+    try {
+      const r = await fetch("/api/log/open-folder", { method: "POST" });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || `open failed (${r.status})`);
+      }
+    } catch (e) {
+      setError(`open folder failed: ${e.message}`);
+    }
+  };
   const replayNow = async (id, name) => {
     setError("");
     if (gameOn) { setError("cannot replay while the game is on"); return; }
@@ -207,7 +219,10 @@ export default function Log() {
       </section>
 
       <section className="log-card">
-        <h2>Past recordings <span className="log-count">({list.length})</span></h2>
+        <div className="log-section-head">
+          <h2>Past recordings <span className="log-count">({list.length})</span></h2>
+          <button className="btn small subtle" onClick={openFolder} type="button">Open logs folder</button>
+        </div>
         {list.length === 0 ? (
           <div className="log-empty">No recordings yet.</div>
         ) : (
@@ -269,18 +284,18 @@ export default function Log() {
                     ) : (
                       <>
                         <button
-                          className="btn small primary"
+                          className="btn small primary log-action-btn"
                           onClick={() => replayNow(f.id, f.name)}
                           disabled={gameOn}
                           title={gameOn ? "Locked while the game is on" : "Replay this recording"}
                         >▶ Replay</button>
-                        <a className="btn small" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
+                        <a className="btn small log-action-btn" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
                         {f.hasBackup ? (
-                          <button className="btn small" onClick={() => restoreBackup(f.id)} disabled={busy} title={`Restore backup${f.backupBytes ? ` (${fmtBytes(f.backupBytes)})` : ""}`}>Recover</button>
+                          <button className="btn small log-action-btn" onClick={() => restoreBackup(f.id)} disabled={busy} title={`Restore backup${f.backupBytes ? ` (${fmtBytes(f.backupBytes)})` : ""}`}>Recover</button>
                         ) : (
-                          <button className="btn small" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
+                          <button className="btn small log-action-btn" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
                         )}
-                        <button className="btn small danger" onClick={() => del(f.id)}>Delete</button>
+                        <button className="btn small danger log-action-btn" onClick={() => del(f.id)}>Delete</button>
                       </>
                     )}
                   </td>

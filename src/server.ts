@@ -11,13 +11,14 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { PUSH_HZ } from "./config";
 import { getSettings } from "./settings";
 import { Collector } from "./collector";
 import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
-import { listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup } from "./recorder";
+import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup } from "./recorder";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
@@ -254,6 +255,19 @@ async function main(): Promise<void> {
 
     if (url === "/api/log/list") {
       sendJson(res, listLogs());
+      return;
+    }
+
+    if (url === "/api/log/open-folder" && req.method === "POST") {
+      const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+      try {
+        fs.mkdirSync(LOGS_DIR, { recursive: true });
+        const child = spawn(cmd, [LOGS_DIR], { detached: true, stdio: "ignore" });
+        child.unref();
+        sendJson(res, { ok: true, path: LOGS_DIR });
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 500);
+      }
       return;
     }
 
