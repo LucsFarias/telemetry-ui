@@ -410,7 +410,10 @@ export function trimLogToGameProgress(id: string): LogFileInfo {
   let inFd = -1;
   let outFd = -1;
   try {
-    if (!fs.existsSync(backupPath)) fs.copyFileSync(p, backupPath);
+    if (!fs.existsSync(backupPath)) {
+      fs.copyFileSync(p, backupPath);
+      fs.utimesSync(backupPath, st.atime, st.mtime);
+    }
 
     inFd = fs.openSync(p, "r");
     outFd = fs.openSync(tempPath, "w");
@@ -463,6 +466,7 @@ export function trimLogToGameProgress(id: string): LogFileInfo {
   }
 
   fs.renameSync(tempPath, p);
+  fs.utimesSync(p, st.atime, st.mtime);
 
   const updated = listLogs().find((f) => f.id === id);
   if (!updated) throw new Error("trimmed log not found");
@@ -478,8 +482,10 @@ export function restoreLogBackup(id: string): LogFileInfo {
 
   let restoredId = id;
   if (fs.existsSync(backupPath)) {
+    const backupStat = fs.statSync(backupPath);
     fs.unlinkSync(p);
     fs.renameSync(backupPath, p);
+    fs.utimesSync(p, backupStat.atime, backupStat.mtime);
   } else if (legacyOriginalId && legacyOriginalPath && fs.existsSync(legacyOriginalPath)) {
     // Older trim implementation created a second *_trimmed.rlog next to the
     // original. Recover by deleting that trimmed copy so the original is shown.
