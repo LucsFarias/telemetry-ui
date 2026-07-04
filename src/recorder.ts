@@ -316,7 +316,7 @@ export function listLogs(): LogFileInfo[] {
         name,
         path: p,
         bytes: st.size,
-        createdAt: hasBackup ? (startedAtFromId(canonicalId) ?? originalStat.mtime.getTime()) : fileStartedAt(st),
+        createdAt: startedAtFromId(canonicalId) ?? (hasBackup ? originalStat.mtime.getTime() : fileStartedAt(st)),
         hasBackup,
         backupBytes: hasBackup ? backupBytes : undefined,
         hasSslLog,
