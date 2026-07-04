@@ -111,7 +111,7 @@ export function serializeState(
   replay: ReplayStatus | null,
 ): StateJson {
   const settings = getSettings();
-  const detectedTeam = gc.online ? detectRobocinTeam(gc) : null;
+  const detectedTeam = detectRobocinTeam(gc);
   if (detectedTeam && detectedTeam !== settings.team) {
     updateSettings({ team: detectedTeam, teamMode: "auto" });
   }
