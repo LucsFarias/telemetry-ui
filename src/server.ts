@@ -18,7 +18,7 @@ import { getSettings } from "./settings";
 import { Collector } from "./collector";
 import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
-import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup } from "./recorder";
+import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath } from "./recorder";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
@@ -284,6 +284,19 @@ async function main(): Promise<void> {
       return;
     }
 
+    if (url.startsWith("/api/log/download-ssl/")) {
+      const id = url.slice("/api/log/download-ssl/".length);
+      const p = exportedSslLogPath(id);
+      if (!p) { sendJson(res, { error: "not found" }, 404); return; }
+      res.writeHead(200, {
+        "Content-Type": "application/gzip",
+        "Content-Disposition": `attachment; filename="${id}.log.gz"`,
+        ...CORS,
+      });
+      fs.createReadStream(p).pipe(res);
+      return;
+    }
+
     if (url.startsWith("/api/log/rename/") && req.method === "POST") {
       try {
         const id = url.slice("/api/log/rename/".length);
@@ -324,6 +337,21 @@ async function main(): Promise<void> {
           return;
         }
         sendJson(res, restoreLogBackup(id));
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 400);
+      }
+      return;
+    }
+
+    if (url.startsWith("/api/log/export-ssl/") && req.method === "POST") {
+      try {
+        const id = url.slice("/api/log/export-ssl/".length);
+        const active = collector.record.status();
+        if (active.recording && active.id === id) {
+          sendJson(res, { error: "cannot export active recording" }, 409);
+          return;
+        }
+        sendJson(res, await exportLogForSslLogTools(id));
       } catch (e) {
         sendJson(res, { error: (e as Error).message }, 400);
       }

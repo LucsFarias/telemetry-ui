@@ -152,6 +152,19 @@ export default function Log() {
       setError(`restore failed: ${e.message}`);
     } finally { setBusy(false); }
   };
+  const exportSsl = async (id) => {
+    setBusy(true); setError("");
+    try {
+      const r = await fetch(`/api/log/export-ssl/${encodeURIComponent(id)}`, { method: "POST" });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || `export failed (${r.status})`);
+      }
+      await refresh();
+    } catch (e) {
+      setError(`export failed: ${e.message}`);
+    } finally { setBusy(false); }
+  };
   const openFolder = async () => {
     setError("");
     try {
@@ -294,6 +307,11 @@ export default function Log() {
                           <button className="btn small log-action-btn" onClick={() => restoreBackup(f.id)} disabled={busy} title={`Restore backup${f.backupBytes ? ` (${fmtBytes(f.backupBytes)})` : ""}`}>Recover</button>
                         ) : (
                           <button className="btn small log-action-btn" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
+                        )}
+                        {f.hasSslLog ? (
+                          <a className="btn small log-action-btn" href={`/api/log/download-ssl/${encodeURIComponent(f.id)}`} title={`Download SSL LogPlayer file${f.sslLogBytes ? ` (${fmtBytes(f.sslLogBytes)})` : ""}`}>SSL log</a>
+                        ) : (
+                          <button className="btn small log-action-btn" onClick={() => exportSsl(f.id)} disabled={busy}>Export SSL</button>
                         )}
                         <button className="btn small danger log-action-btn" onClick={() => del(f.id)}>Delete</button>
                       </>

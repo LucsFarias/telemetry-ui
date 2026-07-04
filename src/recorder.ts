@@ -1,7 +1,7 @@
 /**
  * recorder.ts
- * Writes an ssl-go-tools compatible log file that mixes SSL vision + referee
- * packets with our custom robot Feedback stream. Sourced by Collector taps
+ * Writes a telemetry-ui recording that mixes SSL vision + referee packets with
+ * our custom robot Feedback stream. Sourced by Collector taps
  * so every packet we ingest also gets appended to the current file (when a
  * recording is running).
  *
@@ -15,26 +15,31 @@
  *   Record (repeated):
  *     int64     timestamp_ns (unix nanoseconds when the packet was seen)
  *     int32     type
- *                 1 = SSL vision (SSL_WrapperPacket)
- *                 2 = SSL referee (Referee)
+ *                 1 = SSL vision (SSL_WrapperPacket)  ← local .rlog type
+ *                 2 = SSL referee (Referee)           ← local .rlog type
  *                 4 = robot Feedback  ← telemetry-ui extension; ssl-go-tools
- *                                       will skip this record type
+ *                                       does not understand this type
  *     int32     message_size
  *     byte[]    payload (opaque protobuf bytes)
  *
  * Recordings live in `logs/`, one file per session named
- * `<start-iso>_<name>.rlog`. Files rotate on stop().
+ * `<start-iso>_<name>.rlog`. Use exportLogForSslLogTools() to generate a
+ * LogPlayer-compatible `.log.gz` with official message types and no feedback.
  */
 
 import fs from "node:fs";
 import path from "node:path";
+import { once } from "node:events";
+import type { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { createGzip } from "node:zlib";
 import { loadRefereeType } from "./gcProto";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const LOGS_DIR = path.resolve(here, "../logs");
 export const TRIMMED_LOGS_DIR = path.join(LOGS_DIR, "trimmed");
 export const BACKUP_LOGS_DIR = path.join(LOGS_DIR, "backups");
+export const SSL_LOGTOOLS_DIR = path.join(LOGS_DIR, "ssl-logtools");
 
 export const REC_TYPE = {
   vision: 1,
@@ -42,6 +47,11 @@ export const REC_TYPE = {
   feedback: 4,
 } as const;
 export type RecType = (typeof REC_TYPE)[keyof typeof REC_TYPE];
+
+const SSL_LOGTOOLS_TYPE = {
+  referee: 3,
+  vision2014: 4,
+} as const;
 
 const HEADER_MAGIC = Buffer.from("SSL_LOG_FILE", "utf8"); // 12 bytes
 const HEADER_VERSION = 1;
@@ -189,6 +199,8 @@ export interface LogFileInfo {
   createdAt: number; // unix ms
   hasBackup: boolean;
   backupBytes?: number;
+  hasSslLog: boolean;
+  sslLogBytes?: number;
   durationMs?: number;
   packets?: LogPackets;
 }
@@ -256,12 +268,14 @@ export function listLogs(): LogFileInfo[] {
       const legacyOriginalPath = legacyOriginalId ? rootLogPath(legacyOriginalId) : null;
       const hasLegacyOriginal = !!legacyOriginalPath && fs.existsSync(legacyOriginalPath);
       const backupPath = backupLogPath(legacyOriginalId ?? id);
+      const sslPath = sslLogPath(legacyOriginalId ?? id);
       const hasBackup = fs.existsSync(backupPath) || hasLegacyOriginal;
       const backupBytes = fs.existsSync(backupPath)
         ? fs.statSync(backupPath).size
         : hasLegacyOriginal
           ? fs.statSync(legacyOriginalPath).size
           : undefined;
+      const hasSslLog = fs.existsSync(sslPath);
       const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
       let name = m ? m[2] : id;
       if (hasLegacyOriginal) name = name.replace(/_trimmed(?:_\d+)?$/, "");
@@ -273,6 +287,8 @@ export function listLogs(): LogFileInfo[] {
         createdAt: st.mtime.getTime(),
         hasBackup,
         backupBytes,
+        hasSslLog,
+        sslLogBytes: hasSslLog ? fs.statSync(sslPath).size : undefined,
       });
     };
     for (const f of trimmedEntries) {
@@ -315,6 +331,17 @@ function backupLogPath(id: string): string {
   return path.join(BACKUP_LOGS_DIR, `${id}.rlog`);
 }
 
+function sslLogPath(id: string): string {
+  return path.join(SSL_LOGTOOLS_DIR, `${id}.log.gz`);
+}
+
+export function exportedSslLogPath(id: string): string | null {
+  const safe = id.replace(/[^A-Za-z0-9_.-]/g, "");
+  if (safe !== id) return null;
+  const p = sslLogPath(id);
+  return fs.existsSync(p) ? p : null;
+}
+
 function oldInlineBackupPathForLogPath(p: string): string {
   return `${p}.backup`;
 }
@@ -322,6 +349,10 @@ function oldInlineBackupPathForLogPath(p: string): string {
 function ensureTrimDirs(): void {
   fs.mkdirSync(TRIMMED_LOGS_DIR, { recursive: true });
   fs.mkdirSync(BACKUP_LOGS_DIR, { recursive: true });
+}
+
+function ensureSslLogToolsDir(): void {
+  fs.mkdirSync(SSL_LOGTOOLS_DIR, { recursive: true });
 }
 
 function legacyTrimmedOriginalId(id: string): string | null {
@@ -348,6 +379,7 @@ export function renameLog(id: string, name?: string): LogFileInfo {
     { from: rootLogPath(id), to: rootLogPath(nextId) },
     { from: trimmedLogPath(id), to: trimmedLogPath(nextId) },
     { from: backupLogPath(id), to: backupLogPath(nextId) },
+    { from: sslLogPath(id), to: sslLogPath(nextId) },
     { from: oldInlineBackupPathForLogPath(rootLogPath(id)), to: backupLogPath(nextId) },
   ];
   if (legacyOriginalId) {
@@ -528,23 +560,25 @@ export function trimLogToGameProgress(id: string): LogFileInfo {
 export function restoreLogBackup(id: string): LogFileInfo {
   const p = logPath(id);
   if (!p) throw new Error("log not found");
-  const backupPath = backupLogPath(id);
-  const oldInlineBackupPath = oldInlineBackupPathForLogPath(rootLogPath(id));
   const legacyOriginalId = legacyTrimmedOriginalId(id);
+  const canonicalId = legacyOriginalId ?? id;
+  const backupPath = backupLogPath(canonicalId);
+  const oldInlineBackupPath = oldInlineBackupPathForLogPath(rootLogPath(canonicalId));
   const legacyOriginalPath = legacyOriginalId ? rootLogPath(legacyOriginalId) : null;
 
-  let restoredId = id;
+  let restoredId = canonicalId;
   if (fs.existsSync(backupPath)) {
     const backupStat = fs.statSync(backupPath);
     try { fs.unlinkSync(trimmedLogPath(id)); } catch { /* ignore */ }
-    try { fs.unlinkSync(rootLogPath(id)); } catch { /* ignore */ }
-    fs.renameSync(backupPath, rootLogPath(id));
-    fs.utimesSync(rootLogPath(id), backupStat.atime, backupStat.mtime);
+    try { fs.unlinkSync(trimmedLogPath(canonicalId)); } catch { /* ignore */ }
+    try { fs.unlinkSync(rootLogPath(canonicalId)); } catch { /* ignore */ }
+    fs.renameSync(backupPath, rootLogPath(canonicalId));
+    fs.utimesSync(rootLogPath(canonicalId), backupStat.atime, backupStat.mtime);
   } else if (fs.existsSync(oldInlineBackupPath)) {
     const backupStat = fs.statSync(oldInlineBackupPath);
     try { fs.unlinkSync(p); } catch { /* ignore */ }
-    fs.renameSync(oldInlineBackupPath, rootLogPath(id));
-    fs.utimesSync(rootLogPath(id), backupStat.atime, backupStat.mtime);
+    fs.renameSync(oldInlineBackupPath, rootLogPath(canonicalId));
+    fs.utimesSync(rootLogPath(canonicalId), backupStat.atime, backupStat.mtime);
   } else if (legacyOriginalId && legacyOriginalPath && fs.existsSync(legacyOriginalPath)) {
     // Older trim implementation created a second *_trimmed.rlog next to the
     // original. Recover by deleting that trimmed copy so the original is shown.
@@ -559,6 +593,83 @@ export function restoreLogBackup(id: string): LogFileInfo {
   return updated;
 }
 
+async function writeAll(stream: Writable, chunk: Buffer): Promise<void> {
+  if (!stream.write(chunk)) await once(stream, "drain");
+}
+
+export async function exportLogForSslLogTools(id: string): Promise<LogFileInfo> {
+  const p = logPath(id);
+  if (!p) throw new Error("log not found");
+  const st = fs.statSync(p);
+  ensureSslLogToolsDir();
+
+  const outPath = sslLogPath(id);
+  const tempPath = `${outPath}.tmp-${process.pid}-${Date.now()}`;
+  let fd = -1;
+  const gzip = createGzip();
+  const out = fs.createWriteStream(tempPath);
+  const done = new Promise<void>((resolve, reject) => {
+    gzip.on("error", reject);
+    out.on("error", reject);
+    out.on("finish", resolve);
+  });
+  gzip.pipe(out);
+
+  try {
+    fd = fs.openSync(p, "r");
+    if (!readLogHeader(fd)) throw new Error("not an SSL log file");
+
+    const fileHeader = Buffer.alloc(16);
+    HEADER_MAGIC.copy(fileHeader, 0);
+    fileHeader.writeInt32BE(HEADER_VERSION, 12);
+    await writeAll(gzip, fileHeader);
+
+    let off = 16;
+    const recHead = Buffer.alloc(16);
+    while (off + 16 <= st.size) {
+      const n = fs.readSync(fd, recHead, 0, 16, off);
+      if (n < 16) break;
+      const ts = recHead.readBigInt64BE(0);
+      const type = recHead.readInt32BE(8);
+      const size = recHead.readInt32BE(12);
+      const payloadOff = off + 16;
+      if (size < 0 || payloadOff + size > st.size) break;
+
+      const exportType =
+        type === REC_TYPE.vision ? SSL_LOGTOOLS_TYPE.vision2014 :
+        type === REC_TYPE.referee ? SSL_LOGTOOLS_TYPE.referee :
+        null;
+      if (exportType !== null) {
+        const payload = Buffer.alloc(size);
+        fs.readSync(fd, payload, 0, size, payloadOff);
+        const newHead = Buffer.alloc(16);
+        newHead.writeBigInt64BE(ts, 0);
+        newHead.writeInt32BE(exportType, 8);
+        newHead.writeInt32BE(size, 12);
+        await writeAll(gzip, newHead);
+        await writeAll(gzip, payload);
+      }
+
+      off = payloadOff + size;
+    }
+
+    gzip.end();
+    await done;
+    fs.renameSync(tempPath, outPath);
+    fs.utimesSync(outPath, st.atime, st.mtime);
+  } catch (e) {
+    gzip.destroy();
+    try { fs.unlinkSync(tempPath); } catch { /* ignore */ }
+    throw e;
+  } finally {
+    if (fd !== -1) { try { fs.closeSync(fd); } catch { /* ignore */ } }
+  }
+
+  const updated = listLogs().find((f) => f.id === id);
+  if (!updated) throw new Error("exported log not found");
+  return updated;
+}
+
 export function deleteLog(id: string): boolean {
   const p = logPath(id);
   if (!p) return false;
@@ -566,10 +677,14 @@ export function deleteLog(id: string): boolean {
     try { fs.unlinkSync(rootLogPath(id)); } catch { /* ignore */ }
     try { fs.unlinkSync(trimmedLogPath(id)); } catch { /* ignore */ }
     try { fs.unlinkSync(backupLogPath(id)); } catch { /* ignore */ }
+    try { fs.unlinkSync(sslLogPath(id)); } catch { /* ignore */ }
     try { fs.unlinkSync(oldInlineBackupPathForLogPath(rootLogPath(id))); } catch { /* ignore */ }
     const legacyOriginalId = legacyTrimmedOriginalId(id);
     if (legacyOriginalId) {
       try { fs.unlinkSync(rootLogPath(legacyOriginalId)); } catch { /* ignore */ }
+      try { fs.unlinkSync(trimmedLogPath(legacyOriginalId)); } catch { /* ignore */ }
+      try { fs.unlinkSync(backupLogPath(legacyOriginalId)); } catch { /* ignore */ }
+      try { fs.unlinkSync(sslLogPath(legacyOriginalId)); } catch { /* ignore */ }
     }
     return true;
   } catch {
