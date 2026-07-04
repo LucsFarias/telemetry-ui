@@ -177,8 +177,8 @@ export interface LogFileInfo {
   path: string;
   bytes: number;
   createdAt: number; // unix ms
-  durationMs: number;
-  packets: { vision: number; referee: number; feedback: number; other: number };
+  durationMs?: number;
+  packets?: { vision: number; referee: number; feedback: number; other: number };
 }
 
 /**
@@ -238,15 +238,12 @@ export function listLogs(): LogFileInfo[] {
       // pull name back out (part after the timestamp we wrote at start)
       const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
       const name = m ? m[2] : id;
-      const meta = scanLogMeta(p, st.size);
       out.push({
         id,
         name,
         path: p,
         bytes: st.size,
         createdAt: st.birthtime ? st.birthtime.getTime() : st.mtime.getTime(),
-        durationMs: meta.durationMs,
-        packets: meta.packets,
       });
     }
     out.sort((a, b) => b.createdAt - a.createdAt);
