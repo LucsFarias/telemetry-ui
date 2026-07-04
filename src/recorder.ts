@@ -262,12 +262,28 @@ export function listLogs(): LogFileInfo[] {
       if (originalId && rootIds.has(originalId)) hiddenOriginalIds.add(originalId);
     }
     const out: LogFileInfo[] = [];
+    const startedAtFromId = (id: string): number | null => {
+      const m = id.match(/^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})(?:-(\d+))?Z_/);
+      if (!m) return null;
+      const [, date, hh, mm, ss, ms] = m;
+      const iso = ms
+        ? `${date}T${hh}:${mm}:${ss}.${ms.padEnd(3, "0").slice(0, 3)}Z`
+        : `${date}T${hh}:${mm}:${ss}Z`;
+      const parsed = Date.parse(iso);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
     const addEntry = (id: string, p: string) => {
       const st = fs.statSync(p);
       const legacyOriginalId = legacyTrimmedOriginalId(id);
       const legacyOriginalPath = legacyOriginalId ? rootLogPath(legacyOriginalId) : null;
       const hasLegacyOriginal = !!legacyOriginalPath && fs.existsSync(legacyOriginalPath);
       const backupPath = backupLogPath(legacyOriginalId ?? id);
+      const originalPath = fs.existsSync(backupPath)
+        ? backupPath
+        : hasLegacyOriginal
+          ? legacyOriginalPath
+          : p;
+      const originalStat = fs.statSync(originalPath);
       const sslPath = sslLogPath(legacyOriginalId ?? id);
       const hasBackup = fs.existsSync(backupPath) || hasLegacyOriginal;
       const backupBytes = fs.existsSync(backupPath)
@@ -284,7 +300,7 @@ export function listLogs(): LogFileInfo[] {
         name,
         path: p,
         bytes: st.size,
-        createdAt: st.mtime.getTime(),
+        createdAt: startedAtFromId(legacyOriginalId ?? id) ?? originalStat.mtime.getTime(),
         hasBackup,
         backupBytes,
         hasSslLog,
