@@ -64,20 +64,32 @@ protocols itself and writes/reads the standard SSL log format.
 
 ## Run it
 
-### One command (production single-process) — recommended
-Builds the React app and serves everything from the Node server on **one port**:
+### First-time setup / rebuild
+Install dependencies and build the React app when you have internet:
 ```bash
 cd telemetry-ui
 npm install
-npm start            # builds web/ then serves UI + API on http://localhost:8080
+npm run install:web
+npm run build:web
+```
+
+### Offline/local-network serve — recommended for games
+Serves the already-built UI + API on **one port** without running `npm install`
+or reaching the internet:
+```bash
+cd telemetry-ui
+npm run serve        # http://localhost:8080
 ```
 Open **http://localhost:8080**.
+
+`npm start` is an alias for `npm run serve`.
 
 ### Dev (hot reload, two ports)
 Runs the backend (with watch) and the Vite dev server together:
 ```bash
 cd telemetry-ui
 npm install
+npm run install:web
 npm run dev          # api on :8080, UI on http://localhost:5173 (proxies to :8080)
 ```
 Open **http://localhost:5173**.
