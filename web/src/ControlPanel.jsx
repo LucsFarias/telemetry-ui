@@ -18,7 +18,8 @@
  * Multiple keys combine (e.g. Up+Right = forward-left diagonal).
  *
  * Space toggles the control loop:
- *   - When on, the panel POSTs the current velocity ~30Hz (also on key-change).
+ *   - When on, the panel POSTs the current velocity as a light heartbeat.
+ *     The backend re-emits the latest command at 100Hz, matching test.py.
  *     Releasing every key posts {0,0,0} so the robot decelerates on the pi side.
  *   - When off, a single {0,0,0} stop is sent and the loop pauses.
  * The status pill shows the current state so the user knows what's live.
@@ -27,7 +28,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 
-const POST_HZ = 30;
+const POST_HZ = 10;
+const POST_TIMEOUT_MS = 150;
 
 const AXIS_KEYS = {
   ArrowUp:    { axis: "vx", dir: +1 },
@@ -41,14 +43,19 @@ const AXIS_KEYS = {
 };
 
 async function postControl(payload) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), POST_TIMEOUT_MS);
   try {
     await fetch("/api/control", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: controller.signal,
     });
   } catch {
     /* best-effort — the send loop will retry next tick */
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
