@@ -155,11 +155,14 @@ function RecordingPill() {
 }
 
 function FleetSummary() {
-  const { robots, config } = useTelemetry();
+  const { robots, field, config } = useTelemetry();
   const maxRobots = Math.max(1, Math.min(64, Number(config?.maxRobots) || 16));
   const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
+  const team = config?.team ?? "blue";
   const ids = Array.from({ length: maxRobots }, (_, i) => i);
   const onlineCount = ids.filter((id) => robots[id]?.online).length;
+  const visibleCount = new Set((field?.robots ?? []).filter((r) => r.team === team).map((r) => r.id)).size;
+  const irCount = ids.filter((id) => robots[id]?.online && robots[id]?.irBall).length;
   const lowBatteryCount = ids.filter((id) => {
     const robot = robots[id];
     return robot && robot.battery <= thresholds.batteryWarn;
@@ -168,6 +171,8 @@ function FleetSummary() {
   return (
     <div className="topbar-fleet" title="Fleet telemetry summary">
       <span className="fleet-chip online" title="Online robots"><span className="dot on" />{onlineCount}/{maxRobots}</span>
+      <span className={`fleet-chip ${visibleCount ? "ok" : "warn"}`} title={`RoboCIn robots visible in SSL-Vision (${team})`}>👁 {visibleCount}/{maxRobots}</span>
+      <span className={`fleet-chip ${irCount ? "ok" : ""}`} title="Online robots with IR ball detected">💡 {irCount}/{onlineCount || maxRobots}</span>
       <span className={`fleet-chip ${lowBatteryCount ? "warn" : "ok"}`} title="Low battery robots">🪫 {lowBatteryCount}/{maxRobots}</span>
     </div>
   );
