@@ -275,10 +275,11 @@ export default function Log() {
                           title={gameOn ? "Locked while the game is on" : "Replay this recording"}
                         >▶ Replay</button>
                         <a className="btn small" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
-                        <button className="btn small" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
                         {f.hasBackup ? (
                           <button className="btn small" onClick={() => restoreBackup(f.id)} disabled={busy} title={`Restore backup${f.backupBytes ? ` (${fmtBytes(f.backupBytes)})` : ""}`}>Recover</button>
-                        ) : null}
+                        ) : (
+                          <button className="btn small" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
+                        )}
                         <button className="btn small danger" onClick={() => del(f.id)}>Delete</button>
                       </>
                     )}
