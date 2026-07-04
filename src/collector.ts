@@ -177,15 +177,15 @@ export class Collector {
   }
 
   view(): RobotView[] {
-    return this.registry.view(this.replayEngine ? Number.POSITIVE_INFINITY : undefined);
+    return this.registry.view(this.viewStaleMs());
   }
 
   fieldView(): FieldSnapshot {
-    return this.field.view(this.replayEngine ? Number.POSITIVE_INFINITY : undefined);
+    return this.field.view(this.viewStaleMs());
   }
 
   gcView(): GcSnapshot {
-    return this.gc.view(this.replayEngine ? Number.POSITIVE_INFINITY : undefined);
+    return this.gc.view(this.viewStaleMs());
   }
 
   get commands(): CommandSender {
@@ -247,10 +247,15 @@ export class Collector {
   replaySeek(ms: number): void { this.replayEngine?.seek(ms); }
   replaySetSpeed(s: number): void { this.replayEngine?.setSpeed(s); }
 
+  private viewStaleMs(): number | undefined {
+    return this.replayEngine ? Number.POSITIVE_INFINITY : undefined;
+  }
+
   summary(): Summary {
-    const views = this.registry.view();
-    const field = this.field.view();
-    const gc = this.gc.view();
+    const staleMs = this.viewStaleMs();
+    const views = this.registry.view(staleMs);
+    const field = this.field.view(staleMs);
+    const gc = this.gc.view(staleMs);
     const cmd = this.commander.status();
     return {
       packets: this.packets,
