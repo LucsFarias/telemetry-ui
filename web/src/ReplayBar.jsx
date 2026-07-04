@@ -58,6 +58,29 @@ export function ReplayBar() {
     }
   }, [replay, scrubMs]);
 
+  useEffect(() => {
+    if (!replay) return;
+    const isTyping = (el) => {
+      const tag = el?.tagName?.toLowerCase();
+      return tag === "input" || tag === "textarea" || tag === "select" || el?.isContentEditable;
+    };
+    const onKeyDown = (e) => {
+      if (isTyping(e.target)) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        post(replay.playing ? "/api/replay/pause" : "/api/replay/play");
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        onSeek(Math.max(0, currentMs - 5000));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        onSeek(Math.min(total, currentMs + 5000));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [currentMs, onSeek, replay, total]);
+
   if (!replay) return null;
 
   return (
