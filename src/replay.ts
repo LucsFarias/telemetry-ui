@@ -23,7 +23,7 @@ import { evaluateAlerts } from "./alerts";
 
 const HEADER_LEN = 12 + 4;
 const PAUSED_REBROADCAST_MS = 250;
-const PAUSED_VISION_PACKET_COUNT = 3;
+const PAUSED_VISION_FRAMES_PER_CAMERA = 3;
 
 interface IndexEntry {
   offset: number;   // file byte offset of the record header
@@ -78,7 +78,9 @@ export class ReplayEngine {
   private replayStartMs = 0;          // current position (ms into recording) when play() was called
   private timer: NodeJS.Timeout | null = null;
   private pausedBroadcastTimer: NodeJS.Timeout | null = null;
-  private lastVisionPayloads: Buffer[] = [];
+  private lastVisionPayloadsByCamera = new Map<number, Buffer[]>();
+  private lastGeometryPayload: Buffer | null = null;
+  private lastVisionFallbackPayload: Buffer | null = null;
   private lastRefereePayload: Buffer | null = null;
 
   private playedPackets = 0;
@@ -166,7 +168,7 @@ export class ReplayEngine {
     this.pause();
     this.cursor = 0;
     this.playedPackets = 0;
-    this.lastVisionPayloads = [];
+    this.clearPausedBroadcastPayloads();
     this.lastRefereePayload = null;
     this.sinks.reset();
   }
@@ -187,6 +189,8 @@ export class ReplayEngine {
     // wipe registries and re-run every packet up to the new cursor (so field /
     // scores are consistent with the seek position — cheap for small files)
     this.sinks.reset();
+    this.clearPausedBroadcastPayloads();
+    this.lastRefereePayload = null;
     for (let i = 0; i < this.cursor; i++) this.emitAt(i, /* countOnly */ true);
     if (wasPlaying) this.play();
     else this.startPausedBroadcast();
@@ -243,10 +247,10 @@ export class ReplayEngine {
   }
 
   private startPausedBroadcast(): void {
-    if (this.playing || this.pausedBroadcastTimer || (!this.lastRefereePayload && !this.lastVisionPayloads.length)) return;
+    if (this.playing || this.pausedBroadcastTimer || (!this.lastRefereePayload && !this.hasVisionBroadcastPayload())) return;
     this.pausedBroadcastTimer = setInterval(() => {
       if (this.playing) return;
-      for (const payload of this.lastVisionPayloads) {
+      for (const payload of this.pausedVisionPayloads()) {
         this.sinks.broadcast?.(REC_TYPE.vision, payload);
       }
       if (this.lastRefereePayload) this.sinks.broadcast?.(REC_TYPE.referee, this.lastRefereePayload);
@@ -259,6 +263,45 @@ export class ReplayEngine {
     this.pausedBroadcastTimer = null;
   }
 
+  private clearPausedBroadcastPayloads(): void {
+    this.lastVisionPayloadsByCamera.clear();
+    this.lastGeometryPayload = null;
+    this.lastVisionFallbackPayload = null;
+  }
+
+  private hasVisionBroadcastPayload(): boolean {
+    return !!this.lastGeometryPayload || this.lastVisionPayloadsByCamera.size > 0 || !!this.lastVisionFallbackPayload;
+  }
+
+  private pausedVisionPayloads(): Buffer[] {
+    const out: Buffer[] = [];
+    const seen = new Set<Buffer>();
+    const add = (payload: Buffer | null) => {
+      if (!payload || seen.has(payload)) return;
+      seen.add(payload);
+      out.push(payload);
+    };
+    add(this.lastGeometryPayload);
+    for (const [, payloads] of [...this.lastVisionPayloadsByCamera.entries()].sort((a, b) => a[0] - b[0])) {
+      for (const payload of payloads) add(payload);
+    }
+    if (!out.length) add(this.lastVisionFallbackPayload);
+    return out;
+  }
+
+  private rememberVisionPayload(payload: Buffer, obj: Record<string, unknown>): void {
+    if (obj.geometry) this.lastGeometryPayload = payload;
+    const detection = obj.detection as { camera_id?: number } | undefined;
+    if (typeof detection?.camera_id === "number") {
+      const payloads = this.lastVisionPayloadsByCamera.get(detection.camera_id) ?? [];
+      payloads.push(payload);
+      if (payloads.length > PAUSED_VISION_FRAMES_PER_CAMERA) payloads.shift();
+      this.lastVisionPayloadsByCamera.set(detection.camera_id, payloads);
+    } else {
+      this.lastVisionFallbackPayload = payload;
+    }
+  }
+
   private emitAt(i: number, countOnly = false): void {
     const e = this.index[i];
     const payload = Buffer.alloc(e.size);
@@ -267,12 +310,9 @@ export class ReplayEngine {
       switch (e.type) {
         case REC_TYPE.vision: {
           const msg = this.sinks.VisionWrapper.decode(payload);
-          const obj = this.sinks.VisionWrapper.toObject(msg, { defaults: true });
+          const obj = this.sinks.VisionWrapper.toObject(msg, { defaults: true }) as Record<string, unknown>;
           this.sinks.field.ingest(obj);
-          this.lastVisionPayloads.push(payload);
-          if (this.lastVisionPayloads.length > PAUSED_VISION_PACKET_COUNT) {
-            this.lastVisionPayloads.shift();
-          }
+          this.rememberVisionPayload(payload, obj);
           if (!countOnly) {
             this.sinks.broadcast?.(e.type, payload);
           }
