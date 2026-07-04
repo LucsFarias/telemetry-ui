@@ -112,10 +112,10 @@ export function serializeState(
 ): StateJson {
   const settings = getSettings();
   const detectedTeam = gc.online ? detectRobocinTeam(gc) : null;
-  if (settings.teamMode === "auto" && detectedTeam && detectedTeam !== settings.team) {
-    updateSettings({ team: detectedTeam });
+  if (detectedTeam && detectedTeam !== settings.team) {
+    updateSettings({ team: detectedTeam, teamMode: "auto" });
   }
-  const current = detectedTeam && settings.teamMode === "auto" ? detectedTeam : getSettings().team;
+  const current = detectedTeam ?? getSettings().team;
   return {
     ts: Date.now(),
     summary,
@@ -123,7 +123,7 @@ export function serializeState(
     field: serializeField(field),
     gameController: gc,
     team: current,
-    teamMode: getSettings().teamMode,
+    teamMode: detectedTeam ? "auto" : getSettings().teamMode,
     detectedTeam,
     gameOn: getSettings().gameOn,
     recording: {

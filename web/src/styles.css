@@ -596,6 +596,9 @@ body {
   font-size: 9px;
   letter-spacing: 0.5px;
 }
+.team-toggle.gc {
+  cursor: default;
+}
 .team-toggle.blue {
   border-color: rgba(79, 142, 240, 0.55);
   background: rgba(79, 142, 240, 0.14);

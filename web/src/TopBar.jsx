@@ -35,25 +35,22 @@ function GameToggle() {
 function TeamColorToggle() {
   const { config, setTeam } = useTelemetry();
   const team = config?.team ?? "blue";
-  const mode = config?.teamMode ?? "auto";
   const detected = config?.detectedTeam ?? null;
   const next = team === "blue" ? "yellow" : "blue";
+  const gcControlled = !!detected;
 
   return (
     <button
       type="button"
-      className={`team-toggle ${team}`}
-      onClick={() => setTeam(next, "manual")}
-      onDoubleClick={() => detected && setTeam(detected, "auto")}
-      title={
-        mode === "auto"
-          ? `RoboCIn color follows Game Controller (${team}). Click to override; double-click to keep auto.`
-          : `Manual RoboCIn color (${team}). Click to toggle; double-click to return to Game Controller auto.`
-      }
+      className={`team-toggle ${team} ${gcControlled ? "gc" : "manual"}`}
+      onClick={() => !gcControlled && setTeam(next, "manual")}
+      title={gcControlled
+        ? `RoboCIn color is controlled by Game Controller (${team}).`
+        : `Game Controller did not identify RoboCIn. Click to set fallback color (${team}).`}
     >
       <span className={`team-dot ${team}`} />
       ROBOCIN {team.toUpperCase()}
-      <small>{mode === "auto" ? "AUTO" : "MANUAL"}</small>
+      <small>{gcControlled ? "GC" : "MANUAL"}</small>
     </button>
   );
 }
