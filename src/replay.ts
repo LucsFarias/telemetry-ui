@@ -22,7 +22,7 @@ import { parseFeedback } from "./parser";
 import { evaluateAlerts } from "./alerts";
 
 const HEADER_LEN = 12 + 4;
-const PAUSED_REBROADCAST_MS = 250;
+const REPLAY_KEEPALIVE_MS = 250;
 const PAUSED_VISION_FRAMES_PER_CAMERA = 3;
 
 interface IndexEntry {
@@ -77,7 +77,7 @@ export class ReplayEngine {
   private wallStart = 0;              // Date.now() ms
   private replayStartMs = 0;          // current position (ms into recording) when play() was called
   private timer: NodeJS.Timeout | null = null;
-  private pausedBroadcastTimer: NodeJS.Timeout | null = null;
+  private keepaliveTimer: NodeJS.Timeout | null = null;
   private lastVisionPayloadsByCamera = new Map<number, Buffer[]>();
   private lastGeometryPayload: Buffer | null = null;
   private lastVisionFallbackPayload: Buffer | null = null;
@@ -122,11 +122,12 @@ export class ReplayEngine {
     this.firstTsNs = this.index[0].tsNs;
     this.lastTsNs = this.index[this.index.length - 1].tsNs;
     this.sinks.reset();
+    this.startKeepaliveBroadcast();
   }
 
   close(): void {
     this.stop();
-    this.stopPausedBroadcast();
+    this.stopKeepaliveBroadcast();
     if (this.fd !== -1) {
       try { fs.closeSync(this.fd); } catch { /* ignore */ }
       this.fd = -1;
@@ -147,7 +148,6 @@ export class ReplayEngine {
 
   play(): void {
     if (this.playing) return;
-    this.stopPausedBroadcast();
     // capture current pos BEFORE flipping playing=true, otherwise currentMs()
     // would compute (Date.now() - wallStart=0) * speed which is meaningless
     this.replayStartMs = this.currentMs();
@@ -161,10 +161,9 @@ export class ReplayEngine {
     this.replayStartMs = this.currentMs();
     this.playing = false;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
-    this.startPausedBroadcast();
   }
   stop(): void {
-    this.stopPausedBroadcast();
+    this.stopKeepaliveBroadcast();
     this.pause();
     this.cursor = 0;
     this.playedPackets = 0;
@@ -174,7 +173,6 @@ export class ReplayEngine {
   }
   seek(ms: number): void {
     const wasPlaying = this.playing;
-    this.stopPausedBroadcast();
     this.pause();
     const clamped = Math.max(0, Math.min(this.totalMs(), Math.round(ms)));
     // find first index >= clamped
@@ -193,7 +191,6 @@ export class ReplayEngine {
     this.lastRefereePayload = null;
     for (let i = 0; i < this.cursor; i++) this.emitAt(i, /* countOnly */ true);
     if (wasPlaying) this.play();
-    else this.startPausedBroadcast();
   }
   setSpeed(speed: number): void {
     const s = Math.max(0.1, Math.min(8, speed));
@@ -246,21 +243,21 @@ export class ReplayEngine {
     this.timer = setTimeout(() => this.tick(), waitWallMs);
   }
 
-  private startPausedBroadcast(): void {
-    if (this.playing || this.pausedBroadcastTimer || (!this.lastRefereePayload && !this.hasVisionBroadcastPayload())) return;
-    this.pausedBroadcastTimer = setInterval(() => {
-      if (this.playing) return;
+  private startKeepaliveBroadcast(): void {
+    if (this.keepaliveTimer) return;
+    this.keepaliveTimer = setInterval(() => {
+      if (!this.lastRefereePayload && !this.hasVisionBroadcastPayload()) return;
       for (const payload of this.pausedVisionPayloads()) {
         this.sinks.broadcast?.(REC_TYPE.vision, payload);
       }
       if (this.lastRefereePayload) this.sinks.broadcast?.(REC_TYPE.referee, this.lastRefereePayload);
-    }, PAUSED_REBROADCAST_MS);
+    }, REPLAY_KEEPALIVE_MS);
   }
 
-  private stopPausedBroadcast(): void {
-    if (!this.pausedBroadcastTimer) return;
-    clearInterval(this.pausedBroadcastTimer);
-    this.pausedBroadcastTimer = null;
+  private stopKeepaliveBroadcast(): void {
+    if (!this.keepaliveTimer) return;
+    clearInterval(this.keepaliveTimer);
+    this.keepaliveTimer = null;
   }
 
   private clearPausedBroadcastPayloads(): void {
