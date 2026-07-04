@@ -22,6 +22,7 @@ import { parseFeedback } from "./parser";
 import { evaluateAlerts } from "./alerts";
 
 const HEADER_LEN = 12 + 4;
+const PAUSED_REBROADCAST_MS = 250;
 
 interface IndexEntry {
   offset: number;   // file byte offset of the record header
@@ -75,6 +76,8 @@ export class ReplayEngine {
   private wallStart = 0;              // Date.now() ms
   private replayStartMs = 0;          // current position (ms into recording) when play() was called
   private timer: NodeJS.Timeout | null = null;
+  private pausedBroadcastTimer: NodeJS.Timeout | null = null;
+  private lastBroadcastPayloads = new Map<number, Buffer>();
 
   private playedPackets = 0;
 
@@ -119,6 +122,7 @@ export class ReplayEngine {
 
   close(): void {
     this.stop();
+    this.stopPausedBroadcast();
     if (this.fd !== -1) {
       try { fs.closeSync(this.fd); } catch { /* ignore */ }
       this.fd = -1;
@@ -139,6 +143,7 @@ export class ReplayEngine {
 
   play(): void {
     if (this.playing) return;
+    this.stopPausedBroadcast();
     // capture current pos BEFORE flipping playing=true, otherwise currentMs()
     // would compute (Date.now() - wallStart=0) * speed which is meaningless
     this.replayStartMs = this.currentMs();
@@ -152,15 +157,19 @@ export class ReplayEngine {
     this.replayStartMs = this.currentMs();
     this.playing = false;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    this.startPausedBroadcast();
   }
   stop(): void {
+    this.stopPausedBroadcast();
     this.pause();
     this.cursor = 0;
     this.playedPackets = 0;
+    this.lastBroadcastPayloads.clear();
     this.sinks.reset();
   }
   seek(ms: number): void {
     const wasPlaying = this.playing;
+    this.stopPausedBroadcast();
     this.pause();
     const clamped = Math.max(0, Math.min(this.totalMs(), Math.round(ms)));
     // find first index >= clamped
@@ -177,6 +186,7 @@ export class ReplayEngine {
     this.sinks.reset();
     for (let i = 0; i < this.cursor; i++) this.emitAt(i, /* countOnly */ true);
     if (wasPlaying) this.play();
+    else this.startPausedBroadcast();
   }
   setSpeed(speed: number): void {
     const s = Math.max(0.1, Math.min(8, speed));
@@ -229,6 +239,22 @@ export class ReplayEngine {
     this.timer = setTimeout(() => this.tick(), waitWallMs);
   }
 
+  private startPausedBroadcast(): void {
+    if (this.playing || this.pausedBroadcastTimer || this.lastBroadcastPayloads.size === 0) return;
+    this.pausedBroadcastTimer = setInterval(() => {
+      if (this.playing) return;
+      for (const [type, payload] of this.lastBroadcastPayloads) {
+        this.sinks.broadcast?.(type, payload);
+      }
+    }, PAUSED_REBROADCAST_MS);
+  }
+
+  private stopPausedBroadcast(): void {
+    if (!this.pausedBroadcastTimer) return;
+    clearInterval(this.pausedBroadcastTimer);
+    this.pausedBroadcastTimer = null;
+  }
+
   private emitAt(i: number, countOnly = false): void {
     const e = this.index[i];
     const payload = Buffer.alloc(e.size);
@@ -239,14 +265,20 @@ export class ReplayEngine {
           const msg = this.sinks.VisionWrapper.decode(payload);
           const obj = this.sinks.VisionWrapper.toObject(msg, { defaults: true });
           this.sinks.field.ingest(obj);
-          if (!countOnly) this.sinks.broadcast?.(e.type, payload);
+          if (!countOnly) {
+            this.lastBroadcastPayloads.set(e.type, payload);
+            this.sinks.broadcast?.(e.type, payload);
+          }
           break;
         }
         case REC_TYPE.referee: {
           const msg = this.sinks.Referee.decode(payload);
           const obj = this.sinks.Referee.toObject(msg, { defaults: true, enums: String });
           this.sinks.gc.ingest(obj);
-          if (!countOnly) this.sinks.broadcast?.(e.type, payload);
+          if (!countOnly) {
+            this.lastBroadcastPayloads.set(e.type, payload);
+            this.sinks.broadcast?.(e.type, payload);
+          }
           break;
         }
         case REC_TYPE.feedback: {
