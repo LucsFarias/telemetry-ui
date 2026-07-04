@@ -565,6 +565,7 @@ export function trimLogToGameProgress(id: string): LogFileInfo {
   fs.renameSync(tempPath, trimmedPath);
   fs.utimesSync(trimmedPath, st.atime, st.mtime);
   if (fs.existsSync(rootPath)) fs.unlinkSync(rootPath);
+  try { fs.unlinkSync(sslLogPath(id)); } catch { /* export is version-specific */ }
 
   const updated = listLogs().find((f) => f.id === id);
   if (!updated) throw new Error("trimmed log not found");
@@ -588,16 +589,19 @@ export function restoreLogBackup(id: string): LogFileInfo {
     try { fs.unlinkSync(rootLogPath(canonicalId)); } catch { /* ignore */ }
     fs.renameSync(backupPath, rootLogPath(canonicalId));
     fs.utimesSync(rootLogPath(canonicalId), backupStat.atime, backupStat.mtime);
+    try { fs.unlinkSync(sslLogPath(canonicalId)); } catch { /* export is version-specific */ }
   } else if (fs.existsSync(oldInlineBackupPath)) {
     const backupStat = fs.statSync(oldInlineBackupPath);
     try { fs.unlinkSync(p); } catch { /* ignore */ }
     fs.renameSync(oldInlineBackupPath, rootLogPath(canonicalId));
     fs.utimesSync(rootLogPath(canonicalId), backupStat.atime, backupStat.mtime);
+    try { fs.unlinkSync(sslLogPath(canonicalId)); } catch { /* export is version-specific */ }
   } else if (legacyOriginalId && legacyOriginalPath && fs.existsSync(legacyOriginalPath)) {
     // Older trim implementation created a second *_trimmed.rlog next to the
     // original. Recover by deleting that trimmed copy so the original is shown.
     fs.unlinkSync(p);
     restoredId = legacyOriginalId;
+    try { fs.unlinkSync(sslLogPath(legacyOriginalId)); } catch { /* export is version-specific */ }
   } else {
     throw new Error("backup not found");
   }
