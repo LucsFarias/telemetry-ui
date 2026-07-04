@@ -94,42 +94,25 @@ export class MulticastReceiver {
     await new Promise<void>((resolve, reject) => {
       sock.once("error", reject);
       sock.bind(this.port, () => {
-        let joined = false;
-        if (localIp && localIp !== "127.0.0.1") {
+        const explicitInterface = isLocalInterfaceIp(this.interfaceIp);
+        if (explicitInterface && localIp && localIp !== "127.0.0.1") {
           try {
             sock.addMembership(this.group, localIp);
-            joined = true;
+            sock.setMulticastInterface(localIp);
+            resolve();
+            return;
           } catch (e) {
-            console.warn(`multicast membership ${this.group}@${localIp} failed:`, (e as Error).message);
+            reject(e);
+            return;
           }
         }
+
         try {
-          // Also join without an interface, matching ssl-unification's Qt
-          // receiver. On multi-interface match setups this catches the OS
-          // default multicast path if it differs from the explicit UI choice.
+          // Auto mode: let the OS choose the multicast interface.
           sock.addMembership(this.group);
-          joined = true;
         } catch (e) {
-          if (!joined) {
-            reject(e);
-            return;
-          }
-          // Duplicate membership is harmless when the explicit interface is
-          // already the default multicast interface.
-        }
-        try {
-          if (localIp && localIp !== "127.0.0.1") sock.setMulticastInterface(localIp);
-        } catch {
-          /* best-effort; receive membership above is what matters */
-        }
-        if (!joined) {
-          try {
-            // Last-resort fallback: the previous behavior.
-            sock.addMembership(this.group, localIp);
-          } catch (e) {
-            reject(e);
-            return;
-          }
+          reject(e);
+          return;
         }
         resolve();
       });
