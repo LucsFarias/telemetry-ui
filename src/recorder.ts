@@ -33,6 +33,8 @@ import { loadRefereeType } from "./gcProto";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const LOGS_DIR = path.resolve(here, "../logs");
+export const TRIMMED_LOGS_DIR = path.join(LOGS_DIR, "trimmed");
+export const BACKUP_LOGS_DIR = path.join(LOGS_DIR, "backups");
 
 export const REC_TYPE = {
   vision: 1,
@@ -239,31 +241,28 @@ export function listLogs(): LogFileInfo[] {
   try {
     if (!fs.existsSync(LOGS_DIR)) return [];
     const entries = fs.readdirSync(LOGS_DIR);
-    const ids = new Set(entries.filter((f) => f.endsWith(".rlog")).map((f) => f.replace(/\.rlog$/, "")));
+    const trimmedEntries = fs.existsSync(TRIMMED_LOGS_DIR) ? fs.readdirSync(TRIMMED_LOGS_DIR) : [];
+    const rootIds = new Set(entries.filter((f) => f.endsWith(".rlog")).map((f) => f.replace(/\.rlog$/, "")));
+    const trimmedIds = new Set(trimmedEntries.filter((f) => f.endsWith(".rlog")).map((f) => f.replace(/\.rlog$/, "")));
     const hiddenOriginalIds = new Set<string>();
-    for (const id of ids) {
+    for (const id of rootIds) {
       const originalId = legacyTrimmedOriginalId(id);
-      if (originalId && ids.has(originalId)) hiddenOriginalIds.add(originalId);
+      if (originalId && rootIds.has(originalId)) hiddenOriginalIds.add(originalId);
     }
     const out: LogFileInfo[] = [];
-    for (const f of entries) {
-      if (!f.endsWith(".rlog")) continue;
-      const p = path.join(LOGS_DIR, f);
+    const addEntry = (id: string, p: string) => {
       const st = fs.statSync(p);
-      const id = f.replace(/\.rlog$/, "");
-      if (hiddenOriginalIds.has(id)) continue;
-      // pull name back out (part after the timestamp we wrote at start)
-      const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
       const legacyOriginalId = legacyTrimmedOriginalId(id);
-      const legacyOriginalPath = legacyOriginalId ? path.join(LOGS_DIR, `${legacyOriginalId}.rlog`) : null;
+      const legacyOriginalPath = legacyOriginalId ? rootLogPath(legacyOriginalId) : null;
       const hasLegacyOriginal = !!legacyOriginalPath && fs.existsSync(legacyOriginalPath);
-      const backupPath = backupPathForLogPath(p);
+      const backupPath = backupLogPath(legacyOriginalId ?? id);
       const hasBackup = fs.existsSync(backupPath) || hasLegacyOriginal;
       const backupBytes = fs.existsSync(backupPath)
         ? fs.statSync(backupPath).size
         : hasLegacyOriginal
           ? fs.statSync(legacyOriginalPath).size
           : undefined;
+      const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
       let name = m ? m[2] : id;
       if (hasLegacyOriginal) name = name.replace(/_trimmed(?:_\d+)?$/, "");
       out.push({
@@ -271,10 +270,21 @@ export function listLogs(): LogFileInfo[] {
         name,
         path: p,
         bytes: st.size,
-        createdAt: st.birthtime ? st.birthtime.getTime() : st.mtime.getTime(),
+        createdAt: st.mtime.getTime(),
         hasBackup,
         backupBytes,
       });
+    };
+    for (const f of trimmedEntries) {
+      if (!f.endsWith(".rlog")) continue;
+      const id = f.replace(/\.rlog$/, "");
+      addEntry(id, trimmedLogPath(id));
+    }
+    for (const f of entries) {
+      if (!f.endsWith(".rlog")) continue;
+      const id = f.replace(/\.rlog$/, "");
+      if (trimmedIds.has(id) || hiddenOriginalIds.has(id)) continue;
+      addEntry(id, rootLogPath(id));
     }
     out.sort((a, b) => b.createdAt - a.createdAt);
     return out;
@@ -287,12 +297,31 @@ export function listLogs(): LogFileInfo[] {
 export function logPath(id: string): string | null {
   const safe = id.replace(/[^A-Za-z0-9_.-]/g, "");
   if (safe !== id) return null;
-  const p = path.join(LOGS_DIR, `${id}.rlog`);
+  const trimmed = trimmedLogPath(id);
+  if (fs.existsSync(trimmed)) return trimmed;
+  const p = rootLogPath(id);
   return fs.existsSync(p) ? p : null;
 }
 
-function backupPathForLogPath(p: string): string {
+function rootLogPath(id: string): string {
+  return path.join(LOGS_DIR, `${id}.rlog`);
+}
+
+function trimmedLogPath(id: string): string {
+  return path.join(TRIMMED_LOGS_DIR, `${id}.rlog`);
+}
+
+function backupLogPath(id: string): string {
+  return path.join(BACKUP_LOGS_DIR, `${id}.rlog`);
+}
+
+function oldInlineBackupPathForLogPath(p: string): string {
   return `${p}.backup`;
+}
+
+function ensureTrimDirs(): void {
+  fs.mkdirSync(TRIMMED_LOGS_DIR, { recursive: true });
+  fs.mkdirSync(BACKUP_LOGS_DIR, { recursive: true });
 }
 
 function legacyTrimmedOriginalId(id: string): string | null {
@@ -311,16 +340,28 @@ export function renameLog(id: string, name?: string): LogFileInfo {
   const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
   const prefix = m ? m[1] : id;
   const nextId = `${prefix}_${safeLogName(name)}`;
-  const nextPath = path.join(LOGS_DIR, `${nextId}.rlog`);
+  if (nextId === id) return listLogs().find((f) => f.id === id) ?? (() => { throw new Error("log not found"); })();
 
-  const backupPath = backupPathForLogPath(p);
-  const nextBackupPath = backupPathForLogPath(nextPath);
+  ensureTrimDirs();
+  const legacyOriginalId = legacyTrimmedOriginalId(id);
+  const paths = [
+    { from: rootLogPath(id), to: rootLogPath(nextId) },
+    { from: trimmedLogPath(id), to: trimmedLogPath(nextId) },
+    { from: backupLogPath(id), to: backupLogPath(nextId) },
+    { from: oldInlineBackupPathForLogPath(rootLogPath(id)), to: backupLogPath(nextId) },
+  ];
+  if (legacyOriginalId) {
+    paths.push(
+      { from: rootLogPath(id), to: trimmedLogPath(nextId) },
+      { from: rootLogPath(legacyOriginalId), to: backupLogPath(nextId) },
+    );
+  }
 
-  if (nextPath !== p) {
-    if (fs.existsSync(nextPath)) throw new Error("log name already exists");
-    if (fs.existsSync(backupPath) && fs.existsSync(nextBackupPath)) throw new Error("backup name already exists");
-    fs.renameSync(p, nextPath);
-    if (fs.existsSync(backupPath)) fs.renameSync(backupPath, nextBackupPath);
+  for (const item of paths) {
+    if (fs.existsSync(item.from) && fs.existsSync(item.to)) throw new Error("log name already exists");
+  }
+  for (const item of paths) {
+    if (fs.existsSync(item.from)) fs.renameSync(item.from, item.to);
   }
 
   const updated = listLogs().find((f) => f.id === nextId);
@@ -405,17 +446,27 @@ export function trimLogToGameProgress(id: string): LogFileInfo {
   const intervals = gameProgressIntervals(p, st.size);
   if (!intervals.length) throw new Error("no Game Controller time-progress intervals found");
 
-  const backupPath = backupPathForLogPath(p);
-  const tempPath = `${p}.trim-${process.pid}-${Date.now()}`;
+  ensureTrimDirs();
+  const backupPath = backupLogPath(id);
+  const trimmedPath = trimmedLogPath(id);
+  const rootPath = rootLogPath(id);
+  const oldInlineBackupPath = oldInlineBackupPathForLogPath(rootPath);
+  const tempPath = `${trimmedPath}.tmp-${process.pid}-${Date.now()}`;
   let inFd = -1;
   let outFd = -1;
   try {
     if (!fs.existsSync(backupPath)) {
-      fs.copyFileSync(p, backupPath);
+      if (fs.existsSync(oldInlineBackupPath)) {
+        fs.renameSync(oldInlineBackupPath, backupPath);
+      } else if (p === rootPath) {
+        fs.renameSync(rootPath, backupPath);
+      } else {
+        fs.copyFileSync(p, backupPath);
+      }
       fs.utimesSync(backupPath, st.atime, st.mtime);
     }
 
-    inFd = fs.openSync(p, "r");
+    inFd = fs.openSync(backupPath, "r");
     outFd = fs.openSync(tempPath, "w");
     if (!readLogHeader(inFd)) throw new Error("not an SSL log file");
 
@@ -465,8 +516,9 @@ export function trimLogToGameProgress(id: string): LogFileInfo {
     if (outFd !== -1) { try { fs.closeSync(outFd); } catch { /* ignore */ } }
   }
 
-  fs.renameSync(tempPath, p);
-  fs.utimesSync(p, st.atime, st.mtime);
+  fs.renameSync(tempPath, trimmedPath);
+  fs.utimesSync(trimmedPath, st.atime, st.mtime);
+  if (fs.existsSync(rootPath)) fs.unlinkSync(rootPath);
 
   const updated = listLogs().find((f) => f.id === id);
   if (!updated) throw new Error("trimmed log not found");
@@ -476,16 +528,23 @@ export function trimLogToGameProgress(id: string): LogFileInfo {
 export function restoreLogBackup(id: string): LogFileInfo {
   const p = logPath(id);
   if (!p) throw new Error("log not found");
-  const backupPath = backupPathForLogPath(p);
+  const backupPath = backupLogPath(id);
+  const oldInlineBackupPath = oldInlineBackupPathForLogPath(rootLogPath(id));
   const legacyOriginalId = legacyTrimmedOriginalId(id);
-  const legacyOriginalPath = legacyOriginalId ? path.join(LOGS_DIR, `${legacyOriginalId}.rlog`) : null;
+  const legacyOriginalPath = legacyOriginalId ? rootLogPath(legacyOriginalId) : null;
 
   let restoredId = id;
   if (fs.existsSync(backupPath)) {
     const backupStat = fs.statSync(backupPath);
-    fs.unlinkSync(p);
-    fs.renameSync(backupPath, p);
-    fs.utimesSync(p, backupStat.atime, backupStat.mtime);
+    try { fs.unlinkSync(trimmedLogPath(id)); } catch { /* ignore */ }
+    try { fs.unlinkSync(rootLogPath(id)); } catch { /* ignore */ }
+    fs.renameSync(backupPath, rootLogPath(id));
+    fs.utimesSync(rootLogPath(id), backupStat.atime, backupStat.mtime);
+  } else if (fs.existsSync(oldInlineBackupPath)) {
+    const backupStat = fs.statSync(oldInlineBackupPath);
+    try { fs.unlinkSync(p); } catch { /* ignore */ }
+    fs.renameSync(oldInlineBackupPath, rootLogPath(id));
+    fs.utimesSync(rootLogPath(id), backupStat.atime, backupStat.mtime);
   } else if (legacyOriginalId && legacyOriginalPath && fs.existsSync(legacyOriginalPath)) {
     // Older trim implementation created a second *_trimmed.rlog next to the
     // original. Recover by deleting that trimmed copy so the original is shown.
@@ -504,8 +563,14 @@ export function deleteLog(id: string): boolean {
   const p = logPath(id);
   if (!p) return false;
   try {
-    fs.unlinkSync(p);
-    try { fs.unlinkSync(backupPathForLogPath(p)); } catch { /* ignore */ }
+    try { fs.unlinkSync(rootLogPath(id)); } catch { /* ignore */ }
+    try { fs.unlinkSync(trimmedLogPath(id)); } catch { /* ignore */ }
+    try { fs.unlinkSync(backupLogPath(id)); } catch { /* ignore */ }
+    try { fs.unlinkSync(oldInlineBackupPathForLogPath(rootLogPath(id))); } catch { /* ignore */ }
+    const legacyOriginalId = legacyTrimmedOriginalId(id);
+    if (legacyOriginalId) {
+      try { fs.unlinkSync(rootLogPath(legacyOriginalId)); } catch { /* ignore */ }
+    }
     return true;
   } catch {
     return false;
