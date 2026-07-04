@@ -304,9 +304,9 @@ export default function Log() {
                         >▶ Replay</button>
                         <a className="btn small log-action-btn" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
                         {f.hasBackup ? (
-                          <button className="btn small log-action-btn" onClick={() => restoreBackup(f.id)} disabled={busy} title={`Restore backup${f.backupBytes ? ` (${fmtBytes(f.backupBytes)})` : ""}`}>Recover</button>
+                          <button className="btn small recover log-action-btn" onClick={() => restoreBackup(f.id)} disabled={busy} title={`Restore backup${f.backupBytes ? ` (${fmtBytes(f.backupBytes)})` : ""}`}>Recover</button>
                         ) : (
-                          <button className="btn small log-action-btn" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
+                          <button className="btn small trim log-action-btn" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
                         )}
                         {f.hasSslLog ? (
                           <a className="btn small subtle log-action-btn" href={`/api/log/download-ssl/${encodeURIComponent(f.id)}`} title={`Download SSL LogPlayer file${f.sslLogBytes ? ` (${fmtBytes(f.sslLogBytes)})` : ""}`}>SSL log</a>

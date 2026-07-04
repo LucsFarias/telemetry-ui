@@ -2963,6 +2963,22 @@ body {
   color: var(--text);
   background: rgba(124, 129, 148, 0.22);
 }
+.btn.trim {
+  background: rgba(224, 169, 46, 0.18);
+  border: 1px solid rgba(224, 169, 46, 0.46);
+  color: var(--yellow);
+}
+.btn.trim:hover {
+  background: rgba(224, 169, 46, 0.28);
+}
+.btn.recover {
+  background: rgba(79, 142, 240, 0.18);
+  border: 1px solid rgba(79, 142, 240, 0.50);
+  color: #8bb8ff;
+}
+.btn.recover:hover {
+  background: rgba(79, 142, 240, 0.28);
+}
 .log-live {
   margin-top: 10px;
   display: flex;
