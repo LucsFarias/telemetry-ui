@@ -265,16 +265,8 @@ export function listLogs(): LogFileInfo[] {
       for (const id of ids) canonicalIds.add(legacyTrimmedOriginalId(id) ?? id);
     }
     const out: LogFileInfo[] = [];
-    const startedAtFromId = (id: string): number | null => {
-      const m = id.match(/^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})(?:-(\d+))?Z_/);
-      if (!m) return null;
-      const [, date, hh, mm, ss, ms] = m;
-      const iso = ms
-        ? `${date}T${hh}:${mm}:${ss}.${ms.padEnd(3, "0").slice(0, 3)}Z`
-        : `${date}T${hh}:${mm}:${ss}Z`;
-      const parsed = Date.parse(iso);
-      return Number.isFinite(parsed) ? parsed : null;
-    };
+    const fileStartedAt = (stat: fs.Stats): number =>
+      stat.birthtimeMs > 0 ? stat.birthtimeMs : stat.mtimeMs;
     const addEntry = (id: string) => {
       const legacyTrimmedId = [...rootIds].find((rootId) => legacyTrimmedOriginalId(rootId) === id);
       const p =
@@ -314,7 +306,7 @@ export function listLogs(): LogFileInfo[] {
         name,
         path: p,
         bytes: st.size,
-        createdAt: startedAtFromId(canonicalId) ?? originalStat.mtime.getTime(),
+        createdAt: hasBackup ? originalStat.mtime.getTime() : fileStartedAt(st),
         hasBackup,
         backupBytes: hasBackup ? backupBytes : undefined,
         hasSslLog,
