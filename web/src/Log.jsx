@@ -125,7 +125,7 @@ export default function Log() {
     } finally { setBusy(false); }
   };
   const trimProgress = async (id) => {
-    if (!confirm("Create a trimmed copy that removes periods where Game Controller time is not progressing?")) return;
+    if (!confirm("Trim this recording in-place to remove periods where Game Controller time is not progressing? A .backup copy will be created before trimming.")) return;
     setBusy(true); setError("");
     try {
       const r = await fetch(`/api/log/trim-progress/${encodeURIComponent(id)}`, { method: "POST" });
@@ -136,6 +136,20 @@ export default function Log() {
       await refresh();
     } catch (e) {
       setError(`trim failed: ${e.message}`);
+    } finally { setBusy(false); }
+  };
+  const restoreBackup = async (id) => {
+    if (!confirm("Restore this recording from its .backup copy? The current trimmed file will be replaced.")) return;
+    setBusy(true); setError("");
+    try {
+      const r = await fetch(`/api/log/restore-backup/${encodeURIComponent(id)}`, { method: "POST" });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || `restore failed (${r.status})`);
+      }
+      await refresh();
+    } catch (e) {
+      setError(`restore failed: ${e.message}`);
     } finally { setBusy(false); }
   };
   const replayNow = async (id, name) => {
@@ -262,6 +276,9 @@ export default function Log() {
                         >▶ Replay</button>
                         <a className="btn small" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
                         <button className="btn small" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
+                        {f.hasBackup ? (
+                          <button className="btn small" onClick={() => restoreBackup(f.id)} disabled={busy} title={`Restore backup${f.backupBytes ? ` (${fmtBytes(f.backupBytes)})` : ""}`}>Recover</button>
+                        ) : null}
                         <button className="btn small danger" onClick={() => del(f.id)}>Delete</button>
                       </>
                     )}

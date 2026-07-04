@@ -185,6 +185,8 @@ export interface LogFileInfo {
   path: string;
   bytes: number;
   createdAt: number; // unix ms
+  hasBackup: boolean;
+  backupBytes?: number;
   durationMs?: number;
   packets?: LogPackets;
 }
@@ -252,6 +254,8 @@ export function listLogs(): LogFileInfo[] {
         path: p,
         bytes: st.size,
         createdAt: st.birthtime ? st.birthtime.getTime() : st.mtime.getTime(),
+        hasBackup: fs.existsSync(backupPathForLogPath(p)),
+        backupBytes: fs.existsSync(backupPathForLogPath(p)) ? fs.statSync(backupPathForLogPath(p)).size : undefined,
       });
     }
     out.sort((a, b) => b.createdAt - a.createdAt);
@@ -269,6 +273,10 @@ export function logPath(id: string): string | null {
   return fs.existsSync(p) ? p : null;
 }
 
+function backupPathForLogPath(p: string): string {
+  return `${p}.backup`;
+}
+
 export function safeLogName(name?: string): string {
   return (name || "session").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 40) || "session";
 }
@@ -282,9 +290,14 @@ export function renameLog(id: string, name?: string): LogFileInfo {
   const nextId = `${prefix}_${safeLogName(name)}`;
   const nextPath = path.join(LOGS_DIR, `${nextId}.rlog`);
 
+  const backupPath = backupPathForLogPath(p);
+  const nextBackupPath = backupPathForLogPath(nextPath);
+
   if (nextPath !== p) {
     if (fs.existsSync(nextPath)) throw new Error("log name already exists");
+    if (fs.existsSync(backupPath) && fs.existsSync(nextBackupPath)) throw new Error("backup name already exists");
     fs.renameSync(p, nextPath);
+    if (fs.existsSync(backupPath)) fs.renameSync(backupPath, nextBackupPath);
   }
 
   const updated = listLogs().find((f) => f.id === nextId);
@@ -362,33 +375,22 @@ function gameProgressIntervals(p: string, totalBytes: number): ActiveInterval[] 
   return intervals;
 }
 
-function nextAvailableTrimPath(id: string, sourceName: string): { id: string; path: string } {
-  const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
-  const prefix = m ? m[1] : id;
-  const baseName = `${safeLogName(sourceName)}_trimmed`;
-  for (let i = 0; i < 1000; i++) {
-    const name = i === 0 ? baseName : `${baseName}_${i}`;
-    const nextId = `${prefix}_${name}`;
-    const nextPath = path.join(LOGS_DIR, `${nextId}.rlog`);
-    if (!fs.existsSync(nextPath)) return { id: nextId, path: nextPath };
-  }
-  throw new Error("could not allocate trimmed log name");
-}
-
 export function trimLogToGameProgress(id: string): LogFileInfo {
   const p = logPath(id);
   if (!p) throw new Error("log not found");
   const st = fs.statSync(p);
-  const source = listLogs().find((f) => f.id === id);
   const intervals = gameProgressIntervals(p, st.size);
   if (!intervals.length) throw new Error("no Game Controller time-progress intervals found");
 
-  const out = nextAvailableTrimPath(id, source?.name ?? id);
+  const backupPath = backupPathForLogPath(p);
+  const tempPath = `${p}.trim-${process.pid}-${Date.now()}`;
   let inFd = -1;
   let outFd = -1;
   try {
+    if (!fs.existsSync(backupPath)) fs.copyFileSync(p, backupPath);
+
     inFd = fs.openSync(p, "r");
-    outFd = fs.openSync(out.path, "w");
+    outFd = fs.openSync(tempPath, "w");
     if (!readLogHeader(inFd)) throw new Error("not an SSL log file");
 
     const fileHeader = Buffer.alloc(16);
@@ -430,15 +432,29 @@ export function trimLogToGameProgress(id: string): LogFileInfo {
       off = payloadOff + size;
     }
   } catch (e) {
-    try { fs.unlinkSync(out.path); } catch { /* ignore */ }
+    try { fs.unlinkSync(tempPath); } catch { /* ignore */ }
     throw e;
   } finally {
     if (inFd !== -1) { try { fs.closeSync(inFd); } catch { /* ignore */ } }
     if (outFd !== -1) { try { fs.closeSync(outFd); } catch { /* ignore */ } }
   }
 
-  const updated = listLogs().find((f) => f.id === out.id);
+  fs.renameSync(tempPath, p);
+
+  const updated = listLogs().find((f) => f.id === id);
   if (!updated) throw new Error("trimmed log not found");
+  return updated;
+}
+
+export function restoreLogBackup(id: string): LogFileInfo {
+  const p = logPath(id);
+  if (!p) throw new Error("log not found");
+  const backupPath = backupPathForLogPath(p);
+  if (!fs.existsSync(backupPath)) throw new Error("backup not found");
+  fs.unlinkSync(p);
+  fs.renameSync(backupPath, p);
+  const updated = listLogs().find((f) => f.id === id);
+  if (!updated) throw new Error("restored log not found");
   return updated;
 }
 
@@ -447,6 +463,7 @@ export function deleteLog(id: string): boolean {
   if (!p) return false;
   try {
     fs.unlinkSync(p);
+    try { fs.unlinkSync(backupPathForLogPath(p)); } catch { /* ignore */ }
     return true;
   } catch {
     return false;

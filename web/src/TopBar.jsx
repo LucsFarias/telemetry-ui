@@ -56,7 +56,7 @@ function TeamColorToggle() {
 }
 
 function RecordingPill() {
-  const { recording } = useTelemetry();
+  const { recording, gc } = useTelemetry();
   const [open, setOpen] = useState(false);
   const [logs, setLogs] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -102,6 +102,9 @@ function RecordingPill() {
   };
 
   const latest = logs[0];
+  const blueName = gc?.blue?.name?.trim();
+  const yellowName = gc?.yellow?.name?.trim();
+  const gcDefaultName = blueName && yellowName ? `${blueName}-vs-${yellowName}` : "";
   const s = Math.floor((recording.durationMs || 0) / 1000);
   const mm = String(Math.floor(s / 60)).padStart(2, "0");
   const ss = String(s % 60).padStart(2, "0");
@@ -132,7 +135,11 @@ function RecordingPill() {
             </>
           ) : (
             <>
-              <button className="btn small primary" disabled={busy} onClick={() => post("/api/log/start")}>Start new recording</button>
+              <button
+                className="btn small primary"
+                disabled={busy}
+                onClick={() => post("/api/log/start", gcDefaultName ? { name: gcDefaultName } : undefined)}
+              >Start new recording</button>
               {latest ? (
                 <button className="btn small" disabled={busy} onClick={() => post("/api/log/resume", { id: latest.id })}>
                   Continue latest: {latest.name}

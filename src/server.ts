@@ -17,7 +17,7 @@ import { getSettings } from "./settings";
 import { Collector } from "./collector";
 import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
-import { listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress } from "./recorder";
+import { listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup } from "./recorder";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
@@ -295,6 +295,21 @@ async function main(): Promise<void> {
           return;
         }
         sendJson(res, trimLogToGameProgress(id));
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 400);
+      }
+      return;
+    }
+
+    if (url.startsWith("/api/log/restore-backup/") && req.method === "POST") {
+      try {
+        const id = url.slice("/api/log/restore-backup/".length);
+        const active = collector.record.status();
+        if (active.recording && active.id === id) {
+          sendJson(res, { error: "cannot restore active recording" }, 409);
+          return;
+        }
+        sendJson(res, restoreLogBackup(id));
       } catch (e) {
         sendJson(res, { error: (e as Error).message }, 400);
       }
