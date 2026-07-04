@@ -83,6 +83,12 @@ const mergeNetwork = (net = {}) => ({
   replayGameController: { ...DEFAULT_NETWORK.replayGameController, ...(net.replayGameController ?? {}) },
 });
 
+function isIPv4(s) {
+  if (typeof s !== "string") return false;
+  const parts = s.split(".");
+  return parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) >= 0 && Number(p) <= 255);
+}
+
 export default function Settings() {
   const { config, reloadConfig } = useTelemetry();
   const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS);
@@ -97,13 +103,7 @@ export default function Settings() {
   useEffect(() => {
     if (!config) return;
     const currentInterfaces = config.localInterfaces ?? [];
-    const localIps = new Set(currentInterfaces.map((iface) => iface.address));
     const prunedNetwork = mergeNetwork(config.network);
-    for (const key of Object.keys(DEFAULT_NETWORK)) {
-      if (typeof prunedNetwork[key] === "object" && prunedNetwork[key]?.interfaceIp && !localIps.has(prunedNetwork[key].interfaceIp)) {
-        prunedNetwork[key] = { ...prunedNetwork[key], interfaceIp: "" };
-      }
-    }
     setThresholds({ ...DEFAULT_THRESHOLDS, ...config.thresholds });
     setScales({ ...DEFAULT_SCALES, ...config.scales });
     setMaxRobots(config.maxRobots ?? 16);
@@ -139,7 +139,7 @@ export default function Settings() {
   const endpointPayload = (ep) => ({
     group: ep.group,
     port: Number(ep.port) || 0,
-    interfaceIp: interfaces.some((iface) => iface.address === ep.interfaceIp) ? ep.interfaceIp : "",
+    interfaceIp: isIPv4(ep.interfaceIp) ? ep.interfaceIp : "",
   });
 
   const refreshInterfaces = async () => {
@@ -185,6 +185,9 @@ export default function Settings() {
     <>
       <option value="">Auto interface</option>
       {currentValue === "__mixed__" ? <option value="__mixed__">Mixed interfaces</option> : null}
+      {currentValue && currentValue !== "__mixed__" && !interfaces.some((iface) => iface.address === currentValue) ? (
+        <option value={currentValue}>Custom ({currentValue})</option>
+      ) : null}
       {interfaces.map((iface) => (
         <option key={`${iface.name}-${iface.address}`} value={iface.address}>
           {iface.label}
@@ -245,6 +248,15 @@ export default function Settings() {
                       <select value={selectedInterface} onChange={(e) => setInterfaceGroup(group.keys, e.target.value === "__mixed__" ? "" : e.target.value)}>
                         {interfaceOptions(selectedInterface)}
                       </select>
+                    </label>
+                    <label className="network-interface-field manual">
+                      <span>Manual IP</span>
+                      <input
+                        type="text"
+                        value={selectedInterface === "__mixed__" ? "" : selectedInterface}
+                        placeholder="optional local interface IP"
+                        onChange={(e) => setInterfaceGroup(group.keys, e.target.value.trim())}
+                      />
                     </label>
                     <div className="network-endpoints">
                       {group.rows.map(({ key, label, dir, note }) => (

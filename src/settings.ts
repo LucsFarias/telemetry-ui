@@ -139,15 +139,14 @@ function isIPv4(s: unknown): s is string {
 }
 
 function normEndpoint(input: Partial<Endpoint> | undefined, base: Endpoint): Endpoint {
-  const localIps = new Set(listNetworkInterfaces().map((iface) => iface.address));
   const hasInterfaceIp = !!input && Object.prototype.hasOwnProperty.call(input, "interfaceIp");
   const interfaceIp = hasInterfaceIp
-    ? (isIPv4(input?.interfaceIp) && localIps.has(input.interfaceIp) ? input.interfaceIp : undefined)
+    ? (input?.interfaceIp === "" ? "" : isIPv4(input?.interfaceIp) ? input.interfaceIp : undefined)
     : base.interfaceIp;
   return {
     group: isIPv4(input?.group) ? input.group : base.group,
     port: clampInt(input?.port, 1, 65535, base.port),
-    ...(interfaceIp ? { interfaceIp } : {}),
+    ...(interfaceIp !== undefined ? { interfaceIp } : {}),
   };
 }
 
