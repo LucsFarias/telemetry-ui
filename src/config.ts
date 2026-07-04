@@ -16,9 +16,9 @@ export const CONTROL_GROUP = "224.0.1.99";
 export const CONTROL_PORT = 19901;
 
 // how often we resend the latest velocity to keep the robot moving.
-// ssl-embedded's test.py uses 100 Hz; 30 Hz is enough with the pi's forwarder
-// and keeps CPU/bandwidth low.
-export const CONTROL_SEND_HZ = 30;
+// Match ssl-embedded/python/scripts/test.py (100 Hz) so manual control has the
+// same responsiveness as the direct Python sender.
+export const CONTROL_SEND_HZ = 100;
 
 // stop the robot automatically if the UI has not touched the command in this
 // long (fail-safe if the browser tab freezes or the network drops).

@@ -133,6 +133,9 @@ export class CommandSender {
       updatedAt: performance.now(),
     };
     this.commands.set(patch.id, merged);
+    // Send once immediately so UI key changes are not delayed until the next
+    // periodic 100 Hz tick.
+    this.tick();
   }
 
   clear(id: number): void {
