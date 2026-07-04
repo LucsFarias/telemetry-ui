@@ -23,6 +23,7 @@ import { evaluateAlerts } from "./alerts";
 
 const HEADER_LEN = 12 + 4;
 const PAUSED_REBROADCAST_MS = 250;
+const PAUSED_VISION_PACKET_COUNT = 3;
 
 interface IndexEntry {
   offset: number;   // file byte offset of the record header
@@ -77,7 +78,8 @@ export class ReplayEngine {
   private replayStartMs = 0;          // current position (ms into recording) when play() was called
   private timer: NodeJS.Timeout | null = null;
   private pausedBroadcastTimer: NodeJS.Timeout | null = null;
-  private lastBroadcastPayloads = new Map<number, Buffer>();
+  private lastVisionPayloads: Buffer[] = [];
+  private lastRefereePayload: Buffer | null = null;
 
   private playedPackets = 0;
 
@@ -164,7 +166,8 @@ export class ReplayEngine {
     this.pause();
     this.cursor = 0;
     this.playedPackets = 0;
-    this.lastBroadcastPayloads.clear();
+    this.lastVisionPayloads = [];
+    this.lastRefereePayload = null;
     this.sinks.reset();
   }
   seek(ms: number): void {
@@ -240,12 +243,13 @@ export class ReplayEngine {
   }
 
   private startPausedBroadcast(): void {
-    if (this.playing || this.pausedBroadcastTimer || this.lastBroadcastPayloads.size === 0) return;
+    if (this.playing || this.pausedBroadcastTimer || (!this.lastRefereePayload && !this.lastVisionPayloads.length)) return;
     this.pausedBroadcastTimer = setInterval(() => {
       if (this.playing) return;
-      for (const [type, payload] of this.lastBroadcastPayloads) {
-        this.sinks.broadcast?.(type, payload);
+      for (const payload of this.lastVisionPayloads) {
+        this.sinks.broadcast?.(REC_TYPE.vision, payload);
       }
+      if (this.lastRefereePayload) this.sinks.broadcast?.(REC_TYPE.referee, this.lastRefereePayload);
     }, PAUSED_REBROADCAST_MS);
   }
 
@@ -265,8 +269,11 @@ export class ReplayEngine {
           const msg = this.sinks.VisionWrapper.decode(payload);
           const obj = this.sinks.VisionWrapper.toObject(msg, { defaults: true });
           this.sinks.field.ingest(obj);
+          this.lastVisionPayloads.push(payload);
+          if (this.lastVisionPayloads.length > PAUSED_VISION_PACKET_COUNT) {
+            this.lastVisionPayloads.shift();
+          }
           if (!countOnly) {
-            this.lastBroadcastPayloads.set(e.type, payload);
             this.sinks.broadcast?.(e.type, payload);
           }
           break;
@@ -275,8 +282,8 @@ export class ReplayEngine {
           const msg = this.sinks.Referee.decode(payload);
           const obj = this.sinks.Referee.toObject(msg, { defaults: true, enums: String });
           this.sinks.gc.ingest(obj);
+          this.lastRefereePayload = payload;
           if (!countOnly) {
-            this.lastBroadcastPayloads.set(e.type, payload);
             this.sinks.broadcast?.(e.type, payload);
           }
           break;
