@@ -28,11 +28,8 @@ export interface Command {
   kickStrength: number;   // 0..1 (UI slider) — sent as Speed.kickStrength
   dribblerSpeed: number;  // 0..1
 
-  // one-shot pulses — sent for exactly the next tick then auto-cleared, so
-  // e.g. pressing "kick" fires a single flat-kick packet (front:true) instead
-  // of a stream of them.
-  pulseFront: boolean;
-  pulseChip: boolean;
+  front: boolean;
+  chip: boolean;
 
   updatedAt: number; // performance.now() when last touched
 }
@@ -47,8 +44,8 @@ export interface CommandPatch {
   dribbler?: boolean;
   kickStrength?: number;
   dribblerSpeed?: number;
-  front?: boolean; // one-shot kick
-  chip?: boolean;  // one-shot chip
+  front?: boolean;
+  chip?: boolean;
 }
 
 export class CommandSender {
@@ -126,10 +123,8 @@ export class CommandSender {
       dribbler: patch.dribbler ?? prev?.dribbler ?? false,
       kickStrength: patch.kickStrength ?? prev?.kickStrength ?? 0,
       dribblerSpeed: patch.dribblerSpeed ?? prev?.dribblerSpeed ?? 0,
-      // pulses are additive — never inherit from previous (they're consumed
-      // in the next tick), but a new true wins over an old false.
-      pulseFront: !!patch.front || !!prev?.pulseFront,
-      pulseChip: !!patch.chip || !!prev?.pulseChip,
+      front: patch.front ?? prev?.front ?? false,
+      chip: patch.chip ?? prev?.chip ?? false,
       updatedAt: performance.now(),
     };
     this.commands.set(patch.id, merged);
@@ -179,12 +174,9 @@ export class CommandSender {
         dribbler: c.dribbler,
         kickStrength: c.kickStrength,
         dribblerSpeed: c.dribblerSpeed,
-        front: c.pulseFront,
-        chip: c.pulseChip,
+        front: c.front,
+        chip: c.chip,
       };
-      // consume the one-shot pulses so they only fire for one packet
-      if (c.pulseFront) c.pulseFront = false;
-      if (c.pulseChip) c.pulseChip = false;
       return s;
     });
 
