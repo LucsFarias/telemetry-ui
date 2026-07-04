@@ -69,6 +69,12 @@ export function TelemetryProvider({ children }) {
       setRecording(state.recording ?? { active: false, id: null, name: "", durationMs: 0, bytes: 0 });
       setReplay(state.replay ?? null);
       setGameOn(!!state.gameOn);
+      setConfig((prev) => ({
+        ...(prev ?? {}),
+        team: state.team ?? prev?.team ?? "blue",
+        teamMode: state.teamMode ?? prev?.teamMode ?? "auto",
+        detectedTeam: state.detectedTeam ?? null,
+      }));
       setConnected(true);
     };
 
@@ -92,8 +98,22 @@ export function TelemetryProvider({ children }) {
     }
   }, [reloadConfig]);
 
+  const setTeamRemote = useCallback(async (team, teamMode = "manual") => {
+    setConfig((prev) => ({ ...(prev ?? {}), team, teamMode }));
+    try {
+      await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ team, teamMode }),
+      });
+      await reloadConfig();
+    } catch {
+      /* next SSE/config refresh will restore truth if the POST failed */
+    }
+  }, [reloadConfig]);
+
   return (
-    <TelemetryContext.Provider value={{ robots, summary, field, gc, recording, replay, gameOn, setGameOn: setGameOnRemote, config, connected, getHistory, reloadConfig }}>
+    <TelemetryContext.Provider value={{ robots, summary, field, gc, recording, replay, gameOn, setGameOn: setGameOnRemote, config, connected, getHistory, reloadConfig, setTeam: setTeamRemote }}>
       {children}
     </TelemetryContext.Provider>
   );

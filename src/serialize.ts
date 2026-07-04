@@ -5,7 +5,7 @@
  */
 
 import { STALE_MS } from "./config";
-import { getSettings } from "./settings";
+import { getSettings, updateSettings, type TeamColor } from "./settings";
 import { listNetworkInterfaces } from "./receiver";
 import type { Summary } from "./collector";
 import type { Alert } from "./types";
@@ -40,6 +40,9 @@ export interface StateJson {
   robots: RobotJson[];
   field: FieldSnapshot;
   gameController: GcSnapshot;
+  team: TeamColor;
+  teamMode: "auto" | "manual";
+  detectedTeam: TeamColor | null;
   gameOn: boolean;
   recording: {
     active: boolean;
@@ -53,6 +56,22 @@ export interface StateJson {
 
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 const r0 = (n: number): number => Math.round(n);
+
+function normalizeTeamName(name: string | undefined): string {
+  return (name ?? "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function detectRobocinTeam(gc: GcSnapshot): TeamColor | null {
+  const blue = normalizeTeamName(gc.blue?.name);
+  const yellow = normalizeTeamName(gc.yellow?.name);
+  if (blue.includes("robocin")) return "blue";
+  if (yellow.includes("robocin")) return "yellow";
+  return null;
+}
 
 const mg = (g: { m1: number; m2: number; m3: number; m4: number }): [number, number, number, number] => [
   r3(g.m1),
@@ -91,12 +110,21 @@ export function serializeState(
   rec: RecorderStatus,
   replay: ReplayStatus | null,
 ): StateJson {
+  const settings = getSettings();
+  const detectedTeam = gc.online ? detectRobocinTeam(gc) : null;
+  if (settings.teamMode === "auto" && detectedTeam && detectedTeam !== settings.team) {
+    updateSettings({ team: detectedTeam });
+  }
+  const current = detectedTeam && settings.teamMode === "auto" ? detectedTeam : getSettings().team;
   return {
     ts: Date.now(),
     summary,
     robots: views.map(serializeRobot),
     field: serializeField(field),
     gameController: gc,
+    team: current,
+    teamMode: getSettings().teamMode,
+    detectedTeam,
     gameOn: getSettings().gameOn,
     recording: {
       active: rec.recording,
@@ -128,6 +156,7 @@ export function serializeConfig() {
     maxRobots: s.maxRobots,
     names: s.names,
     team: s.team,
+    teamMode: s.teamMode,
     gameOn: s.gameOn,
     replayBroadcast: s.replayBroadcast,
     staleMs: STALE_MS,

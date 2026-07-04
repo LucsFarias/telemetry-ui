@@ -54,6 +54,13 @@ export interface RecorderStatus {
   packets: { vision: number; referee: number; feedback: number };
 }
 
+export interface LogPackets {
+  vision: number;
+  referee: number;
+  feedback: number;
+  other: number;
+}
+
 export class Recorder {
   private fd: number | null = null;
   private id: string | null = null;
@@ -178,7 +185,7 @@ export interface LogFileInfo {
   bytes: number;
   createdAt: number; // unix ms
   durationMs?: number;
-  packets?: { vision: number; referee: number; feedback: number; other: number };
+  packets?: LogPackets;
 }
 
 /**
@@ -186,7 +193,7 @@ export interface LogFileInfo {
  * counts. Only reads 16-byte record headers, seeking past the payload each
  * time, so it stays fast even on multi-MB files.
  */
-function scanLogMeta(p: string, totalBytes: number): { durationMs: number; packets: LogFileInfo["packets"] } {
+function scanLogMeta(p: string, totalBytes: number): { durationMs: number; packets: LogPackets } {
   const packets = { vision: 0, referee: 0, feedback: 0, other: 0 };
   const empty = { durationMs: 0, packets };
   let fd = -1;

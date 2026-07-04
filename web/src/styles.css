@@ -575,6 +575,48 @@ body {
   background: rgba(224, 169, 46, 0.16);
   color: var(--yellow);
 }
+.team-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.35px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.team-toggle small {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.5px;
+}
+.team-toggle.blue {
+  border-color: rgba(79, 142, 240, 0.55);
+  background: rgba(79, 142, 240, 0.14);
+}
+.team-toggle.yellow {
+  border-color: rgba(224, 169, 46, 0.62);
+  background: rgba(224, 169, 46, 0.15);
+}
+.team-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.team-dot.blue {
+  background: #4f8ef0;
+  box-shadow: 0 0 7px rgba(79, 142, 240, 0.75);
+}
+.team-dot.yellow {
+  background: var(--yellow);
+  box-shadow: 0 0 7px rgba(224, 169, 46, 0.75);
+}
 .game-toggle {
   display: inline-flex;
   align-items: center;

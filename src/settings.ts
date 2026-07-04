@@ -44,6 +44,7 @@ export interface Scales {
 }
 
 export type TeamColor = "blue" | "yellow";
+export type TeamMode = "auto" | "manual";
 
 /** Group+port pair for a UDP multicast channel. */
 export interface Endpoint {
@@ -68,6 +69,7 @@ export interface Settings {
   maxRobots: number;
   names: Record<string, string>;
   team: TeamColor; // which team's robots (on the vision field) are "ours"
+  teamMode: TeamMode; // auto follows Game Controller team names; manual keeps team
   network: Network;
   gameOn: boolean; // when true, backend refuses to forward robot control commands
   replayBroadcast: boolean; // when true, replay re-emits vision/referee to replay endpoints
@@ -100,6 +102,7 @@ function defaults(): Settings {
     maxRobots: MAX_ROBOTS,
     names: { ...DEFAULT_NAMES },
     team: "blue",
+    teamMode: "auto",
     network: {
       telemetry:      { group: MULTICAST_GROUP, port: RECEIVE_PORT, interfaceIp: robotIface },
       vision:         { group: VISION_GROUP,    port: VISION_PORT, interfaceIp: fieldIface },
@@ -170,6 +173,7 @@ function normalize(input: Partial<Settings> | undefined, base: Settings): Settin
     maxRobots: clampInt(input?.maxRobots, 1, 64, base.maxRobots),
     names: { ...base.names, ...(input?.names ?? {}) },
     team: input?.team === "yellow" || input?.team === "blue" ? input.team : base.team,
+    teamMode: input?.teamMode === "manual" || input?.teamMode === "auto" ? input.teamMode : base.teamMode,
     network: {
       telemetry:      normEndpoint(input?.network?.telemetry,      base.network.telemetry),
       vision:         normEndpoint(input?.network?.vision,         base.network.vision),
