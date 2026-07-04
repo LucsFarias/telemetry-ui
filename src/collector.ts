@@ -177,15 +177,15 @@ export class Collector {
   }
 
   view(): RobotView[] {
-    return this.registry.view();
+    return this.registry.view(this.replayEngine ? Number.POSITIVE_INFINITY : undefined);
   }
 
   fieldView(): FieldSnapshot {
-    return this.field.view();
+    return this.field.view(this.replayEngine ? Number.POSITIVE_INFINITY : undefined);
   }
 
   gcView(): GcSnapshot {
-    return this.gc.view();
+    return this.gc.view(this.replayEngine ? Number.POSITIVE_INFINITY : undefined);
   }
 
   get commands(): CommandSender {
