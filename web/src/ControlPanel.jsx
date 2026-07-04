@@ -158,6 +158,7 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
       if (AXIS_KEYS[e.key]) {
         e.preventDefault();
         if (e.repeat) return;
+        setActive(true);
         setPressed((prev) => {
           if (prev.has(e.key)) return prev;
           const n = new Set(prev);
@@ -190,7 +191,7 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, [robotId, fireKick]);
+  }, [gameOn, robotId, fireKick]);
 
   // push immediately when the pressed set changes (feels instant), then keep
   // pushing at POST_HZ so a held key keeps the robot moving even if a single
@@ -362,7 +363,7 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
       </div>
 
       <div className="control-hint">
-        <b>Space</b> to {active ? "stop sending" : "start sending"} · arrows to move ·
+        arrows to move/start · <b>Space</b> to {active ? "stop sending" : "arm/stop"} ·
         <b> &lt; &gt;</b> rotate · <b>C</b> charge · <b>D</b> dribble ·
         <b> Z</b> kick · <b>X</b> chip · fail-safe stop after 500ms silence
       </div>
