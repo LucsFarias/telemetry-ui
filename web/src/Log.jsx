@@ -124,6 +124,20 @@ export default function Log() {
       setError(`rename failed: ${e.message}`);
     } finally { setBusy(false); }
   };
+  const trimProgress = async (id) => {
+    if (!confirm("Create a trimmed copy that removes periods where Game Controller time is not progressing?")) return;
+    setBusy(true); setError("");
+    try {
+      const r = await fetch(`/api/log/trim-progress/${encodeURIComponent(id)}`, { method: "POST" });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || `trim failed (${r.status})`);
+      }
+      await refresh();
+    } catch (e) {
+      setError(`trim failed: ${e.message}`);
+    } finally { setBusy(false); }
+  };
   const replayNow = async (id, name) => {
     setError("");
     if (gameOn) { setError("cannot replay while the game is on"); return; }
@@ -247,6 +261,7 @@ export default function Log() {
                           title={gameOn ? "Locked while the game is on" : "Replay this recording"}
                         >▶ Replay</button>
                         <a className="btn small" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
+                        <button className="btn small" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
                         <button className="btn small danger" onClick={() => del(f.id)}>Delete</button>
                       </>
                     )}

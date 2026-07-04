@@ -29,6 +29,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadRefereeType } from "./gcProto";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const LOGS_DIR = path.resolve(here, "../logs");
@@ -288,6 +289,156 @@ export function renameLog(id: string, name?: string): LogFileInfo {
 
   const updated = listLogs().find((f) => f.id === nextId);
   if (!updated) throw new Error("renamed log not found");
+  return updated;
+}
+
+interface ActiveInterval {
+  start: bigint;
+  end: bigint;
+}
+
+function readLogHeader(fd: number): boolean {
+  const header = Buffer.alloc(16);
+  if (fs.readSync(fd, header, 0, 16, 0) < 16) return false;
+  return header.subarray(0, 12).toString("utf8") === "SSL_LOG_FILE";
+}
+
+function appendInterval(intervals: ActiveInterval[], start: bigint, end: bigint): void {
+  if (end <= start) return;
+  const last = intervals[intervals.length - 1];
+  if (last && start <= last.end) {
+    if (end > last.end) last.end = end;
+    return;
+  }
+  intervals.push({ start, end });
+}
+
+function gameProgressIntervals(p: string, totalBytes: number): ActiveInterval[] {
+  const Referee = loadRefereeType();
+  const intervals: ActiveInterval[] = [];
+  let fd = -1;
+  try {
+    fd = fs.openSync(p, "r");
+    if (!readLogHeader(fd)) return intervals;
+
+    let off = 16;
+    const recHead = Buffer.alloc(16);
+    let prev: { ts: bigint; stage: string; stageTimeLeft: number } | null = null;
+    while (off + 16 <= totalBytes) {
+      const n = fs.readSync(fd, recHead, 0, 16, off);
+      if (n < 16) break;
+      const ts = recHead.readBigInt64BE(0);
+      const type = recHead.readInt32BE(8);
+      const size = recHead.readInt32BE(12);
+      const payloadOff = off + 16;
+      if (size < 0 || payloadOff + size > totalBytes) break;
+
+      if (type === REC_TYPE.referee) {
+        const payload = Buffer.alloc(size);
+        fs.readSync(fd, payload, 0, size, payloadOff);
+        const msg = Referee.decode(payload);
+        const obj = Referee.toObject(msg, { enums: String, longs: Number }) as {
+          stage?: string;
+          stage_time_left?: number;
+        };
+        if (typeof obj.stage_time_left === "number") {
+          const current = { ts, stage: obj.stage ?? "", stageTimeLeft: obj.stage_time_left };
+          if (
+            prev &&
+            prev.stage === current.stage &&
+            prev.stageTimeLeft - current.stageTimeLeft > 1000
+          ) {
+            appendInterval(intervals, prev.ts, current.ts);
+          }
+          prev = current;
+        }
+      }
+
+      off = payloadOff + size;
+    }
+  } finally {
+    if (fd !== -1) { try { fs.closeSync(fd); } catch { /* ignore */ } }
+  }
+  return intervals;
+}
+
+function nextAvailableTrimPath(id: string, sourceName: string): { id: string; path: string } {
+  const m = id.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
+  const prefix = m ? m[1] : id;
+  const baseName = `${safeLogName(sourceName)}_trimmed`;
+  for (let i = 0; i < 1000; i++) {
+    const name = i === 0 ? baseName : `${baseName}_${i}`;
+    const nextId = `${prefix}_${name}`;
+    const nextPath = path.join(LOGS_DIR, `${nextId}.rlog`);
+    if (!fs.existsSync(nextPath)) return { id: nextId, path: nextPath };
+  }
+  throw new Error("could not allocate trimmed log name");
+}
+
+export function trimLogToGameProgress(id: string): LogFileInfo {
+  const p = logPath(id);
+  if (!p) throw new Error("log not found");
+  const st = fs.statSync(p);
+  const source = listLogs().find((f) => f.id === id);
+  const intervals = gameProgressIntervals(p, st.size);
+  if (!intervals.length) throw new Error("no Game Controller time-progress intervals found");
+
+  const out = nextAvailableTrimPath(id, source?.name ?? id);
+  let inFd = -1;
+  let outFd = -1;
+  try {
+    inFd = fs.openSync(p, "r");
+    outFd = fs.openSync(out.path, "w");
+    if (!readLogHeader(inFd)) throw new Error("not an SSL log file");
+
+    const fileHeader = Buffer.alloc(16);
+    HEADER_MAGIC.copy(fileHeader, 0);
+    fileHeader.writeInt32BE(HEADER_VERSION, 12);
+    fs.writeSync(outFd, fileHeader, 0, fileHeader.length);
+
+    let off = 16;
+    let intervalIdx = 0;
+    let elapsedBefore = 0n;
+    const baseTs = intervals[0].start;
+    const recHead = Buffer.alloc(16);
+    while (off + 16 <= st.size && intervalIdx < intervals.length) {
+      const n = fs.readSync(inFd, recHead, 0, 16, off);
+      if (n < 16) break;
+      const ts = recHead.readBigInt64BE(0);
+      const type = recHead.readInt32BE(8);
+      const size = recHead.readInt32BE(12);
+      const payloadOff = off + 16;
+      if (size < 0 || payloadOff + size > st.size) break;
+
+      while (intervalIdx < intervals.length && ts > intervals[intervalIdx].end) {
+        elapsedBefore += intervals[intervalIdx].end - intervals[intervalIdx].start;
+        intervalIdx++;
+      }
+
+      const interval = intervals[intervalIdx];
+      if (interval && ts >= interval.start && ts <= interval.end) {
+        const payload = Buffer.alloc(size);
+        fs.readSync(inFd, payload, 0, size, payloadOff);
+        const newHead = Buffer.alloc(16);
+        newHead.writeBigInt64BE(baseTs + elapsedBefore + (ts - interval.start), 0);
+        newHead.writeInt32BE(type, 8);
+        newHead.writeInt32BE(size, 12);
+        fs.writeSync(outFd, newHead, 0, newHead.length);
+        fs.writeSync(outFd, payload, 0, payload.length);
+      }
+
+      off = payloadOff + size;
+    }
+  } catch (e) {
+    try { fs.unlinkSync(out.path); } catch { /* ignore */ }
+    throw e;
+  } finally {
+    if (inFd !== -1) { try { fs.closeSync(inFd); } catch { /* ignore */ } }
+    if (outFd !== -1) { try { fs.closeSync(outFd); } catch { /* ignore */ } }
+  }
+
+  const updated = listLogs().find((f) => f.id === out.id);
+  if (!updated) throw new Error("trimmed log not found");
   return updated;
 }
 
