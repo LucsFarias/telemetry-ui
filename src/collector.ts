@@ -212,6 +212,7 @@ export class Collector {
     if (!p) throw new Error("log not found");
     // stop any live recording — replay would loop it back through the taps
     if (this.recorder.isRecording()) this.recorder.stop();
+    this.commander.clearAll();
     if (this.replayEngine) this.replayEngine.close();
     // wipe live-derived state so the replay starts from a clean slate
     this.registry.clear();

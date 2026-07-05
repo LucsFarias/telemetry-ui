@@ -187,6 +187,11 @@ async function main(): Promise<void> {
             sendJson(res, { error: "controls locked while the game is on", ...collector.commands.status() }, 423);
             return;
           }
+          if (collector.replayStatus()?.active) {
+            collector.commands.clearAll();
+            sendJson(res, { error: "controls locked while replay is active", ...collector.commands.status() }, 423);
+            return;
+          }
           if (body.active === false) {
             collector.commands.clear(id);
           } else {
@@ -360,6 +365,11 @@ async function main(): Promise<void> {
 
     if (url.startsWith("/api/log/") && req.method === "DELETE") {
       const id = url.slice("/api/log/".length);
+      const active = collector.record.status();
+      if (active.recording && active.id === id) {
+        sendJson(res, { error: "cannot delete active recording" }, 409);
+        return;
+      }
       const ok = deleteLog(id);
       if (!ok) { sendJson(res, { error: "not found" }, 404); return; }
       sendJson(res, { ok: true });

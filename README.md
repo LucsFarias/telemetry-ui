@@ -1,215 +1,216 @@
 # telemetry-ui
 
-Self-contained **Node + TypeScript** monitor and **React** web UI for SSL robot
-telemetry. It listens to the same UDP multicast `Feedback` protobuf packets as the
-Python `telemetry_monitor`, decodes them, evaluates alerts, and shows up to **16 robots**
-live in the browser. It also joins the standard SSL-Vision multicast group to
-render a live top-down **field view** on the per-robot page.
+`telemetry-ui` is the Node/TypeScript + React operations console for RoboCIn SSL telemetry. It ingests robot feedback, SSL-Vision, and SSL Game Controller packets; serves a browser UI over HTTP/SSE; sends manual/test robot commands; records everything to `.rlog`; and replays logs into the same UI state.
 
+## Architecture at a glance
+
+```text
+Robots / test fakes
+  └─ UDP 224.0.1.99:19903 raw ssl.Feedback
+       receiver.ts → parser.ts → alerts.ts → registry.ts
+
+SSL-Vision
+  └─ UDP 224.5.23.2:10006 SSL_WrapperPacket
+       receiver.ts → visionProto.ts → field.ts
+
+SSL Game Controller
+  └─ UDP 224.5.23.1:10003 Referee
+       receiver.ts → gcProto.ts → gc.ts
+
+Browser UI
+  └─ GET /stream SSE @ PUSH_HZ (10 Hz)
+       server.ts → serialize.ts → TelemetryProvider.jsx
+
+Manual/testing commands
+  └─ POST /api/control → sender.ts
+       UDP 224.0.1.99:19901 WrapperMessage.command @ CONTROL_SEND_HZ (100 Hz)
+
+Recording
+  └─ recorder.ts writes .rlog records:
+       1 vision, 2 referee, 4 feedback, 5 command
+
+Replay
+  └─ replay.ts reads .rlog → same registries → same SSE/UI
 ```
-robot / fake_robot ──UDP multicast (raw Feedback proto, 224.0.1.99:19903)──▶
-  collector (receiver → protobuf decode → alerts → registry)
-    └─ HTTP + SSE server (:8080)  ──/stream JSON @10Hz──▶  React app
 
-SSL-Vision  ──UDP multicast (SSL_WrapperPacket proto, 224.5.23.2:10006)──▶
-  collector (vision receiver → protobuf decode → field registry) ──/stream──▶
+`collector.ts` is the backend composition root. It owns the robot, field, GC, command sender, recorder, replay broadcaster, and replay engine. Keep cross-stream wiring there instead of scattering it through route handlers.
 
-SSL Game-Controller  ──UDP multicast (Referee proto, 224.5.23.1:10003)──▶
-  collector (gc receiver → protobuf decode → gc registry) ──/stream──▶
+## Frontend pages
 
-telemetry-ui ──UDP multicast (WrapperMessage.command, 224.0.1.99:19901)──▶ robot
-  (only when GAME OFF; ~30 Hz per active id; auto-stop after 500 ms silence)
+The React app is in `web/src` and uses client-side routing:
 
-collector → recorder ──.rlog file (ssl-go-tools format)──▶ logs/
-replay engine ──.rlog file──▶ same registries → SSE
+| Route | Purpose |
+|---|---|
+| `/` and `/game` | Match view: field, robot list, GC details comparison, latest GC events. |
+| `/robot/:id` | Per-robot detail: stat tiles, motor charts, warnings, field highlight, manual control panel. |
+| `/analysis` | Multi-robot motor telemetry charts. |
+| `/testing` | Timed vx/vy/w movement scripts. `Run + record` starts/stops a log around the script. |
+| `/log` | Recording list, replay, trim/recover/export/download/delete. |
+| `/settings` | Thresholds, scales, network endpoints, team mode, robot names. |
+
+Shared shell components:
+
+- `AppShell.jsx` lays out the fixed left rail and top bar.
+- `RobotRail.jsx` holds navigation and robot status links.
+- `TopBar.jsx` holds the GC readout, team color, fleet summary, recording pill, page actions, and GAME toggle.
+- `TelemetryProvider.jsx` owns the single SSE connection and shared client state.
+- `PageHeaderContext.jsx` lets pages set titles/right-side actions. TopBar intentionally does not render subtitles.
+
+## Backend modules
+
+| Module | Responsibility |
+|---|---|
+| `server.ts` | HTTP routing, static UI serving, SSE stream, APIs. No framework. |
+| `collector.ts` | Long-lived pipeline orchestration and replay/live mode switching. |
+| `receiver.ts` | UDP multicast socket binding and interface resolution. |
+| `proto.ts`, `visionProto.ts`, `gcProto.ts` | Vendored protobuf loading with `keepCase` where needed. |
+| `parser.ts` | Robot feedback protobuf → `RobotSnapshot`. Normalizes capacitor `0..1` to percent. |
+| `alerts.ts` | Robot alert evaluation from thresholds. |
+| `registry.ts` | Robot freshness and robot state. |
+| `field.ts` | SSL-Vision geometry/ball/robot registry with freshness expiry. Replay passes replay-time here. |
+| `gc.ts` | Game Controller state, team cards/timers/fouls, action timer, and game events. |
+| `sender.ts` | Outbound command sender at `CONTROL_SEND_HZ = 100`, with stale command fail-safe. |
+| `recorder.ts` | `.rlog` writer/list/rename/trim/recover/export/delete. |
+| `replay.ts` | `.rlog` indexer/player into registries. |
+| `replayBroadcast.ts` | Optional replay re-broadcast to multicast endpoints. |
+| `settings.ts` | Mutable `settings.json` persistence and live network rebind detection. |
+| `serialize.ts` | Internal state → browser JSON shape. |
+
+## Network and control behavior
+
+Defaults are in `src/config.ts` and editable in Settings:
+
+| Stream | Default |
+|---|---|
+| Robot feedback in | `224.0.1.99:19903` |
+| Robot command out | `224.0.1.99:19901` |
+| SSL-Vision in | `224.5.23.2:10006` |
+| Game Controller in | `224.5.23.1:10003` |
+| HTTP/SSE | `localhost:8080` |
+| Vite dev UI | `localhost:5173` |
+
+Manual controls and test scripts send `POST /api/control` heartbeats. The backend stores the latest command per robot and emits `WrapperMessage.command.speed[]` at 100 Hz. Commands are dropped after `CONTROL_STALE_MS = 500` ms if the browser stops refreshing them.
+
+Safety locks:
+
+- `gameOn` blocks all control at `/api/control` and in `sender.ts`.
+- Replay active blocks `POST /api/control` in the backend and locks the control panel in the UI so replay keyboard shortcuts do not conflict with robot control. `DELETE /api/control` remains allowed so stale commands can always be cleared.
+- Testing page refuses to run when GAME is on or replay is active.
+
+## Recording format
+
+Recordings live under `telemetry-ui/logs/` and are gitignored. Raw telemetry-ui `.rlog` files use `SSL_LOG_FILE` framing, but include telemetry-ui-local record types. Use **Export SSL** / `exportLogForSslLogTools()` to create `logs/ssl-logtools/<id>.log.gz` for official SSL LogPlayer / ssl-go-tools consumption.
+
+The file header and record envelope are:
+
+```text
+Header:
+  char[12] "SSL_LOG_FILE"
+  int32    version = 1
+
+Record:
+  int64 timestamp_ns
+  int32 type
+  int32 message_size
+  byte[] payload
 ```
 
-Four pages (client-side routing):
-- **`/` Overview** — fixed 4×4 grid of robot cards.
-- **`/robot/:id` Detail** — hero identity (in TopBar) + stat tiles, per-motor
-  line charts, warnings panel, **SSL-Vision field view**, and a **manual
-  keyboard control panel** (arrows for vx/vy, `<`/`>` for w, Space to arm,
-  C=charge, D=dribbler, Z=kick, X=chip, kick-strength slider). Whole page fits
-  in one viewport.
-- **`/log` Recordings** — start/stop recording every packet stream to a `.rlog`
-  file (ssl-go-tools compatible), browse past recordings, download / delete /
-  **replay**.
-- **`/settings` Settings** — thresholds, scales, network endpoints, robot names.
+Record types used by telemetry-ui:
 
-A persistent left **rail** lists every robot (pattern + id, colored by status)
-plus Home / Recordings / Settings shortcuts. A fixed **TopBar** appears on every
-page with:
-- the current page's title + subtitle on the left,
-- an **SSL Game-Controller readout** in the middle (score, stage, command,
-  time-left),
-- a **REC pill** (while recording), page-specific actions, and a global
-  **GAME ON/OFF toggle** on the right. GAME ON greys out the control panel
-  and the backend refuses to forward any Speed command — safe to leave on
-  during a real match.
+| Type | Payload | Notes |
+|---:|---|---|
+| `1` | SSL-Vision `SSL_WrapperPacket` | Local `.rlog` vision type. |
+| `2` | SSL Game Controller `Referee` | Local `.rlog` referee type. |
+| `4` | Robot `ssl.Feedback` | telemetry-ui extension. |
+| `5` | Robot `ssl.WrapperMessage.command` | telemetry-ui extension for what this PC actually sent. |
 
-When a recording is being replayed, a **playback bar** appears just below the
-TopBar with play/pause, ±5s jump, scrubbable timeline, and speed selector
-(0.25× → 8×).
+Official SSL logs and tournament exports usually contain only vision/referee and no local PC command records; telemetry-ui must continue to read those as `command = 0`.
 
-The SSL protocol `.proto` files under `proto/vision/` and `proto/gc/` are
-vendored from
-[RoboCup-SSL/ssl-vision-client](https://github.com/RoboCup-SSL/ssl-vision-client)
-so this project has **no runtime dependency** on ssl-vision-client,
-ssl-game-controller, or ssl-go-tools — telemetry-ui speaks all four wire
-protocols itself and writes/reads the standard SSL log format.
+Important operations:
 
-## Requirements
-- Node 18+ (uses `dgram`, built-in `fetch` not needed). Tested on Node 25.
-- For test data: Python 3 with the repo's `telemetry_monitor` (protobuf installed).
+- `POST /api/log/start` starts recording all incoming streams plus outbound command packets.
+- `POST /api/log/stop` closes the file.
+- `POST /api/log/trim-progress/:id` creates `logs/trimmed/<id>.rlog` and preserves the original in `logs/backups/<id>.rlog`.
+- `POST /api/log/restore-backup/:id` restores the backup.
+- `POST /api/log/export-ssl/:id` writes `logs/ssl-logtools/<id>.log.gz` with official vision/referee record types for SSL LogPlayer tooling.
+- `DELETE /api/log/:id` permanently deletes matching root/trimmed/backup/export files. The UI requires a two-click `Delete` → `Confirm delete`.
 
-## Run it
+## Replay decisions
 
-### First-time setup / rebuild
-Install dependencies and build the React app when you have internet:
+Replay suspends live packet ingestion in `collector.ts` so log state does not mix with live state. It writes decoded packets into the same registries the live pipeline uses, which keeps the UI simple.
+
+Replay-specific details:
+
+- `ReplayEngine.open()` indexes records once, then lazily decodes packets during play/seek.
+- `seek(ms)` resets registries and replays packets up to the cursor so score/field/robot state is coherent.
+- Field freshness uses replay time, not wall time, so one-frame false SSL-Vision detections expire correctly while paused or replaying at speed.
+- Robot/GC views are allowed to hold while replay is paused/end-held; live mode uses normal freshness.
+- Command records (`type = 5`) are recorded and counted for debugging what this PC sent, but replay does not re-send them to robots or inject them into UI registries.
+- `collector.loadReplay()` clears active commands before replay starts so old live/test commands cannot leak into replay.
+- `replayBroadcast.ts` is the multicast re-broadcast side of replay; check it whenever changing playback, paused keepalive, or replay endpoints.
+
+## UI performance decisions
+
+- `TelemetryProvider` owns one SSE connection for the whole app.
+- Live histories are refs (`historyRef`) so charts can read rolling data without duplicating SSE streams.
+- Plotly charts use `Plotly.react` and only purge on unmount/no-data; do not purge every tick.
+- Control panel is memoized and receives explicit lock props instead of subscribing directly to the hot telemetry context.
+
+## Development commands
+
+From `telemetry-ui/`:
+
 ```bash
-cd telemetry-ui
 npm install
 npm run install:web
+npm run dev       # backend watch + Vite
+npm run serve     # single-process API + built UI on :8080
 npm run build:web
+npx tsc --noEmit
 ```
 
-### Offline/local-network serve — recommended for games
-Serves the already-built UI + API on **one port** without running `npm install`
-or reaching the internet:
-```bash
-cd telemetry-ui
-npm run serve        # http://localhost:8080
-```
-Open **http://localhost:8080**.
+If dependencies are missing, run `npm install` in `telemetry-ui/` and `npm run install:web` before build/type-check commands.
 
-`npm start` is an alias for `npm run serve`.
+From repo root, fake data:
 
-### Dev (hot reload, two ports)
-Runs the backend (with watch) and the Vite dev server together:
 ```bash
-cd telemetry-ui
-npm install
-npm run install:web
-npm run dev          # api on :8080, UI on http://localhost:5173 (proxies to :8080)
-```
-Open **http://localhost:5173**.
-
-### Generate test data (no hardware)
-```bash
-# from repo root, with the telemetry_monitor venv active
 python telemetry_monitor/test/fake_robot.py --robots 16 --hz 10
-# scenarios: normal | bateria_critica | sobrecorrente | alta_velocidade | caos
-python telemetry_monitor/test/fake_robot.py --robots 8 --scenario caos --hz 10
-
-# to also exercise the field view + game-controller bar, run these in parallel:
 python telemetry_monitor/test/fake_vision.py --robots 6 --hz 30
 python telemetry_monitor/test/fake_gc.py --hz 2
 ```
 
-### Console monitor (no browser)
+## Useful log scripts
+
+Use these from `telemetry-ui/`. They avoid adding ad-hoc source files for one-off analysis.
+
+List logs with packet counts:
+
 ```bash
-npm run monitor      # prints the live telemetry table in the terminal
+npx tsx -e "import { listLogs } from './src/recorder.ts'; console.table(listLogs().map(l => ({ id: l.id, vision: l.packets?.vision ?? 0, referee: l.packets?.referee ?? 0, feedback: l.packets?.feedback ?? 0, command: l.packets?.command ?? 0, bytes: l.bytes })));"
 ```
 
-## Ports
-| Port  | What |
-|-------|------|
-| 19903 | UDP multicast in — telemetry (Feedback proto, `224.0.1.99`) |
-| 10006 | UDP multicast in — SSL-Vision (`224.5.23.2:10006`) |
-| 10003 | UDP multicast in — SSL Game-Controller (`224.5.23.1:10003`) |
-| 19901 | UDP multicast out — control (WrapperMessage.command → raspberry pi) |
-| 8080  | HTTP + SSE (API and, in prod, the UI) |
-| 5173  | Vite dev server (dev only) |
+Smoke-test command recording:
 
-> macOS note: only one process can bind each UDP port at a time. Stop other
-> listeners before starting. All four multicast endpoints are also editable
-> live from **Settings → Network**; the backend re-binds without restarting.
-
-## HTTP API
-### State + config
-- `GET /api/state` — one-shot JSON snapshot of every robot + field + GC +
-  recording/replay status.
-- `GET /api/config` — thresholds, scales, robot names, `gameOn` flag, and
-  every network endpoint. The UI colors itself from this.
-- `POST /api/config` — updates persisted settings. Multicast endpoint changes
-  apply live (backend re-binds). `gameOn` toggle: while true the backend
-  refuses to forward any Speed command (safe to leave on during matches).
-- `GET /stream` — Server-Sent Events: a JSON snapshot pushed at `PUSH_HZ` (10 Hz).
-
-### Control (manual drive)
-- `POST /api/control` — manual-drive one robot. Body
-  `{id, vx, vy, w, active?, charge?, dribbler?, kickStrength?, front?, chip?}`.
-  Backend keeps last-set values per robot and re-emits at 30 Hz on
-  `224.0.1.99:19901` as `WrapperMessage{command:{speed:[Speed{...}]}}` (matches
-  `ssl-embedded/python/scripts/test.py`). `front`/`chip` are one-shot pulses.
-  Not-refreshed-in-500ms → auto-drop (fail-safe stop).
-- `DELETE /api/control` — stop all robots.
-
-### Recording (`.rlog` files, ssl-go-tools compatible)
-- `POST /api/log/start` — body `{name?}`. Starts writing every incoming
-  telemetry/vision/referee packet to `logs/<iso>_<name>.rlog`.
-- `POST /api/log/stop` — closes the current file.
-- `GET  /api/log/status`, `GET /api/log/list`,
-  `GET /api/log/download/:id`, `DELETE /api/log/:id`
-
-### Replay
-- `POST /api/replay/load` — body `{id, name?, autoplay?=true}`. Suspends the
-  live pipeline and drives the same registries from the recorded packets.
-- `POST /api/replay/unload` — return to live.
-- `POST /api/replay/play`, `POST /api/replay/pause`,
-  `POST /api/replay/seek` `{ms}`, `POST /api/replay/speed` `{speed}` (0.25..8),
-  `GET /api/replay/status`.
-
-- `GET /` — the React UI (built) or a tiny dev probe page if `web/dist` isn't built.
-
-## Layout
-```
-telemetry-ui/
-├── proto/
-│   ├── SSLMessage.proto            # robot Feedback + Speed + WrapperMessage
-│   ├── vision/                     # vendored SSL-Vision protos
-│   │   ├── ssl_vision_wrapper.proto
-│   │   ├── ssl_vision_detection.proto
-│   │   └── ssl_vision_geometry.proto
-│   └── gc/                         # vendored SSL Game-Controller referee protos
-│       ├── ssl_gc_referee_message.proto
-│       ├── ssl_gc_common.proto
-│       ├── ssl_gc_geometry.proto
-│       └── ssl_gc_game_event.proto
-├── src/                            # Node/TS backend
-│   ├── config.ts   types.ts   proto.ts   visionProto.ts   gcProto.ts
-│   ├── parser.ts   alerts.ts   receiver.ts   registry.ts
-│   ├── field.ts   gc.ts
-│   ├── sender.ts                          # outbound WrapperMessage.command
-│   ├── recorder.ts   replay.ts             # ssl-go-tools compatible .rlog
-│   ├── collector.ts   serialize.ts   settings.ts
-│   ├── server.ts   (npm run serve / start)
-│   └── monitor.ts  (npm run monitor)
-├── logs/                           # recorded .rlog files (gitignored)
-└── web/                            # React (Vite) frontend
-    ├── public/standard2010_16.png   # SSL team patterns sprite (4x4, cropped)
-    └── src/
-        ├── main.jsx  AppShell.jsx  RobotRail.jsx
-        ├── TelemetryProvider.jsx  PageHeaderContext.jsx
-        ├── TopBar.jsx  GameControllerBar.jsx  ReplayBar.jsx
-        ├── Overview.jsx  RobotCard.jsx  Bar.jsx  RobotPattern.jsx
-        ├── RobotDetail.jsx  StatTile.jsx  Sparkline.jsx
-        ├── MotorChartCard.jsx  LineChart.jsx  FieldView.jsx
-        ├── ControlPanel.jsx                    # keyboard driving
-        ├── Log.jsx                             # recordings + replay page
-        ├── Settings.jsx
-        └── colors.js  defaults.js  status.js  styles.css
+```bash
+npx tsx -e "import { Recorder, REC_TYPE } from './src/recorder.ts'; import fs from 'node:fs'; const r = new Recorder(); const s = r.start('command-recorder-smoke'); r.append(REC_TYPE.command, Buffer.from([1,2,3,4])); const stopped = r.stop(); if (stopped.packets.command !== 1) throw new Error('missing command'); if (stopped.path) fs.unlinkSync(stopped.path); console.log('ok');"
 ```
 
-## Notes
-- **Robot IDs are 0-based (#0–#15)** to match SSL convention and the pattern sprite
-  order. `fake_robot.py` is also 0-based.
-- Cards are **fixed-size**: the alert list scrolls inside, so a card never resizes.
-- **GAME lock**: flipping the top-bar GAME toggle to ON greys the control panel
-  and stops the backend from forwarding any Speed command until it's flipped off
-  again. Use during matches so a mis-click can't move a robot.
-- **Recording** streams every incoming vision + referee + telemetry packet to
-  disk in the `SSL_LOG_FILE` binary format used by
-  [ssl-go-tools](https://github.com/RoboCup-SSL/ssl-go-tools). Vision and
-  referee records are readable by ssl-go-tools directly; the extra Feedback
-  record type (4) is telemetry-ui-specific and is silently skipped by ssl-go-tools.
+Decode crash-like GC events:
+
+```bash
+npx tsx -e "import fs from 'node:fs'; import path from 'node:path'; import protobuf from 'protobufjs'; const root = new protobuf.Root(); root.resolvePath = (_o,t) => path.resolve('proto', t); root.loadSync('gc/ssl_gc_referee_message.proto', { keepCase: true }); root.resolveAll(); const Ref = root.lookupType('Referee'); const file = process.argv[1]; const b = fs.readFileSync(file); let off = 16, first = null; while (off + 16 <= b.length) { const ts = b.readBigInt64BE(off), type = b.readInt32BE(off+8), size = b.readInt32BE(off+12), po = off+16; if (size < 0 || po + size > b.length) break; first ??= ts; if (type === 2) { const obj = Ref.toObject(Ref.decode(b.subarray(po, po+size)), { defaults: true, enums: String, longs: Number }); for (const e of obj.game_events ?? []) if (String(e.type).includes('CRASH')) console.log(Number((ts-first)/1000000n), e.type, JSON.stringify(e)); } off = po + size; }" logs/trimmed/<id>.rlog
+```
+
+## Editing guidance
+
+- Keep backend cross-stream state in `collector.ts`; keep HTTP concerns in `server.ts`.
+- Reuse protobuf loaders; do not duplicate schema parsing in UI code.
+- Preserve old log compatibility. New telemetry-ui record types must be optional and counted as `0` for old logs.
+- Preserve active-recording guards in `server.ts` routes: active recordings must not be renamed, trimmed, restored, exported, or deleted.
+- Preserve log-id/path safety. Use existing `logPath`, `exportedSslLogPath`, `safeLogName`, and related helpers instead of accepting arbitrary paths.
+- Keep tournament safety defaults: GAME ON and replay should block controls.
+- Prefer small targeted validation:
+  - backend changes: `cd telemetry-ui && npx tsc --noEmit`
+  - frontend changes: `npm --prefix telemetry-ui/web run build`
+  - log/recording changes: add a small `npx tsx -e ...` smoke test.
+- Do not commit `telemetry-ui/logs/`, `settings.json`, generated `web/dist/`, or temporary analysis output.
