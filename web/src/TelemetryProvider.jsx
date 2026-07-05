@@ -5,7 +5,7 @@
  * the Overview and per-robot Detail pages share a single stream.
  */
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 const TelemetryContext = createContext(null);
 
@@ -69,12 +69,25 @@ export function TelemetryProvider({ children }) {
       setRecording(state.recording ?? { active: false, id: null, name: "", durationMs: 0, bytes: 0 });
       setReplay(state.replay ?? null);
       setGameOn(!!state.gameOn);
-      setConfig((prev) => ({
-        ...(prev ?? {}),
-        team: state.team ?? prev?.team ?? "blue",
-        teamMode: state.teamMode ?? prev?.teamMode ?? "auto",
-        detectedTeam: state.detectedTeam ?? null,
-      }));
+      setConfig((prev) => {
+        const team = state.team ?? prev?.team ?? "blue";
+        const teamMode = state.teamMode ?? prev?.teamMode ?? "auto";
+        const detectedTeam = state.detectedTeam ?? null;
+        if (
+          prev &&
+          prev.team === team &&
+          prev.teamMode === teamMode &&
+          prev.detectedTeam === detectedTeam
+        ) {
+          return prev;
+        }
+        return {
+          ...(prev ?? {}),
+          team,
+          teamMode,
+          detectedTeam,
+        };
+      });
       setConnected(true);
     };
 
@@ -112,8 +125,27 @@ export function TelemetryProvider({ children }) {
     }
   }, [reloadConfig]);
 
+  const value = useMemo(
+    () => ({
+      robots,
+      summary,
+      field,
+      gc,
+      recording,
+      replay,
+      gameOn,
+      setGameOn: setGameOnRemote,
+      config,
+      connected,
+      getHistory,
+      reloadConfig,
+      setTeam: setTeamRemote,
+    }),
+    [robots, summary, field, gc, recording, replay, gameOn, setGameOnRemote, config, connected, getHistory, reloadConfig, setTeamRemote],
+  );
+
   return (
-    <TelemetryContext.Provider value={{ robots, summary, field, gc, recording, replay, gameOn, setGameOn: setGameOnRemote, config, connected, getHistory, reloadConfig, setTeam: setTeamRemote }}>
+    <TelemetryContext.Provider value={value}>
       {children}
     </TelemetryContext.Provider>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import Plotly from "plotly.js-basic-dist-min";
 
 const PLOT_BG = "rgba(0,0,0,0)";
@@ -37,11 +37,21 @@ export function PlotlyChart({
   compact = false,
 }) {
   const ref = useRef(null);
-  const visible = finiteSeries(series);
+  const lastPlotElRef = useRef(null);
+  const hasPlotRef = useRef(false);
+  const visible = useMemo(() => finiteSeries(series), [series]);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || !visible.length) return undefined;
+    if (!visible.length) {
+      if (hasPlotRef.current && lastPlotElRef.current) {
+        Plotly.purge(lastPlotElRef.current);
+        hasPlotRef.current = false;
+      }
+      return;
+    }
+    if (!el) return;
+    lastPlotElRef.current = el;
 
     const data = visible.map((s) => {
       const hoverLabel = s.hoverLabel ?? s.label ?? `#${s.id}`;
@@ -93,11 +103,17 @@ export function PlotlyChart({
       responsive: true,
       scrollZoom: false,
     });
-
-    return () => {
-      Plotly.purge(el);
-    };
+    hasPlotRef.current = true;
   }, [compact, height, showLegend, showSeriesInHover, unit, visible, yMax, yMin]);
+
+  useEffect(() => {
+    return () => {
+      if (hasPlotRef.current && lastPlotElRef.current) {
+        Plotly.purge(lastPlotElRef.current);
+        hasPlotRef.current = false;
+      }
+    };
+  }, []);
 
   if (!visible.length) {
     if (compact) return <div className="plotly-chart compact empty" style={{ minHeight: height }} />;

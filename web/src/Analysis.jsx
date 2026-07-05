@@ -186,7 +186,6 @@ export default function Analysis() {
 
   usePageHeader({
     title: "Analysis",
-    subtitle: pausedReplay ? "replay paused — charts held" : "multi-robot motor telemetry",
   });
 
   return (

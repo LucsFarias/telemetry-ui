@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 
@@ -39,11 +40,13 @@ function fmtWhen(ts) {
 }
 
 export default function Log() {
+  const navigate = useNavigate();
   const { recording, gameOn, gc } = useTelemetry();
   const [list, setList] = useState([]);
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -87,15 +90,26 @@ export default function Log() {
     } finally { setBusy(false); }
   };
   const del = async (id) => {
-    if (!confirm(`Delete recording ${id}?`)) return;
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
+    setBusy(true);
+    setError("");
     try {
-      await fetch(`/api/log/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const r = await fetch(`/api/log/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || `delete failed (${r.status})`);
+      }
+      setConfirmDeleteId(null);
       await refresh();
     } catch (e) {
       setError(`delete failed: ${e.message}`);
-    }
+    } finally { setBusy(false); }
   };
   const startRename = (file) => {
+    setConfirmDeleteId(null);
     setEditingId(file.id);
     setEditingName(file.name || "");
     setError("");
@@ -178,6 +192,7 @@ export default function Log() {
     }
   };
   const replayNow = async (id, name) => {
+    setConfirmDeleteId(null);
     setError("");
     if (gameOn) { setError("cannot replay while the game is on"); return; }
     try {
@@ -189,7 +204,9 @@ export default function Log() {
       if (!r.ok) {
         const body = await r.json().catch(() => ({}));
         setError(body.error || `replay failed (${r.status})`);
+        return;
       }
+      navigate("/game");
     } catch (e) {
       setError(`replay failed: ${e.message}`);
     }
@@ -197,9 +214,6 @@ export default function Log() {
 
   usePageHeader({
     title: "Recordings",
-    subtitle: recording.active
-      ? <span className="rec-live">● RECORDING · {fmtDuration(recording.durationMs)} · {fmtBytes(recording.bytes)}</span>
-      : "capture and replay every vision · referee · telemetry packet",
   });
 
   return (
@@ -279,12 +293,14 @@ export default function Log() {
                       <span className="pkt-summary" title={
                         `vision: ${f.packets.vision ?? 0}\n`
                         + `referee: ${f.packets.referee ?? 0}\n`
-                        + `feedback: ${f.packets.feedback ?? 0}`
+                        + `feedback: ${f.packets.feedback ?? 0}\n`
+                        + `command: ${f.packets.command ?? 0}`
                         + (f.packets.other ? `\nother: ${f.packets.other}` : "")
                       }>
                         <span className="pkt-chip vision">v {f.packets.vision ?? 0}</span>
                         <span className="pkt-chip referee">r {f.packets.referee ?? 0}</span>
                         <span className="pkt-chip feedback">f {f.packets.feedback ?? 0}</span>
+                        <span className="pkt-chip command">c {f.packets.command ?? 0}</span>
                       </span>
                     ) : "—"}
                   </td>
@@ -305,6 +321,8 @@ export default function Log() {
                         <a className="btn small log-action-btn" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
                         {f.hasBackup ? (
                           <button className="btn small recover log-action-btn" onClick={() => restoreBackup(f.id)} disabled={busy} title={`Restore backup${f.backupBytes ? ` (${fmtBytes(f.backupBytes)})` : ""}`}>Recover</button>
+                        ) : f.isTrimmed ? (
+                          <button className="btn small recover log-action-btn" disabled title="No backup is available for this trimmed recording">Recover</button>
                         ) : (
                           <button className="btn small trim log-action-btn" onClick={() => trimProgress(f.id)} disabled={busy}>Trim</button>
                         )}
@@ -313,7 +331,14 @@ export default function Log() {
                         ) : (
                           <button className="btn small log-action-btn" onClick={() => exportSsl(f.id)} disabled={busy}>Export SSL</button>
                         )}
-                        <button className="btn small danger log-action-btn" onClick={() => del(f.id)}>Delete</button>
+                        {confirmDeleteId === f.id ? (
+                          <>
+                            <button className="btn small danger confirm log-action-btn" onClick={() => del(f.id)} disabled={busy}>Confirm delete</button>
+                            <button className="btn small subtle log-action-btn" onClick={() => setConfirmDeleteId(null)} disabled={busy}>Cancel</button>
+                          </>
+                        ) : (
+                          <button className="btn small danger log-action-btn" onClick={() => del(f.id)} disabled={busy}>Delete</button>
+                        )}
                       </>
                     )}
                   </td>

@@ -1,7 +1,7 @@
 /**
  * recorder.ts
  * Writes a telemetry-ui recording that mixes SSL vision + referee packets with
- * our custom robot Feedback stream. Sourced by Collector taps
+ * our custom robot Feedback and outbound Command streams. Sourced by Collector taps
  * so every packet we ingest also gets appended to the current file (when a
  * recording is running).
  *
@@ -18,7 +18,8 @@
  *                 1 = SSL vision (SSL_WrapperPacket)  ← local .rlog type
  *                 2 = SSL referee (Referee)           ← local .rlog type
  *                 4 = robot Feedback  ← telemetry-ui extension; ssl-go-tools
- *                                       does not understand this type
+ *                 5 = robot Command   ← telemetry-ui extension; ssl-go-tools
+ *                                       does not understand these types
  *     int32     message_size
  *     byte[]    payload (opaque protobuf bytes)
  *
@@ -45,6 +46,7 @@ export const REC_TYPE = {
   vision: 1,
   referee: 2,
   feedback: 4,
+  command: 5,
 } as const;
 export type RecType = (typeof REC_TYPE)[keyof typeof REC_TYPE];
 
@@ -64,15 +66,18 @@ export interface RecorderStatus {
   startedAt: number;      // unix ms
   durationMs: number;
   bytes: number;
-  packets: { vision: number; referee: number; feedback: number };
+  packets: LogPackets;
 }
 
 export interface LogPackets {
   vision: number;
   referee: number;
   feedback: number;
+  command: number;
   other: number;
 }
+
+const emptyPackets = (): LogPackets => ({ vision: 0, referee: 0, feedback: 0, command: 0, other: 0 });
 
 export class Recorder {
   private fd: number | null = null;
@@ -82,7 +87,7 @@ export class Recorder {
   private startedAt = 0;
   private baseDurationMs = 0;
   private bytes = 0;
-  private counts = { vision: 0, referee: 0, feedback: 0 };
+  private counts: LogPackets = emptyPackets();
 
   isRecording(): boolean {
     return this.fd !== null;
@@ -100,7 +105,7 @@ export class Recorder {
     this.name = name || "session";
     this.filePath = path.join(LOGS_DIR, `${this.id}.rlog`);
     this.bytes = 0;
-    this.counts = { vision: 0, referee: 0, feedback: 0 };
+    this.counts = emptyPackets();
 
     this.fd = fs.openSync(this.filePath, "w");
     const header = Buffer.alloc(12 + 4);
@@ -130,6 +135,8 @@ export class Recorder {
       vision: meta.packets.vision,
       referee: meta.packets.referee,
       feedback: meta.packets.feedback,
+      command: meta.packets.command,
+      other: meta.packets.other,
     };
     this.fd = fs.openSync(this.filePath, "a");
 
@@ -141,7 +148,7 @@ export class Recorder {
     const s = this.status();
     if (this.fd !== null) {
       try { fs.closeSync(this.fd); } catch { /* ignore */ }
-      console.log(`recording stopped: ${s.durationMs}ms ${s.bytes}B  vision=${s.packets.vision} ref=${s.packets.referee} fb=${s.packets.feedback}`);
+      console.log(`recording stopped: ${s.durationMs}ms ${s.bytes}B  vision=${s.packets.vision} ref=${s.packets.referee} fb=${s.packets.feedback} cmd=${s.packets.command}`);
     }
     this.fd = null;
     this.id = null;
@@ -175,6 +182,8 @@ export class Recorder {
     if (type === REC_TYPE.vision) this.counts.vision++;
     else if (type === REC_TYPE.referee) this.counts.referee++;
     else if (type === REC_TYPE.feedback) this.counts.feedback++;
+    else if (type === REC_TYPE.command) this.counts.command++;
+    else this.counts.other++;
   }
 
   status(): RecorderStatus {
@@ -197,6 +206,7 @@ export interface LogFileInfo {
   path: string;
   bytes: number;
   createdAt: number; // unix ms
+  isTrimmed: boolean;
   hasBackup: boolean;
   backupBytes?: number;
   hasSslLog: boolean;
@@ -211,7 +221,7 @@ export interface LogFileInfo {
  * time, so it stays fast even on multi-MB files.
  */
 function scanLogMeta(p: string, totalBytes: number): { durationMs: number; packets: LogPackets } {
-  const packets = { vision: 0, referee: 0, feedback: 0, other: 0 };
+  const packets = emptyPackets();
   const empty = { durationMs: 0, packets };
   let fd = -1;
   try {
@@ -236,6 +246,7 @@ function scanLogMeta(p: string, totalBytes: number): { durationMs: number; packe
       if (type === REC_TYPE.vision) packets.vision++;
       else if (type === REC_TYPE.referee) packets.referee++;
       else if (type === REC_TYPE.feedback) packets.feedback++;
+      else if (type === REC_TYPE.command) packets.command++;
       else packets.other++;
       off += 16 + size;
     }
@@ -293,21 +304,23 @@ export function listLogs(): LogFileInfo[] {
       const legacyOriginalPath = legacyOriginalId ? rootLogPath(legacyOriginalId) : null;
       const hasLegacyOriginal = !!legacyOriginalPath && fs.existsSync(legacyOriginalPath);
       const backupPath = backupLogPath(canonicalId);
-      const originalPath = fs.existsSync(backupPath)
-        ? backupPath
-        : hasLegacyOriginal
-          ? legacyOriginalPath
-          : p;
+      const oldInlineBackupPath = oldInlineBackupPathForLogPath(rootLogPath(canonicalId));
+      const hasBackupPath = fs.existsSync(backupPath);
+      const hasOldInlineBackup = fs.existsSync(oldInlineBackupPath);
+      let originalPath = p;
+      if (hasLegacyOriginal && legacyOriginalPath) originalPath = legacyOriginalPath;
+      if (hasOldInlineBackup) originalPath = oldInlineBackupPath;
+      if (hasBackupPath) originalPath = backupPath;
       const originalStat = fs.statSync(originalPath);
       const sslPath = sslLogPath(canonicalId);
       const isCurrentBackup = p === backupPath && !fs.existsSync(rootLogPath(canonicalId)) && !fs.existsSync(trimmedLogPath(canonicalId));
-      const hasBackup = !isCurrentBackup && (fs.existsSync(backupPath) || hasLegacyOriginal);
-      const backupBytes = fs.existsSync(backupPath)
-        ? fs.statSync(backupPath).size
-        : hasLegacyOriginal
-          ? fs.statSync(legacyOriginalPath).size
-          : undefined;
+      const hasBackup = !isCurrentBackup && (hasBackupPath || hasOldInlineBackup || hasLegacyOriginal);
+      let backupBytes: number | undefined;
+      if (hasLegacyOriginal && legacyOriginalPath) backupBytes = fs.statSync(legacyOriginalPath).size;
+      if (hasOldInlineBackup) backupBytes = fs.statSync(oldInlineBackupPath).size;
+      if (hasBackupPath) backupBytes = fs.statSync(backupPath).size;
       const hasSslLog = fs.existsSync(sslPath);
+      const isTrimmed = p === trimmedLogPath(canonicalId) || !!legacyTrimmedId;
       const m = canonicalId.match(/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+Z)?)_(.+)$/);
       let name = m ? m[2] : canonicalId;
       if (hasLegacyOriginal) name = name.replace(/_trimmed(?:_\d+)?$/, "");
@@ -317,6 +330,7 @@ export function listLogs(): LogFileInfo[] {
         path: p,
         bytes: st.size,
         createdAt: startedAtFromId(canonicalId) ?? (hasBackup ? originalStat.mtime.getTime() : fileStartedAt(st)),
+        isTrimmed,
         hasBackup,
         backupBytes: hasBackup ? backupBytes : undefined,
         hasSslLog,

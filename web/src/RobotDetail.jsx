@@ -52,12 +52,14 @@ export default function RobotDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
   const rid = Number(id);
-  const { robots, config, getHistory, field } = useTelemetry();
+  const { robots, config, getHistory, field, gameOn, replay } = useTelemetry();
   const data = robots[rid];
   const t = config?.thresholds ?? DEFAULT_THRESHOLDS;
   const sc = config?.scales ?? DEFAULT_SCALES;
   const st = robotStatus(data);
   const online = !!(data && data.online);
+  const controlsLocked = gameOn || !!replay?.active;
+  const controlLockLabel = replay?.active ? "REPLAY" : "GAME ON";
 
   const hist = getHistory(rid);
   const series = (pick) => hist.map((h) => pick(h.r));
@@ -83,18 +85,22 @@ export default function RobotDetail() {
     ),
     [rid, nameStr],
   );
-  const rightNode = (
-    <>
-      <span className={`online-pill ${online ? "on" : "off"}`}>
-        <span className={`dot ${online ? "on" : "off"}`} />
-        {online ? "ONLINE" : "OFFLINE"}
-      </span>
-      {!online ? (
-        <span className="detail-age">
-          {data ? `last seen ${formatAge(data.ageMs)} ago` : "never seen"}
+  const offlineAgeLabel = !online ? (data ? `last seen ${formatAge(data.ageMs)} ago` : "never seen") : null;
+  const rightNode = useMemo(
+    () => (
+      <>
+        <span className={`online-pill ${online ? "on" : "off"}`}>
+          <span className={`dot ${online ? "on" : "off"}`} />
+          {online ? "ONLINE" : "OFFLINE"}
         </span>
-      ) : null}
-    </>
+        {offlineAgeLabel ? (
+          <span className="detail-age">
+            {offlineAgeLabel}
+          </span>
+        ) : null}
+      </>
+    ),
+    [offlineAgeLabel, online],
   );
   usePageHeader({ title: titleNode, right: rightNode });
 
@@ -249,6 +255,8 @@ export default function RobotDetail() {
         robotId={rid}
         robotName={config?.names?.[rid]}
         robotOnline={online}
+        locked={controlsLocked}
+        lockLabel={controlLockLabel}
       />
     </div>
   );

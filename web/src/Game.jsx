@@ -1,7 +1,7 @@
 /**
  * Game.jsx
- * Match view: the live Game-Controller state (scoreboard, stage, command,
- * per-team cards / timeouts / goalkeeper) next to a large top-down FieldView.
+ * Match view: the live field next to robot, Game-Controller detail, and event
+ * panels.
  * Both feeds come from the shared SSE stream via useTelemetry.
  */
 
@@ -10,29 +10,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 import { FieldView } from "./FieldView.jsx";
+import { GcEventsList } from "./GameControllerBar.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
 import { robotStatus } from "./status.js";
 import { batteryColor, capacityColor, currentColor } from "./colors.js";
 import { DEFAULT_THRESHOLDS } from "./defaults.js";
-
-const COMMAND_CLASS = {
-  HALT: "halt",
-  STOP: "stop",
-  NORMAL_START: "run",
-  FORCE_START: "run",
-  PREPARE_KICKOFF_YELLOW: "prep yellow",
-  PREPARE_KICKOFF_BLUE: "prep blue",
-  PREPARE_PENALTY_YELLOW: "prep yellow",
-  PREPARE_PENALTY_BLUE: "prep blue",
-  DIRECT_FREE_YELLOW: "run yellow",
-  DIRECT_FREE_BLUE: "run blue",
-  INDIRECT_FREE_YELLOW: "run yellow",
-  INDIRECT_FREE_BLUE: "run blue",
-  TIMEOUT_YELLOW: "timeout yellow",
-  TIMEOUT_BLUE: "timeout blue",
-  BALL_PLACEMENT_YELLOW: "placement yellow",
-  BALL_PLACEMENT_BLUE: "placement blue",
-};
 
 function fmtTimeMs(ms) {
   if (ms == null || !Number.isFinite(ms)) return "—";
@@ -43,8 +25,12 @@ function fmtTimeMs(ms) {
   return `${sign}${m}:${String(s).padStart(2, "0")}`;
 }
 
-const shortStage = (s) => (s ? s.replace(/^NORMAL_/, "").replace(/_/g, " ").toLowerCase() : "—");
-const shortCommand = (c) => (c ? c.replace(/_/g, " ") : "—");
+const activeYellows = (team) => team?.yellowCardTimesMs ?? [];
+const activeYellowText = (team) => {
+  const cards = activeYellows(team);
+  if (!cards.length) return "0";
+  return fmtTimeMs(Math.min(...cards));
+};
 
 function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   const st = robotStatus(robot);
@@ -91,15 +77,61 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   );
 }
 
-function CompactTeamStats({ side, team }) {
+function GcDetailPanel({ gc, field }) {
+  const online = !!gc?.online;
+  const visibleByTeam = useMemo(() => {
+    const counts = { blue: 0, yellow: 0 };
+    for (const r of field?.robots ?? []) {
+      if (r.team === "blue" || r.team === "yellow") counts[r.team]++;
+    }
+    return counts;
+  }, [field]);
   return (
-    <div className={`game-gc-compact-team ${side}`}>
-      <span className="game-gc-compact-side">{side === "blue" ? "Blue" : "Yellow"}</span>
-      <span title="Yellow cards">🟨 {team?.yellowCards ?? 0}</span>
-      <span title="Red cards">🟥 {team?.redCards ?? 0}</span>
-      <span title="Timeouts">⏱ {team?.timeouts ?? 0}</span>
-      <span title="Timeout time">⌛ {fmtTimeMs(team?.timeoutTimeMs)}</span>
-      <span title="Goalkeeper">🧤 #{team?.goalkeeper ?? 0}</span>
+    <section className="game-gc-card">
+      <div className="game-events-head">
+        <span>GC details</span>
+        <span className={`online-pill ${online ? "on" : "off"}`}>
+          <span className={`dot ${online ? "on" : "off"}`} />
+          {online ? "GC LIVE" : "NO GC"}
+        </span>
+      </div>
+      <div className="game-gc-table" role="table" aria-label="Game controller team comparison">
+        <div className="game-gc-table-head" role="row">
+          <span>Team</span>
+          <span>🟨 time</span>
+          <span>Σ🟨</span>
+          <span>🟥</span>
+          <span>Fouls</span>
+          <span>🤖 in/max</span>
+          <span>⏱ timeout</span>
+          <span>🧤 GK</span>
+        </div>
+        <CompactTeamStats side="blue" team={gc?.blue} visibleRobots={visibleByTeam.blue} />
+        <CompactTeamStats side="yellow" team={gc?.yellow} visibleRobots={visibleByTeam.yellow} />
+      </div>
+      {gc?.currentActionTimeRemainingMs != null ? (
+        <div className="game-gc-action-time">
+          <span>Current action</span>
+          <b>{fmtTimeMs(gc.currentActionTimeRemainingMs)}</b>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function CompactTeamStats({ side, team, visibleRobots }) {
+  const maxAllowed = team?.maxAllowedBots ?? "—";
+  const timeout = `${team?.timeouts ?? 0} · ${fmtTimeMs(team?.timeoutTimeMs)}`;
+  return (
+    <div className={`game-gc-team-row ${side}`} role="row">
+      <span className="game-gc-team-name" title={team?.name || side}>{side === "blue" ? "Blue" : "Yellow"}</span>
+      <span title="Shortest active yellow-card timer">{activeYellowText(team)}</span>
+      <span title="Total yellow cards">{team?.yellowCards ?? 0}</span>
+      <span title="Red cards">{team?.redCards ?? 0}</span>
+      <span title="Countable fouls">{team?.foulCounter ?? 0}</span>
+      <span title="Robots visible / max allowed">{visibleRobots}/{maxAllowed}</span>
+      <span title="Timeouts left · timeout time">{timeout}</span>
+      <span title="Goalkeeper">#{team?.goalkeeper ?? 0}</span>
     </div>
   );
 }
@@ -107,7 +139,6 @@ function CompactTeamStats({ side, team }) {
 export default function Game() {
   const navigate = useNavigate();
   const { gc, field, config, robots } = useTelemetry();
-  const online = !!gc?.online;
   const ourTeam = config?.team ?? "blue";
   const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
   const scales = config?.scales;
@@ -123,60 +154,9 @@ export default function Game() {
 
   usePageHeader({ title: "Game" });
 
-  const cmdCls = COMMAND_CLASS[gc?.command] || "";
-  const nextCls = COMMAND_CLASS[gc?.nextCommand] || "";
-
   return (
     <div className="game-page">
       <div className="game-field field-panel">
-        <div className="game-field-top">
-          <div className="game-scoreboard">
-            <div className={`game-team blue ${!online ? "offline" : ""}`}>
-              <span className="game-team-swatch" />
-              <span className="game-team-name" title={gc?.blue?.name || "Blue"}>{gc?.blue?.name || "Blue"}</span>
-              <span className="game-team-score">{gc?.blue?.score ?? 0}</span>
-            </div>
-            <span className="game-team-sep">
-              {!online ? <span className="offline-status compact"><span className="dot off" />NO GC</span> : null}
-              <span>-</span>
-            </span>
-            <div className={`game-team yellow ${!online ? "offline" : ""}`}>
-              <span className="game-team-score">{gc?.yellow?.score ?? 0}</span>
-              <span className="game-team-swatch" />
-              <span className="game-team-name" title={gc?.yellow?.name || "Yellow"}>{gc?.yellow?.name || "Yellow"}</span>
-            </div>
-          </div>
-
-          <div className="game-gc-status">
-            <div className="game-gc-cell">
-              <span className="game-gc-label">Command</span>
-              <span className={`gc-cmd ${cmdCls}`} title={gc?.command}>{shortCommand(gc?.command)}</span>
-            </div>
-            <div className="game-gc-cell">
-              <span className="game-gc-label">Stage</span>
-              <span className="game-gc-value">{shortStage(gc?.stage)}</span>
-            </div>
-            <div className="game-gc-cell">
-              <span className="game-gc-label">Time left</span>
-              <span className="game-gc-value">{fmtTimeMs(gc?.stageTimeLeftMs)}</span>
-            </div>
-            {gc?.nextCommand ? (
-              <div className="game-gc-cell">
-                <span className="game-gc-label">Next</span>
-                <span className={`gc-cmd ${nextCls}`}>{shortCommand(gc.nextCommand)}</span>
-              </div>
-            ) : null}
-          </div>
-
-          <div className="game-gc-compact">
-            <div className="game-gc-compact-head">
-              <span>GC details</span>
-            </div>
-            <CompactTeamStats side="blue" team={gc?.blue} />
-            <CompactTeamStats side="yellow" team={gc?.yellow} />
-          </div>
-        </div>
-
         <div className="field-head">
           <span className="field-title">Field</span>
           <span className="field-meta">
@@ -220,6 +200,18 @@ export default function Game() {
             />
           ))}
         </div>
+      </section>
+
+      <GcDetailPanel gc={gc} field={field} />
+
+      <section className="game-events-card">
+        <div className="game-events-head">
+          <span>Latest GC events</span>
+          {gc?.currentActionTimeRemainingMs != null ? (
+            <small>action {fmtTimeMs(gc.currentActionTimeRemainingMs)}</small>
+          ) : null}
+        </div>
+        <GcEventsList events={gc?.gameEvents} />
       </section>
     </div>
   );

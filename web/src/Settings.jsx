@@ -198,7 +198,6 @@ export default function Settings() {
 
   usePageHeader({
     title: "Settings",
-    subtitle: status ? <span className="save-status">{status}</span> : "thresholds, scales, network & fleet naming",
   });
 
   return (

@@ -25,8 +25,7 @@
  * The status pill shows the current state so the user knows what's live.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useTelemetry } from "./TelemetryProvider.jsx";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 
 const POST_HZ = 10;
 const POST_TIMEOUT_MS = 150;
@@ -59,8 +58,7 @@ async function postControl(payload) {
   }
 }
 
-export function ControlPanel({ robotId, robotName, robotOnline }) {
-  const { gameOn } = useTelemetry();
+export const ControlPanel = memo(function ControlPanel({ robotId, robotName, robotOnline, locked, lockLabel = "GAME ON" }) {
   const [speedX, setSpeedX] = useState(1.0);     // m/s (vx magnitude)
   const [speedY, setSpeedY] = useState(1.0);     // m/s (vy magnitude)
   const [rotSpeed, setRotSpeed] = useState(2.0); // rad/s (w magnitude)
@@ -144,7 +142,7 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
 
     const down = (e) => {
       if (isEditable(e.target)) return;
-      if (gameOn) return; // controls locked while a match is in progress
+      if (locked) return; // controls locked while a match/replay owns the keyboard
 
       if (e.key === " " || e.code === "Space") {
         e.preventDefault();
@@ -201,24 +199,24 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, [gameOn, robotId, toggleFlag]);
+  }, [locked, robotId, toggleFlag]);
 
   // push immediately when the pressed set changes (feels instant), then keep
   // pushing at POST_HZ so a held key keeps the robot moving even if a single
   // fetch is lost. Also re-push whenever charge/dribbler/kickStrength change so
   // toggles take effect right away.
   useEffect(() => {
-    if (!active || gameOn) return;
+    if (!active || locked) return;
     sendNow();
     const t = setInterval(() => {
-      if (activeRef.current && !gameOn) sendNow();
+      if (activeRef.current && !locked) sendNow();
     }, Math.round(1000 / POST_HZ));
     return () => clearInterval(t);
-  }, [active, pressed, charge, dribbler, front, chip, kickStrength, sendNow, gameOn]);
+  }, [active, pressed, charge, dribbler, front, chip, kickStrength, sendNow, locked]);
 
-  // when the game switches ON, disarm and force-clear this robot's command
+  // when controls lock, disarm and force-clear this robot's command
   useEffect(() => {
-    if (!gameOn) return;
+    if (!locked) return;
     setActive(false);
     setPressed(new Set());
     setCharge(false);
@@ -226,7 +224,7 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
     setFront(false);
     setChip(false);
     postControl({ id: robotId, vx: 0, vy: 0, w: 0, charge: false, dribbler: false, front: false, chip: false, active: false });
-  }, [gameOn, robotId]);
+  }, [locked, robotId]);
 
   // on unmount (route change), stop the robot for safety
   useEffect(() => {
@@ -237,8 +235,8 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
 
   const v = computeVelocity();
   const anyKey = pressed.size > 0;
-  const statusLabel = gameOn ? "LOCKED" : !active ? "IDLE" : anyKey ? "DRIVING" : "ARMED";
-  const statusClass = gameOn ? "locked" : !active ? "idle" : anyKey ? "driving" : "armed";
+  const statusLabel = locked ? "LOCKED" : !active ? "IDLE" : anyKey ? "DRIVING" : "ARMED";
+  const statusClass = locked ? "locked" : !active ? "idle" : anyKey ? "driving" : "armed";
 
   const num = (n) => (n >= 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
 
@@ -247,10 +245,10 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
   );
 
   return (
-    <div className={`control-panel ${gameOn ? "locked" : ""}`}>
-      {gameOn ? (
-        <div className="control-lock-overlay" title="Robot control is disabled while the game is on">
-          🔒 GAME ON — controls locked
+    <div className={`control-panel ${locked ? "locked" : ""}`}>
+      {locked ? (
+        <div className="control-lock-overlay" title="Robot control is disabled while controls are locked">
+          🔒 {lockLabel} — controls locked
         </div>
       ) : null}
       <div className="control-head">
@@ -383,4 +381,4 @@ export function ControlPanel({ robotId, robotName, robotOnline }) {
       </div>
     </div>
   );
-}
+});

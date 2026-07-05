@@ -1,7 +1,7 @@
 /**
  * TopBar.jsx
  * App-wide fixed top bar that appears on every page. Left side shows the current
- * page's title + subtitle (contributed via <PageHeader/> / usePageHeader). Right
+ * page's title (contributed via <PageHeader/> / usePageHeader). Right
  * side hosts always-on controls: the GAME toggle (locks all robot control while
  * a match is in progress), and page-specific extras (a page can pass a `right`
  * node via usePageHeader). Center hosts the SSL Game-Controller readout, and
@@ -14,6 +14,17 @@ import { useTelemetry } from "./TelemetryProvider.jsx";
 import { useHeaderState } from "./PageHeaderContext.jsx";
 import { GameControllerBar } from "./GameControllerBar.jsx";
 import { DEFAULT_THRESHOLDS } from "./defaults.js";
+
+const YELLOW_CARD_DURATION_MS = 120000;
+
+function fmtTimeMs(ms) {
+  if (ms == null || !Number.isFinite(ms)) return "—";
+  const sign = ms < 0 ? "-" : "";
+  const abs = Math.abs(Math.round(ms / 1000));
+  const m = Math.floor(abs / 60);
+  const s = abs % 60;
+  return `${sign}${m}:${String(s).padStart(2, "0")}`;
+}
 
 function GameToggle() {
   const { gameOn, setGameOn } = useTelemetry();
@@ -33,11 +44,17 @@ function GameToggle() {
 }
 
 function TeamColorToggle() {
-  const { config, setTeam } = useTelemetry();
+  const { config, gc, setTeam } = useTelemetry();
   const team = config?.team ?? "blue";
   const detected = config?.detectedTeam ?? null;
   const next = team === "blue" ? "yellow" : "blue";
   const gcControlled = !!detected;
+  const ourGcTeam = team === "blue" ? gc?.blue : gc?.yellow;
+  const activeYellowTimes = ourGcTeam?.yellowCardTimesMs ?? [];
+  const nextYellowMs = activeYellowTimes.length ? Math.min(...activeYellowTimes) : null;
+  const yellowProgress = nextYellowMs == null
+    ? 0
+    : Math.max(0, Math.min(100, (nextYellowMs / YELLOW_CARD_DURATION_MS) * 100));
 
   return (
     <button
@@ -50,6 +67,15 @@ function TeamColorToggle() {
     >
       <span className={`team-dot ${team}`} />
       ROBOCIN {team.toUpperCase()}
+      {nextYellowMs != null ? (
+        <span
+          className="team-yellow-countdown"
+          style={{ "--yellow-progress": `${yellowProgress}%` }}
+          title={`${activeYellowTimes.length} active yellow card${activeYellowTimes.length === 1 ? "" : "s"}; next returns in ${fmtTimeMs(nextYellowMs)}`}
+        >
+          <span>{fmtTimeMs(nextYellowMs)}</span>
+        </span>
+      ) : null}
       <small>{gcControlled ? "GC" : "MANUAL"}</small>
     </button>
   );
@@ -179,20 +205,19 @@ function FleetSummary() {
 }
 
 export function TopBar() {
-  const { title, subtitle, right } = useHeaderState();
+  const { title, right } = useHeaderState();
 
   return (
     <div className="topbar">
       <div className="topbar-left">
         <div className="topbar-title">{title || "\u00A0"}</div>
-        {subtitle ? <div className="topbar-subtitle">{subtitle}</div> : null}
       </div>
       <div className="topbar-center">
         <GameControllerBar />
       </div>
       <div className="topbar-right">
-        <FleetSummary />
         <TeamColorToggle />
+        <FleetSummary />
         <RecordingPill />
         {right ? <div className="topbar-slot">{right}</div> : null}
         <GameToggle />

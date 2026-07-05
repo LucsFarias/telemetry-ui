@@ -19,12 +19,13 @@ export function parseFeedback(
   >;
 
   const num = (v: number | boolean | undefined) => Number(v ?? 0);
+  const capacitorPercent = (v: number) => (v <= 1.5 ? v * 100 : v);
 
   return {
     robotId: num(fb.id),
     feedbackCount: num(fb.feedback_count),
     battery: num(fb.batteryCharge),
-    kickLoad: num(fb.capacitorCharge),
+    kickLoad: capacitorPercent(num(fb.capacitorCharge)),
     irBall: Boolean(fb.hasBall),
     vx: num(fb.vx),
     vy: num(fb.vy),

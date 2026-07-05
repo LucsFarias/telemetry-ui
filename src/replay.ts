@@ -217,6 +217,10 @@ export class ReplayEngine {
     };
   }
 
+  isPlaying(): boolean {
+    return this.playing;
+  }
+
   /** Emit every packet whose replay-time is <= now, then schedule next tick. */
   private tick(): void {
     if (!this.playing) return;
@@ -308,7 +312,8 @@ export class ReplayEngine {
         case REC_TYPE.vision: {
           const msg = this.sinks.VisionWrapper.decode(payload);
           const obj = this.sinks.VisionWrapper.toObject(msg, { defaults: true }) as Record<string, unknown>;
-          this.sinks.field.ingest(obj);
+          const replayMs = Number((e.tsNs - this.firstTsNs) / 1_000_000n);
+          this.sinks.field.ingest(obj, replayMs);
           this.rememberVisionPayload(payload, obj);
           if (!countOnly) {
             this.sinks.broadcast?.(e.type, payload);

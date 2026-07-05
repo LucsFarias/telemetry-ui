@@ -68,6 +68,7 @@ export class Collector {
 
     // outbound control (fail-safe: stops if the browser stops setting commands)
     await this.commander.start();
+    this.commander.setPacketTap((payload) => this.recorder.append(REC_TYPE.command, payload));
     await this.replayBroadcaster.start();
 
     // re-bind receivers / sender when the user edits the network settings
@@ -181,7 +182,9 @@ export class Collector {
   }
 
   fieldView(): FieldSnapshot {
-    return this.field.view(this.viewStaleMs());
+    return this.replayEngine
+      ? this.field.view(undefined, this.replayEngine.currentMs())
+      : this.field.view();
   }
 
   gcView(): GcSnapshot {
@@ -248,13 +251,15 @@ export class Collector {
   replaySetSpeed(s: number): void { this.replayEngine?.setSpeed(s); }
 
   private viewStaleMs(): number | undefined {
-    return this.replayEngine ? Number.POSITIVE_INFINITY : undefined;
+    return this.replayEngine && !this.replayEngine.isPlaying() ? Number.POSITIVE_INFINITY : undefined;
   }
 
   summary(): Summary {
     const staleMs = this.viewStaleMs();
     const views = this.registry.view(staleMs);
-    const field = this.field.view(staleMs);
+    const field = this.replayEngine
+      ? this.field.view(undefined, this.replayEngine.currentMs())
+      : this.field.view();
     const gc = this.gc.view(staleMs);
     const cmd = this.commander.status();
     return {

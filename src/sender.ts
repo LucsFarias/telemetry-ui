@@ -58,6 +58,7 @@ export class CommandSender {
   private group: string = "";
   private port: number = 0;
   private interfaceIp: string | undefined;
+  private packetTap: ((payload: Buffer) => void) | null = null;
 
   async start(): Promise<void> {
     if (this.sock) return;
@@ -92,6 +93,11 @@ export class CommandSender {
     if (this.sock && this.interfaceIp) {
       try { this.sock.setMulticastInterface(this.interfaceIp); } catch { /* best-effort */ }
     }
+  }
+
+  /** Observe each actual outbound command payload, e.g. for recordings. */
+  setPacketTap(tap: ((payload: Buffer) => void) | null): void {
+    this.packetTap = tap;
   }
 
   stop(): void {
@@ -184,7 +190,8 @@ export class CommandSender {
       command: { speed: speeds },
     };
     const msg = this.WrapperMessage.create(payload);
-    const buf = this.WrapperMessage.encode(msg).finish();
+    const buf = Buffer.from(this.WrapperMessage.encode(msg).finish());
+    this.packetTap?.(buf);
 
     this.sock.send(buf, 0, buf.length, this.port, this.group, (err) => {
       if (err) console.error("control send error:", err.message);

@@ -9,6 +9,7 @@ import Settings from "./Settings.jsx";
 import Log from "./Log.jsx";
 import Game from "./Game.jsx";
 import Analysis from "./Analysis.jsx";
+import Testing from "./Testing.jsx";
 import "./styles.css";
 
 createRoot(document.getElementById("root")).render(
@@ -21,6 +22,7 @@ createRoot(document.getElementById("root")).render(
               <Route path="/" element={<Game />} />
               <Route path="/game" element={<Game />} />
               <Route path="/analysis" element={<Analysis />} />
+              <Route path="/testing" element={<Testing />} />
               <Route path="/robot/:id" element={<RobotDetail />} />
               <Route path="/log" element={<Log />} />
               <Route path="/settings" element={<Settings />} />

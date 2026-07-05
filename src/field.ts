@@ -90,8 +90,7 @@ export class FieldRegistry {
   private lastPacket = 0;
   private packets = 0;
 
-  ingest(pkt: RawWrapper): void {
-    const now = performance.now();
+  ingest(pkt: RawWrapper, now = performance.now()): void {
     this.lastPacket = now;
     this.packets++;
 
@@ -119,9 +118,7 @@ export class FieldRegistry {
     }
   }
 
-  view(staleMs: number = VISION_STALE_MS): FieldSnapshot {
-    const now = performance.now();
-
+  view(staleMs: number = VISION_STALE_MS, now = performance.now()): FieldSnapshot {
     const robots: FieldRobot[] = [];
     for (const [key, entry] of this.robots) {
       if (now - entry.t >= staleMs) this.robots.delete(key);
