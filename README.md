@@ -122,9 +122,32 @@ Record types used by telemetry-ui:
 | `1` | SSL-Vision `SSL_WrapperPacket` | Local `.rlog` vision type. |
 | `2` | SSL Game Controller `Referee` | Local `.rlog` referee type. |
 | `4` | Robot `ssl.Feedback` | telemetry-ui extension. |
-| `5` | Robot `ssl.WrapperMessage.command` | telemetry-ui extension for what this PC actually sent. |
+| `5` | Robot `ssl.WrapperMessage.command` | telemetry-ui extension for what this PC backend actually sent. |
 
 Official SSL logs and tournament exports usually contain only vision/referee and no local PC command records; telemetry-ui must continue to read those as `command = 0`.
+
+### Supported log sources
+
+| Source | Typical contents | Supported? | Notes |
+|---|---|---:|---|
+| telemetry-ui game/test `.rlog` | vision/referee/feedback/command | Yes | Native format. Created by Recordings or Testing `Run + record`. |
+| telemetry-ui old `.rlog` | vision/referee/feedback, no command | Yes | Command count appears as `0`. |
+| telemetry-ui trimmed `.rlog` | active game intervals from a telemetry-ui log | Yes | Stored in `logs/trimmed/`; original is kept in `logs/backups/`. |
+| telemetry-ui backup `.rlog` | original untrimmed telemetry-ui log | Yes | Used by Recover. |
+| telemetry-ui exported `.log.gz` | official SSL vision/referee records only | Yes for external tools | Created in `logs/ssl-logtools/` for SSL LogPlayer / ssl-go-tools. It intentionally drops feedback/command extensions. |
+| tournament / official game logs | usually vision/referee only | Yes | Replay and analysis should work; feedback and command counts will be `0`. |
+
+Both **Testing** logs and real **Game** logs are compatible with the same replay/list/trim/export flows as long as the file uses the SSL log envelope. The difference is which packet types are present:
+
+- Testing logs recorded from this UI include command records (`type = 5`) plus whatever vision/referee/feedback streams are available.
+- Game/tournament logs usually do **not** include commands from this PC and may also lack robot feedback.
+- Old logs and official logs must stay readable even without command/feedback extensions.
+
+### Command recording limitations
+
+telemetry-ui records outbound command records by tapping `sender.ts`, so it captures commands **sent by this telemetry-ui backend** through `/api/control` and the Testing page.
+
+It does **not** currently sniff arbitrary command multicast traffic from other computers. If another laptop sends `WrapperMessage.command` directly to `224.0.1.99:19901`, this app will not record those commands unless a command receiver/sniffer is added for the control multicast endpoint. That can be added in the future as a separate receiver feeding `REC_TYPE.command`, but it needs duplicate/self-packet handling so commands sent by this UI are not recorded twice.
 
 Important operations:
 
