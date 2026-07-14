@@ -25,6 +25,10 @@ Manual/testing commands
   └─ POST /api/control → sender.ts
        UDP 224.0.1.99:19901 WrapperMessage.command @ CONTROL_SEND_HZ (100 Hz)
 
+External robot commands
+  └─ UDP 224.0.1.99:19901 WrapperMessage.command
+       receiver.ts → recorder.ts (self-loopback packets are deduplicated)
+
 Recording
   └─ recorder.ts writes .rlog records:
        1 vision, 2 referee, 4 feedback, 5 command
@@ -83,7 +87,7 @@ Defaults are in `src/config.ts` and editable in Settings:
 | Stream | Default |
 |---|---|
 | Robot feedback in | `224.0.1.99:19903` |
-| Robot command out | `224.0.1.99:19901` |
+| Robot command in/out | `224.0.1.99:19901` |
 | SSL-Vision in | `224.5.23.2:10006` |
 | Game Controller in | `224.5.23.1:10003` |
 | HTTP/SSE | `localhost:8080` |
@@ -122,7 +126,7 @@ Record types used by telemetry-ui:
 | `1` | SSL-Vision `SSL_WrapperPacket` | Local `.rlog` vision type. |
 | `2` | SSL Game Controller `Referee` | Local `.rlog` referee type. |
 | `4` | Robot `ssl.Feedback` | telemetry-ui extension. |
-| `5` | Robot `ssl.WrapperMessage.command` | telemetry-ui extension for what this PC backend actually sent. |
+| `5` | Robot `ssl.WrapperMessage.command` | telemetry-ui extension for commands observed on the configured robot control network. |
 
 Official SSL logs and tournament exports usually contain only vision/referee and no local PC command records; telemetry-ui must continue to read those as `command = 0`.
 
@@ -135,27 +139,28 @@ Official SSL logs and tournament exports usually contain only vision/referee and
 | telemetry-ui trimmed `.rlog` | active game intervals from a telemetry-ui log | Yes | Stored in `logs/trimmed/`; original is kept in `logs/backups/`. |
 | telemetry-ui backup `.rlog` | original untrimmed telemetry-ui log | Yes | Used by Recover. |
 | telemetry-ui exported `.log.gz` | official SSL vision/referee records only | Yes for external tools | Created in `logs/ssl-logtools/` for SSL LogPlayer / ssl-go-tools. It intentionally drops feedback/command extensions. |
-| tournament / official game logs | usually vision/referee only | Yes | Replay and analysis should work; feedback and command counts will be `0`. |
+| tournament / official game logs | usually vision/referee only | Yes | Import `.log.gz` from Recordings. Replay and analysis should work; feedback and command counts will be `0`. |
 
 Both **Testing** logs and real **Game** logs are compatible with the same replay/list/trim/export flows as long as the file uses the SSL log envelope. The difference is which packet types are present:
 
-- Testing logs recorded from this UI include command records (`type = 5`) plus whatever vision/referee/feedback streams are available.
-- Game/tournament logs usually do **not** include commands from this PC and may also lack robot feedback.
+- Testing and live game logs recorded from this UI include observed command records (`type = 5`) plus whatever vision/referee/feedback streams are available.
+- Official tournament logs usually do **not** include robot command records and may also lack robot feedback.
 - Old logs and official logs must stay readable even without command/feedback extensions.
 
-### Command recording limitations
+### Command recording
 
-telemetry-ui records outbound command records by tapping `sender.ts`, so it captures commands **sent by this telemetry-ui backend** through `/api/control` and the Testing page.
+telemetry-ui records commands sent by this backend through `/api/control` and the Testing page, and listens to the configured control multicast endpoint for commands sent by other computers. The default matches `ssl-unification`: `224.0.1.99:19901`.
 
-It does **not** currently sniff arbitrary command multicast traffic from other computers. If another laptop sends `WrapperMessage.command` directly to `224.0.1.99:19901`, this app will not record those commands unless a command receiver/sniffer is added for the control multicast endpoint. That can be added in the future as a separate receiver feeding `REC_TYPE.command`, but it needs duplicate/self-packet handling so commands sent by this UI are not recorded twice.
+Only valid `WrapperMessage.command` datagrams received on that multicast group/interface are recorded. Multicast loopback packets from telemetry-ui's own sender are identified by source address/port and ignored by the receiver because the sender tap already recorded them. Commands sent as unicast to another machine are not visible to telemetry-ui.
 
 Important operations:
 
-- `POST /api/log/start` starts recording all incoming streams plus outbound command packets.
+- `POST /api/log/start` starts recording all incoming streams plus local and externally observed command packets.
 - `POST /api/log/stop` closes the file.
 - `POST /api/log/trim-progress/:id` creates `logs/trimmed/<id>.rlog` and preserves the original in `logs/backups/<id>.rlog`.
 - `POST /api/log/restore-backup/:id` restores the backup.
 - `POST /api/log/export-ssl/:id` writes `logs/ssl-logtools/<id>.log.gz` with official vision/referee record types for SSL LogPlayer tooling.
+- `POST /api/log/import-ssl` uploads an official SSL LogPlayer / ssl-log-tools `.log.gz` or raw `.log` and converts supported vision/referee records into a telemetry-ui `.rlog`.
 - `DELETE /api/log/:id` permanently deletes matching root/trimmed/backup/export files. The UI requires a two-click `Delete` → `Confirm delete`.
 
 ## Replay decisions
@@ -164,11 +169,12 @@ Replay suspends live packet ingestion in `collector.ts` so log state does not mi
 
 Replay-specific details:
 
+- Goal markers are computed when a replay is loaded from explicit `GOAL` Game Controller events, with score-increment fallback when a trimmed/imported log has score changes but no matching goal event.
 - `ReplayEngine.open()` indexes records once, then lazily decodes packets during play/seek.
 - `seek(ms)` resets registries and replays packets up to the cursor so score/field/robot state is coherent.
 - Field freshness uses replay time, not wall time, so one-frame false SSL-Vision detections expire correctly while paused or replaying at speed.
 - Robot/GC views are allowed to hold while replay is paused/end-held; live mode uses normal freshness.
-- Command records (`type = 5`) are recorded and counted for debugging what this PC sent, but replay does not re-send them to robots or inject them into UI registries.
+- Command records (`type = 5`) are recorded and counted for debugging commands observed on the robot network, but replay does not re-send them to robots or inject them into UI registries.
 - `collector.loadReplay()` clears active commands before replay starts so old live/test commands cannot leak into replay.
 - `replayBroadcast.ts` is the multicast re-broadcast side of replay; check it whenever changing playback, paused keepalive, or replay endpoints.
 

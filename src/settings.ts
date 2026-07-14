@@ -56,7 +56,7 @@ export interface Endpoint {
 export interface Network {
   telemetry: Endpoint;      // robot Feedback in
   vision: Endpoint;         // SSL-Vision in
-  control: Endpoint;        // WrapperMessage.command out
+  control: Endpoint;        // WrapperMessage.command in/out
   gameController: Endpoint; // SSL Game-Controller referee in
   replayVision: Endpoint;   // optional replay SSL-Vision out
   replayGameController: Endpoint; // optional replay Game-Controller out

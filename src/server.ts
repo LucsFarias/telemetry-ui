@@ -18,7 +18,7 @@ import { getSettings } from "./settings";
 import { Collector } from "./collector";
 import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
-import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath } from "./recorder";
+import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath, importSslLogToolsLog, exportLogAsCsv, exportedCsvLogPath } from "./recorder";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
@@ -38,7 +38,7 @@ const MIME: Record<string, string> = {
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, X-File-Name",
 };
 
 function sendJson(res: http.ServerResponse, body: unknown, status = 200): void {
@@ -60,6 +60,24 @@ function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
         reject(e);
       }
     });
+    req.on("error", reject);
+  });
+}
+
+function readRawBody(req: http.IncomingMessage, maxBytes = 600_000_000): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    req.on("data", (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(new Error("upload too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
 }
@@ -263,6 +281,17 @@ async function main(): Promise<void> {
       return;
     }
 
+    if (url === "/api/log/import-ssl" && req.method === "POST") {
+      try {
+        const fileName = decodeURIComponent(String(req.headers["x-file-name"] ?? "imported-ssl-log.log.gz"));
+        const body = await readRawBody(req);
+        sendJson(res, importSslLogToolsLog(body, fileName));
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 400);
+      }
+      return;
+    }
+
     if (url === "/api/log/open-folder" && req.method === "POST") {
       const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
       try {
@@ -296,6 +325,19 @@ async function main(): Promise<void> {
       res.writeHead(200, {
         "Content-Type": "application/gzip",
         "Content-Disposition": `attachment; filename="${id}.log.gz"`,
+        ...CORS,
+      });
+      fs.createReadStream(p).pipe(res);
+      return;
+    }
+
+    if (url.startsWith("/api/log/download-csv/")) {
+      const id = url.slice("/api/log/download-csv/".length);
+      const p = exportedCsvLogPath(id);
+      if (!p) { sendJson(res, { error: "not found" }, 404); return; }
+      res.writeHead(200, {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${id}.csv"`,
         ...CORS,
       });
       fs.createReadStream(p).pipe(res);
@@ -357,6 +399,21 @@ async function main(): Promise<void> {
           return;
         }
         sendJson(res, await exportLogForSslLogTools(id));
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 400);
+      }
+      return;
+    }
+
+    if (url.startsWith("/api/log/export-csv/") && req.method === "POST") {
+      try {
+        const id = url.slice("/api/log/export-csv/".length);
+        const active = collector.record.status();
+        if (active.recording && active.id === id) {
+          sendJson(res, { error: "cannot export active recording" }, 409);
+          return;
+        }
+        sendJson(res, await exportLogAsCsv(id));
       } catch (e) {
         sendJson(res, { error: (e as Error).message }, 400);
       }

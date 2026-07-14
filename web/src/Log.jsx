@@ -10,7 +10,7 @@
  * globally.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
@@ -49,6 +49,7 @@ export default function Log() {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const importRef = useRef(null);
 
   // when the Game-Controller reports both team names, offer "blue-vs-yellow" as
   // the default recording name (the backend prefixes the date -> date_blue-vs-yellow)
@@ -179,6 +180,19 @@ export default function Log() {
       setError(`export failed: ${e.message}`);
     } finally { setBusy(false); }
   };
+  const exportCsv = async (id) => {
+    setBusy(true); setError("");
+    try {
+      const r = await fetch(`/api/log/export-csv/${encodeURIComponent(id)}`, { method: "POST" });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || `export failed (${r.status})`);
+      }
+      await refresh();
+    } catch (e) {
+      setError(`CSV export failed: ${e.message}`);
+    } finally { setBusy(false); }
+  };
   const openFolder = async () => {
     setError("");
     try {
@@ -189,6 +203,31 @@ export default function Log() {
       }
     } catch (e) {
       setError(`open folder failed: ${e.message}`);
+    }
+  };
+  const importSslLog = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch("/api/log/import-ssl", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-File-Name": encodeURIComponent(file.name),
+        },
+        body: await file.arrayBuffer(),
+      });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || `import failed (${r.status})`);
+      }
+      await refresh();
+    } catch (e) {
+      setError(`import failed: ${e.message}`);
+    } finally {
+      setBusy(false);
+      if (importRef.current) importRef.current.value = "";
     }
   };
   const replayNow = async (id, name) => {
@@ -248,7 +287,17 @@ export default function Log() {
       <section className="log-card">
         <div className="log-section-head">
           <h2>Past recordings <span className="log-count">({list.length})</span></h2>
-          <button className="btn small subtle" onClick={openFolder} type="button">Open logs folder</button>
+          <div className="log-section-actions">
+            <input
+              ref={importRef}
+              type="file"
+              accept=".log,.gz,.log.gz"
+              className="hidden-file-input"
+              onChange={(e) => importSslLog(e.target.files?.[0])}
+            />
+            <button className="btn small" onClick={() => importRef.current?.click()} type="button" disabled={busy}>Import SSL log</button>
+            <button className="btn small subtle" onClick={openFolder} type="button">Open logs folder</button>
+          </div>
         </div>
         {list.length === 0 ? (
           <div className="log-empty">No recordings yet.</div>
@@ -330,6 +379,11 @@ export default function Log() {
                           <a className="btn small subtle log-action-btn" href={`/api/log/download-ssl/${encodeURIComponent(f.id)}`} title={`Download SSL LogPlayer file${f.sslLogBytes ? ` (${fmtBytes(f.sslLogBytes)})` : ""}`}>SSL log</a>
                         ) : (
                           <button className="btn small log-action-btn" onClick={() => exportSsl(f.id)} disabled={busy}>Export SSL</button>
+                        )}
+                        {f.hasCsv ? (
+                          <a className="btn small subtle log-action-btn" href={`/api/log/download-csv/${encodeURIComponent(f.id)}`} title={`Download CSV file${f.csvBytes ? ` (${fmtBytes(f.csvBytes)})` : ""}`}>CSV</a>
+                        ) : (
+                          <button className="btn small log-action-btn" onClick={() => exportCsv(f.id)} disabled={busy}>Export CSV</button>
                         )}
                         {confirmDeleteId === f.id ? (
                           <>

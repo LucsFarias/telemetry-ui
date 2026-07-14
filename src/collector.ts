@@ -8,7 +8,7 @@
  * re-binds its receivers whenever they change via POST /api/config.
  */
 
-import { loadFeedbackType } from "./proto";
+import { loadFeedbackType, loadWrapperMessageType } from "./proto";
 import { loadVisionWrapperType } from "./visionProto";
 import { loadRefereeType } from "./gcProto";
 import { parseFeedback } from "./parser";
@@ -42,6 +42,7 @@ export class Collector {
   private readonly field = new FieldRegistry();
   private readonly gc = new GcRegistry();
   private readonly Feedback = loadFeedbackType();
+  private readonly WrapperMessage = loadWrapperMessageType();
   private readonly VisionWrapper = loadVisionWrapperType();
   private readonly Referee = loadRefereeType();
   private readonly commander = new CommandSender();
@@ -51,6 +52,7 @@ export class Collector {
   private replayEngine: ReplayEngine | null = null;
 
   private telemetryReceiver: MulticastReceiver | null = null;
+  private controlReceiver: MulticastReceiver | null = null;
   private visionReceiver: MulticastReceiver | null = null;
   private gcReceiver: MulticastReceiver | null = null;
 
@@ -69,6 +71,7 @@ export class Collector {
     // outbound control (fail-safe: stops if the browser stops setting commands)
     await this.commander.start();
     this.commander.setPacketTap((payload) => this.recorder.append(REC_TYPE.command, payload));
+    this.controlReceiver = await this.openControl(net.control);
     await this.replayBroadcaster.start();
 
     // re-bind receivers / sender when the user edits the network settings
@@ -118,6 +121,27 @@ export class Collector {
     }
   }
 
+  private async openControl(ep: Endpoint): Promise<MulticastReceiver | null> {
+    const rx = new MulticastReceiver(ep.group, ep.port, ep.interfaceIp);
+    try {
+      await rx.open((data, remote) => {
+        if (this.replayEngine || this.commander.isOwnPacket(remote)) return;
+        try {
+          const msg = this.WrapperMessage.decode(data);
+          const pkt = this.WrapperMessage.toObject(msg) as { command?: unknown };
+          if (!pkt.command) return;
+          this.recorder.append(REC_TYPE.command, data);
+        } catch {
+          /* ignore malformed/non-command packets on the control endpoint */
+        }
+      });
+      return rx;
+    } catch (e) {
+      console.warn("control receiver unavailable (external commands will not be recorded):", (e as Error).message);
+      return null;
+    }
+  }
+
   private async openGc(ep: Endpoint): Promise<MulticastReceiver | null> {
     const rx = new MulticastReceiver(ep.group, ep.port, ep.interfaceIp);
     try {
@@ -144,19 +168,22 @@ export class Collector {
   private async applyNetwork(): Promise<void> {
     const net = getSettings().network;
     try { this.telemetryReceiver?.close(); } catch { /* ignore */ }
+    try { this.controlReceiver?.close(); } catch { /* ignore */ }
     try { this.visionReceiver?.close(); } catch { /* ignore */ }
     try { this.gcReceiver?.close(); } catch { /* ignore */ }
     this.telemetryReceiver = null;
+    this.controlReceiver = null;
     this.visionReceiver = null;
     this.gcReceiver = null;
+    this.commander.setEndpoint(net.control);
     try {
       this.telemetryReceiver = await this.openTelemetry(net.telemetry);
     } catch (e) {
       console.error("telemetry re-bind failed:", (e as Error).message);
     }
+    this.controlReceiver = await this.openControl(net.control);
     this.visionReceiver = await this.openVision(net.vision);
     this.gcReceiver = await this.openGc(net.gameController);
-    this.commander.setEndpoint(net.control);
     this.replayBroadcaster.applySettings();
     console.log(
       `net re-bound: telemetry=${net.telemetry.group}:${net.telemetry.port}@${net.telemetry.interfaceIp ?? "auto"}` +
@@ -169,6 +196,7 @@ export class Collector {
   stop(): void {
     if (this.unsubscribeSettings) this.unsubscribeSettings();
     try { this.telemetryReceiver?.close(); } catch { /* ignore */ }
+    try { this.controlReceiver?.close(); } catch { /* ignore */ }
     try { this.visionReceiver?.close(); } catch { /* ignore */ }
     try { this.gcReceiver?.close(); } catch { /* ignore */ }
     this.commander.stop();

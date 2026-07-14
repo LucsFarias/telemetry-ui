@@ -5,11 +5,11 @@
  * telemetry_monitor/network/receiver.py (incl. local-IP interface resolution).
  */
 
-import dgram from "node:dgram";
+import dgram, { type RemoteInfo } from "node:dgram";
 import os from "node:os";
 import { MULTICAST_GROUP, RECEIVE_PORT } from "./config";
 
-export type PacketHandler = (data: Buffer) => void;
+export type PacketHandler = (data: Buffer, remote: RemoteInfo) => void;
 
 export interface NetworkInterfaceInfo {
   name: string;
@@ -88,7 +88,7 @@ export class MulticastReceiver {
     const sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
     this.sock = sock;
 
-    sock.on("message", (msg) => onPacket(msg));
+    sock.on("message", (msg, remote) => onPacket(msg, remote));
     sock.on("error", (err) => console.error("socket error:", err));
 
     await new Promise<void>((resolve, reject) => {

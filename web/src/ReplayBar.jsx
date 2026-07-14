@@ -40,6 +40,7 @@ export function ReplayBar() {
   const currentMs = scrubMs != null ? scrubMs : (replay?.currentMs ?? 0);
   const speed = replay?.speed ?? 1;
   const playing = !!replay?.playing;
+  const goals = replay?.goals ?? [];
 
   const onSeek = useCallback((ms) => {
     setScrubMs(ms);
@@ -61,6 +62,7 @@ export function ReplayBar() {
   useEffect(() => {
     if (!replay) return;
     const isTyping = (el) => {
+      if (el?.classList?.contains("replay-scrub")) return false;
       const tag = el?.tagName?.toLowerCase();
       return tag === "input" || tag === "textarea" || tag === "select" || el?.isContentEditable;
     };
@@ -104,15 +106,32 @@ export function ReplayBar() {
       >⏩</button>
 
       <span className="replay-time">{fmt(currentMs)}</span>
-      <input
-        className="replay-scrub"
-        type="range"
-        min={0}
-        max={Math.max(total, 1)}
-        step={100}
-        value={currentMs}
-        onChange={(e) => onSeek(Number(e.target.value))}
-      />
+      <div className="replay-timeline">
+        <input
+          className="replay-scrub"
+          type="range"
+          min={0}
+          max={Math.max(total, 1)}
+          step={100}
+          value={currentMs}
+          onChange={(e) => onSeek(Number(e.target.value))}
+        />
+        {goals.map((goal, i) => {
+          const pct = total > 0 ? Math.max(0, Math.min(100, (goal.ms / total) * 100)) : 0;
+          return (
+            <button
+              key={`${goal.team}-${goal.ms}-${i}`}
+              type="button"
+              className={`replay-goal-marker ${goal.team}`}
+              style={{ left: `${pct}%` }}
+              title={`${goal.label} at ${fmt(goal.ms)}`}
+              onClick={() => onSeek(goal.ms)}
+            >
+              ⚽
+            </button>
+          );
+        })}
+      </div>
       <span className="replay-time">{fmt(total)}</span>
 
       <select

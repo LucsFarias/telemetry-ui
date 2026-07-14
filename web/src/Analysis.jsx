@@ -149,18 +149,19 @@ export default function Analysis() {
       setHistoryByRobot({});
       return;
     }
-    if (pausedReplay) return;
-
     const samples = Object.values(robots);
     if (!samples.length) return;
     const t = replay?.active ? replay.currentMs : Date.now();
     setHistoryByRobot((prev) => {
       const next = { ...prev };
+      let changed = false;
       for (const r of samples) {
+        if (pausedReplay && next[r.id]?.length) continue;
         const buf = next[r.id] ?? [];
         next[r.id] = [...buf, { t, r }].slice(-HISTORY_LEN);
+        changed = true;
       }
-      return next;
+      return changed ? next : prev;
     });
   }, [robots, pausedReplay, replay?.active, replay?.currentMs, sourceKey]);
 

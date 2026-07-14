@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 
 const HEARTBEAT_MS = 100;
+const STORAGE_KEY = "telemetry-ui.testing.v1";
 
 const defaultSteps = [
   { vx: 0.8, vy: 0, w: 0, durationMs: 1000 },
@@ -16,6 +17,44 @@ const finite = (v, fallback = 0) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 };
+
+const inputValue = (value, fallback) =>
+  typeof value === "string" || (typeof value === "number" && Number.isFinite(value))
+    ? value
+    : fallback;
+
+function loadTestingState() {
+  const fallback = {
+    robotId: "",
+    hasRobotId: false,
+    loops: 1,
+    steps: defaultSteps,
+    recordName: "movement-test",
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (!saved || typeof saved !== "object") return fallback;
+    const savedSteps = Array.isArray(saved.steps) && saved.steps.length
+      ? saved.steps.map((step) => ({
+          vx: inputValue(step?.vx, 0),
+          vy: inputValue(step?.vy, 0),
+          w: inputValue(step?.w, 0),
+          durationMs: inputValue(step?.durationMs, 1000),
+        }))
+      : defaultSteps;
+    const hasRobotId = saved.robotId !== null && saved.robotId !== undefined && saved.robotId !== "";
+    return {
+      robotId: hasRobotId ? inputValue(saved.robotId, "") : "",
+      hasRobotId,
+      loops: inputValue(saved.loops, 1),
+      steps: savedSteps,
+      recordName: typeof saved.recordName === "string" ? saved.recordName : "movement-test",
+    };
+  } catch (e) {
+    console.warn("could not load Testing page values:", e);
+    return fallback;
+  }
+}
 
 async function postControl(payload) {
   const r = await fetch("/api/control", {
@@ -43,29 +82,71 @@ async function postJson(url, body) {
 }
 
 export default function Testing() {
-  const { config, gameOn, replay, recording } = useTelemetry();
-  const [robotId, setRobotId] = useState(0);
-  const [loops, setLoops] = useState(1);
-  const [steps, setSteps] = useState(defaultSteps);
+  const { robots, config, gameOn, replay, recording } = useTelemetry();
+  const [initialState] = useState(loadTestingState);
+  const [robotId, setRobotId] = useState(initialState.robotId);
+  const [loops, setLoops] = useState(initialState.loops);
+  const [steps, setSteps] = useState(initialState.steps);
   const [running, setRunning] = useState(false);
   const [current, setCurrent] = useState(null);
   const [error, setError] = useState("");
-  const [recordName, setRecordName] = useState("movement-test");
+  const [recordName, setRecordName] = useState(initialState.recordName);
   const [runLog, setRunLog] = useState(null);
   const stopRef = useRef(false);
+  const autoSelectRobotRef = useRef(!initialState.hasRobotId);
   const locked = gameOn || !!replay?.active;
   const maxRobots = Math.max(1, Math.min(64, Number(config?.maxRobots) || 16));
+  const onlineRobotIds = useMemo(
+    () => Object.values(robots)
+      .filter((robot) => robot?.online)
+      .map((robot) => Number(robot.id))
+      .filter((id) => Number.isInteger(id) && id >= 0 && id < maxRobots)
+      .sort((a, b) => a - b),
+    [robots, maxRobots],
+  );
+  const robotIdNumber = Number(robotId);
+  const selectedRobotId = Number.isInteger(robotIdNumber) && robotIdNumber >= 0 && robotIdNumber < maxRobots
+    ? robotIdNumber
+    : -1;
+  const selectedRobotOnline = selectedRobotId >= 0 && !!robots[selectedRobotId]?.online;
+  const robotWarning = !onlineRobotIds.length
+    ? "No robot online"
+    : !selectedRobotOnline
+      ? `Robot #${selectedRobotId >= 0 ? selectedRobotId : "?"} offline`
+      : "";
 
   usePageHeader({ title: "Testing" });
 
+  useEffect(() => {
+    if (!autoSelectRobotRef.current || !onlineRobotIds.length) return;
+    setRobotId(onlineRobotIds[0]);
+    autoSelectRobotRef.current = false;
+  }, [onlineRobotIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        robotId: robotId === "" ? null : robotId,
+        loops,
+        steps,
+        recordName,
+      }));
+    } catch (e) {
+      console.warn("could not save Testing page values:", e);
+    }
+  }, [robotId, loops, steps, recordName]);
+
   const stopRobot = useCallback(async () => {
-    await postControl({ id: robotId, vx: 0, vy: 0, w: 0, active: false });
+    const id = Number(robotId);
+    if (Number.isInteger(id) && id >= 0 && id < 64) {
+      await postControl({ id, vx: 0, vy: 0, w: 0, active: false });
+    }
     await fetch("/api/control", { method: "DELETE" }).catch(() => {});
   }, [robotId]);
 
   useEffect(() => () => {
     stopRef.current = true;
-    void stopRobot();
+    void stopRobot().catch(() => {});
   }, [stopRobot]);
 
   const updateStep = (idx, key, value) => {
@@ -149,9 +230,24 @@ export default function Testing() {
         </div>
 
         <div className="testing-toolbar">
-          <label>
-            Robot
-            <input type="number" min={0} max={maxRobots - 1} value={robotId} onChange={(e) => setRobotId(e.target.value)} disabled={running} />
+          <label className={`testing-robot ${robotWarning ? "needs-attention" : ""}`}>
+            <span>
+              Robot
+              {robotWarning ? <b className="testing-robot-alert" title={robotWarning}>!</b> : null}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={maxRobots - 1}
+              value={robotId}
+              onChange={(e) => {
+                autoSelectRobotRef.current = false;
+                setRobotId(e.target.value);
+              }}
+              disabled={running}
+              aria-invalid={!!robotWarning}
+              title={robotWarning || `Robot #${selectedRobotId} is online`}
+            />
           </label>
           <label>
             Loops

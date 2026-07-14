@@ -33,7 +33,7 @@ const NET_ROWS = [
   { key: "telemetry", label: "Robot feedback", dir: "IN", note: "robot telemetry" },
   { key: "vision", label: "SSL-Vision", dir: "IN", note: "field/ball/robots" },
   { key: "gameController", label: "Game Controller", dir: "IN", note: "referee + score" },
-  { key: "control", label: "Robot command", dir: "OUT", note: "manual control" },
+  { key: "control", label: "Robot command", dir: "BOTH", note: "control out + command recording in" },
   { key: "replayVision", label: "Replay Vision", dir: "OUT", note: "optional broadcast" },
   { key: "replayGameController", label: "Replay Game Controller", dir: "OUT", note: "optional broadcast" },
 ];
@@ -44,7 +44,7 @@ const ROBOT_GROUP_KEYS = ["telemetry", "control"];
 const NETWORK_GROUPS = [
   {
     title: "Robot network",
-    hint: "feedback in + command out",
+    hint: "feedback in + commands in/out",
     keys: ROBOT_GROUP_KEYS,
     rows: NET_ROWS.filter((row) => ROBOT_GROUP_KEYS.includes(row.key)),
   },

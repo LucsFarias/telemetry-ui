@@ -42,6 +42,13 @@ export interface ReplayStatus {
   speed: number;
   totalPackets: number;
   playedPackets: number;
+  goals: ReplayGoalMarker[];
+}
+
+export interface ReplayGoalMarker {
+  ms: number;
+  team: "blue" | "yellow";
+  label: string;
 }
 
 /** Consumer sinks — the Collector wires its registries here so replay and live
@@ -82,6 +89,7 @@ export class ReplayEngine {
   private lastGeometryPayload: Buffer | null = null;
   private lastVisionFallbackPayload: Buffer | null = null;
   private lastRefereePayload: Buffer | null = null;
+  private goalMarkers: ReplayGoalMarker[] = [];
 
   private playedPackets = 0;
 
@@ -121,6 +129,7 @@ export class ReplayEngine {
     }
     this.firstTsNs = this.index[0].tsNs;
     this.lastTsNs = this.index[this.index.length - 1].tsNs;
+    this.goalMarkers = this.collectGoalMarkers();
     this.sinks.reset();
     this.startKeepaliveBroadcast();
   }
@@ -214,6 +223,7 @@ export class ReplayEngine {
       speed: this.speed,
       totalPackets: this.index.length,
       playedPackets: this.playedPackets,
+      goals: this.goalMarkers,
     };
   }
 
@@ -301,6 +311,58 @@ export class ReplayEngine {
     } else {
       this.lastVisionFallbackPayload = payload;
     }
+  }
+
+  private collectGoalMarkers(): ReplayGoalMarker[] {
+    const markers: ReplayGoalMarker[] = [];
+    const seen = new Set<string>();
+    const previousScore: { blue: number | null; yellow: number | null } = { blue: null, yellow: null };
+    for (const e of this.index) {
+      if (e.type !== REC_TYPE.referee) continue;
+      const payload = Buffer.alloc(e.size);
+      fs.readSync(this.fd, payload, 0, e.size, e.offset + 8 + 4 + 4);
+      try {
+        const msg = this.sinks.Referee.decode(payload);
+        const obj = this.sinks.Referee.toObject(msg, { defaults: true, enums: String, longs: Number }) as {
+          blue?: { score?: number };
+          yellow?: { score?: number };
+          game_events?: Array<{
+            id?: string;
+            type?: string;
+            goal?: { by_team?: string; kicking_team?: string };
+          }>;
+        };
+        const ms = Number((e.tsNs - this.firstTsNs) / 1_000_000n);
+        const explicitGoalTeams = new Set<"blue" | "yellow">();
+        for (const event of obj.game_events ?? []) {
+          if (event.type !== "GOAL") continue;
+          const rawTeam = event.goal?.by_team ?? event.goal?.kicking_team;
+          const team = rawTeam === "BLUE" ? "blue" : rawTeam === "YELLOW" ? "yellow" : null;
+          if (!team) continue;
+          explicitGoalTeams.add(team);
+          const key = event.id || `${team}:${ms}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          markers.push({ ms, team, label: `${team} goal` });
+        }
+        for (const team of ["blue", "yellow"] as const) {
+          const score = obj[team]?.score;
+          const prevScore = previousScore[team];
+          if (typeof score !== "number") continue;
+          if (prevScore != null && score > prevScore && !explicitGoalTeams.has(team)) {
+            const key = `score:${team}:${score}:${ms}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              markers.push({ ms, team, label: `${team} goal (score change)` });
+            }
+          }
+          previousScore[team] = score;
+        }
+      } catch {
+        /* malformed referee packets are ignored during marker extraction */
+      }
+    }
+    return markers.sort((a, b) => a.ms - b.ms);
   }
 
   private emitAt(i: number, countOnly = false): void {

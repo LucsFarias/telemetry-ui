@@ -9,11 +9,11 @@
  * (fail-safe stop) so the robot does not keep moving if the browser dies.
  */
 
-import dgram from "node:dgram";
+import dgram, { type RemoteInfo } from "node:dgram";
 import type protobuf from "protobufjs";
 import { CONTROL_SEND_HZ, CONTROL_STALE_MS } from "./config";
 import { loadWrapperMessageType } from "./proto";
-import { resolveLocalIp, resolveLocalIpSync } from "./receiver";
+import { listNetworkInterfaces, resolveLocalIp, resolveLocalIpSync } from "./receiver";
 import { getSettings, type Endpoint } from "./settings";
 
 export interface Command {
@@ -58,6 +58,8 @@ export class CommandSender {
   private group: string = "";
   private port: number = 0;
   private interfaceIp: string | undefined;
+  private sourcePort: number | null = null;
+  private localAddresses = new Set<string>();
   private packetTap: ((payload: Buffer) => void) | null = null;
 
   async start(): Promise<void> {
@@ -69,6 +71,9 @@ export class CommandSender {
 
     await new Promise<void>((resolve) => {
       sock.bind(0, () => {
+        const address = sock.address();
+        this.sourcePort = typeof address === "string" ? null : address.port;
+        this.refreshLocalAddresses();
         try {
           sock.setMulticastTTL(1);
           sock.setMulticastLoopback(true); // let local sniffers/monitors see our packets
@@ -90,9 +95,15 @@ export class CommandSender {
     this.group = endpoint.group;
     this.port = endpoint.port;
     this.interfaceIp = resolveLocalIpSync(endpoint.interfaceIp) ?? endpoint.interfaceIp;
+    this.refreshLocalAddresses();
     if (this.sock && this.interfaceIp) {
       try { this.sock.setMulticastInterface(this.interfaceIp); } catch { /* best-effort */ }
     }
+  }
+
+  /** True for a multicast loopback packet emitted by this sender socket. */
+  isOwnPacket(remote: RemoteInfo): boolean {
+    return this.sourcePort === remote.port && this.localAddresses.has(remote.address);
   }
 
   /** Observe each actual outbound command payload, e.g. for recordings. */
@@ -109,6 +120,7 @@ export class CommandSender {
       this.sock.close();
       this.sock = null;
     }
+    this.sourcePort = null;
     this.commands.clear();
   }
 
@@ -197,5 +209,10 @@ export class CommandSender {
       if (err) console.error("control send error:", err.message);
       else this.packets++;
     });
+  }
+
+  private refreshLocalAddresses(): void {
+    this.localAddresses = new Set(listNetworkInterfaces().map((iface) => iface.address));
+    this.localAddresses.add("127.0.0.1");
   }
 }
