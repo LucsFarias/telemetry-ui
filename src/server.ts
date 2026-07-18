@@ -19,6 +19,7 @@ import { Collector } from "./collector";
 import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
 import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath, importSslLogToolsLog, exportLogAsCsv, exportedCsvLogPath } from "./recorder";
+import { OFFLINE_MODE, RUNTIME_MODE } from "./runtime";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
@@ -179,6 +180,11 @@ async function main(): Promise<void> {
 
     if (url === "/api/control") {
       if (req.method === "POST") {
+        if (OFFLINE_MODE) {
+          collector.commands.clearAll();
+          sendJson(res, { error: "controls disabled in offline analysis mode", ...collector.commands.status() }, 423);
+          return;
+        }
         try {
           const body = (await readJsonBody(req)) as {
             id?: number;
@@ -248,6 +254,10 @@ async function main(): Promise<void> {
     }
 
     if (url === "/api/log/start" && req.method === "POST") {
+      if (OFFLINE_MODE) {
+        sendJson(res, { error: "live recording disabled in offline analysis mode" }, 423);
+        return;
+      }
       try {
         const body = (await readJsonBody(req)) as { name?: string };
         const s = collector.record.start(body?.name);
@@ -259,6 +269,10 @@ async function main(): Promise<void> {
     }
 
     if (url === "/api/log/resume" && req.method === "POST") {
+      if (OFFLINE_MODE) {
+        sendJson(res, { error: "live recording disabled in offline analysis mode" }, 423);
+        return;
+      }
       try {
         const body = (await readJsonBody(req)) as { id?: string };
         if (!body?.id) { sendJson(res, { error: "id required" }, 400); return; }
@@ -293,6 +307,10 @@ async function main(): Promise<void> {
     }
 
     if (url === "/api/log/open-folder" && req.method === "POST") {
+      if (OFFLINE_MODE) {
+        sendJson(res, { error: "open folder unavailable in offline container mode" }, 423);
+        return;
+      }
       const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
       try {
         fs.mkdirSync(LOGS_DIR, { recursive: true });
@@ -521,7 +539,7 @@ async function main(): Promise<void> {
   const httpPort = getSettings().network.httpPort;
   server.listen(httpPort, () => {
     const mode = fs.existsSync(DIST) ? "serving built UI" : "dev (use Vite :5173)";
-    console.log(`HTTP + SSE on http://localhost:${httpPort}  (iface ${collector.interface}) — ${mode}`);
+    console.log(`HTTP + SSE on http://localhost:${httpPort}  (${RUNTIME_MODE}, iface ${collector.interface}) — ${mode}`);
     console.log(`  GET /api/state   GET /api/config   GET /stream   GET / (UI)`);
     console.log("Ctrl+C to stop");
   });

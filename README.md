@@ -185,6 +185,51 @@ Replay-specific details:
 - Plotly charts use `Plotly.react` and only purge on unmount/no-data; do not purge every tick.
 - Control panel is memoized and receives explicit lock props instead of subscribing directly to the hot telemetry context.
 
+## Docker offline analyzer
+
+The included Compose service runs telemetry-ui as a log visualizer/analyzer without joining multicast groups, sending robot commands, or allowing live recordings. Log import, replay, trim/recover, CSV/SSL export, download, rename, and delete remain available.
+
+From the repository root:
+
+```bash
+mkdir -p telemetry-ui/logs
+docker compose -f telemetry-ui/compose.yml up -d --build
+```
+
+Open `http://<ubuntu-host>:8090`. Native `.rlog` files placed in `telemetry-ui/logs/` appear in Recordings; official SSL `.log`/`.log.gz` files can be uploaded with **Import SSL log**.
+
+Useful commands:
+
+```bash
+docker compose -f telemetry-ui/compose.yml logs -f
+docker compose -f telemetry-ui/compose.yml down
+
+# Publish on a different host port:
+TELEMETRY_UI_PORT=8091 docker compose -f telemetry-ui/compose.yml up -d
+```
+
+The logs directory is a writable host bind mount so imports, trims, exports, and deletes persist. Container settings use the `telemetry-ui-settings` named volume. The service has no built-in authentication; expose it only on a trusted network or behind an authenticated reverse proxy/VPN.
+
+For the `ssl-ui.lcavalcanti.cc` Traefik deployment, use the repository checkout on the host:
+
+```bash
+cd ~/src/ssl-pi
+git pull --ff-only
+sudo docker compose -f telemetry-ui/compose.remote.yml up -d --build
+```
+
+`compose.remote.yml` joins the existing external `proxy` network and exposes port `8090` only to Traefik. It does not publish the application port on the host.
+Recordings are stored in `/mnt/ssl-logs` by default so the container can use network-backed storage instead of the Docker host disk. Override the host path with `TELEMETRY_LOGS_HOST_DIR` when needed.
+
+Runtime environment variables:
+
+| Variable | Container default | Purpose |
+|---|---|---|
+| `TELEMETRY_MODE` | `offline` | `offline` skips all live sockets/senders; `live` keeps normal behavior. |
+| `TELEMETRY_HTTP_PORT` | `8090` | HTTP/SSE port inside the container. |
+| `TELEMETRY_LOGS_DIR` | `/data/logs` | Writable recording/import/export directory. |
+| `TELEMETRY_SETTINGS_PATH` | `/data/settings/settings.json` | Persistent settings file. |
+
 ## Development commands
 
 From `telemetry-ui/`:

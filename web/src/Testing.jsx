@@ -82,7 +82,7 @@ async function postJson(url, body) {
 }
 
 export default function Testing() {
-  const { robots, config, gameOn, replay, recording } = useTelemetry();
+  const { robots, config, gameOn, replay, recording, offlineMode } = useTelemetry();
   const [initialState] = useState(loadTestingState);
   const [robotId, setRobotId] = useState(initialState.robotId);
   const [loops, setLoops] = useState(initialState.loops);
@@ -94,7 +94,7 @@ export default function Testing() {
   const [runLog, setRunLog] = useState(null);
   const stopRef = useRef(false);
   const autoSelectRobotRef = useRef(!initialState.hasRobotId);
-  const locked = gameOn || !!replay?.active;
+  const locked = offlineMode || gameOn || !!replay?.active;
   const maxRobots = Math.max(1, Math.min(64, Number(config?.maxRobots) || 16));
   const onlineRobotIds = useMemo(
     () => Object.values(robots)
@@ -226,7 +226,7 @@ export default function Testing() {
             <h2>Movement script</h2>
             <p>Run script starts a recording automatically, sends vx/vy/w heartbeats for each step, and stops the recording at the end. The backend repeats the latest command at 100 Hz and records actual outbound command packets.</p>
           </div>
-          {locked ? <span className="testing-lock">controls locked by {replay?.active ? "replay" : "game"}</span> : null}
+          {locked ? <span className="testing-lock">controls locked by {offlineMode ? "analysis mode" : replay?.active ? "replay" : "game"}</span> : null}
         </div>
 
         <div className="testing-toolbar">

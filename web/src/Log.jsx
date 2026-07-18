@@ -41,7 +41,7 @@ function fmtWhen(ts) {
 
 export default function Log() {
   const navigate = useNavigate();
-  const { recording, gameOn, gc } = useTelemetry();
+  const { recording, gameOn, gc, offlineMode } = useTelemetry();
   const [list, setList] = useState([]);
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState(null);
@@ -233,7 +233,7 @@ export default function Log() {
   const replayNow = async (id, name) => {
     setConfirmDeleteId(null);
     setError("");
-    if (gameOn) { setError("cannot replay while the game is on"); return; }
+    if (gameOn && !offlineMode) { setError("cannot replay while the game is on"); return; }
     try {
       const r = await fetch("/api/replay/load", {
         method: "POST",
@@ -257,32 +257,34 @@ export default function Log() {
 
   return (
     <div className="log-page">
-      <section className="log-card">
-        <h2>Live recording</h2>
-        <div className="log-row">
-          <input
-            type="text"
-            value={name}
-            placeholder={gcDefaultName || "Session name (optional)"}
-            onChange={(e) => setName(e.target.value)}
-            disabled={recording.active}
-          />
-          {recording.active ? (
-            <button className="btn danger" onClick={stop} disabled={busy}>■ Stop</button>
-          ) : (
-            <button className="btn primary" onClick={start} disabled={busy}>● Start recording</button>
-          )}
-        </div>
-        {recording.active ? (
-          <div className="log-live">
-            <span className="rec-dot" />
-            <span>{recording.name || "session"}</span>
-            <span className="log-live-time">{fmtDuration(recording.durationMs)}</span>
-            <span className="log-live-size">{fmtBytes(recording.bytes)}</span>
+      {!offlineMode ? (
+        <section className="log-card">
+          <h2>Live recording</h2>
+          <div className="log-row">
+            <input
+              type="text"
+              value={name}
+              placeholder={gcDefaultName || "Session name (optional)"}
+              onChange={(e) => setName(e.target.value)}
+              disabled={recording.active}
+            />
+            {recording.active ? (
+              <button className="btn danger" onClick={stop} disabled={busy}>■ Stop</button>
+            ) : (
+              <button className="btn primary" onClick={start} disabled={busy}>● Start recording</button>
+            )}
           </div>
-        ) : null}
-        {error ? <div className="log-error">{error}</div> : null}
-      </section>
+          {recording.active ? (
+            <div className="log-live">
+              <span className="rec-dot" />
+              <span>{recording.name || "session"}</span>
+              <span className="log-live-time">{fmtDuration(recording.durationMs)}</span>
+              <span className="log-live-size">{fmtBytes(recording.bytes)}</span>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+      {error ? <div className="log-error">{error}</div> : null}
 
       <section className="log-card">
         <div className="log-section-head">
@@ -296,7 +298,7 @@ export default function Log() {
               onChange={(e) => importSslLog(e.target.files?.[0])}
             />
             <button className="btn small" onClick={() => importRef.current?.click()} type="button" disabled={busy}>Import SSL log</button>
-            <button className="btn small subtle" onClick={openFolder} type="button">Open logs folder</button>
+            {!offlineMode ? <button className="btn small subtle" onClick={openFolder} type="button">Open logs folder</button> : null}
           </div>
         </div>
         {list.length === 0 ? (
@@ -364,8 +366,8 @@ export default function Log() {
                         <button
                           className="btn small primary log-action-btn"
                           onClick={() => replayNow(f.id, f.name)}
-                          disabled={gameOn}
-                          title={gameOn ? "Locked while the game is on" : "Replay this recording"}
+                          disabled={gameOn && !offlineMode}
+                          title={gameOn && !offlineMode ? "Locked while the game is on" : "Replay this recording"}
                         >▶ Replay</button>
                         <a className="btn small log-action-btn" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
                         {f.hasBackup ? (

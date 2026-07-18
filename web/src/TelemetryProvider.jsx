@@ -19,6 +19,7 @@ export function TelemetryProvider({ children }) {
   const [recording, setRecording] = useState({ active: false, id: null, name: "", durationMs: 0, bytes: 0 });
   const [replay, setReplay] = useState(null); // ReplayStatus | null
   const [gameOn, setGameOn] = useState(false); // when true, controls are locked
+  const [runtimeMode, setRuntimeMode] = useState("live");
   const [config, setConfig] = useState(null);
   const [connected, setConnected] = useState(false);
 
@@ -30,7 +31,10 @@ export function TelemetryProvider({ children }) {
     () =>
       fetch("/api/config")
         .then((r) => r.json())
-        .then(setConfig)
+        .then((next) => {
+          setConfig(next);
+          setRuntimeMode(next.runtimeMode === "offline" ? "offline" : "live");
+        })
         .catch(() => {}),
     [],
   );
@@ -69,6 +73,7 @@ export function TelemetryProvider({ children }) {
       setRecording(state.recording ?? { active: false, id: null, name: "", durationMs: 0, bytes: 0 });
       setReplay(state.replay ?? null);
       setGameOn(!!state.gameOn);
+      setRuntimeMode(state.runtimeMode === "offline" ? "offline" : "live");
       setConfig((prev) => {
         const team = state.team ?? prev?.team ?? "blue";
         const teamMode = state.teamMode ?? prev?.teamMode ?? "auto";
@@ -134,6 +139,8 @@ export function TelemetryProvider({ children }) {
       recording,
       replay,
       gameOn,
+      runtimeMode,
+      offlineMode: runtimeMode === "offline",
       setGameOn: setGameOnRemote,
       config,
       connected,
@@ -141,7 +148,7 @@ export function TelemetryProvider({ children }) {
       reloadConfig,
       setTeam: setTeamRemote,
     }),
-    [robots, summary, field, gc, recording, replay, gameOn, setGameOnRemote, config, connected, getHistory, reloadConfig, setTeamRemote],
+    [robots, summary, field, gc, recording, replay, gameOn, runtimeMode, setGameOnRemote, config, connected, getHistory, reloadConfig, setTeamRemote],
   );
 
   return (

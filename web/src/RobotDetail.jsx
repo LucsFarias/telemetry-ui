@@ -52,14 +52,14 @@ export default function RobotDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
   const rid = Number(id);
-  const { robots, config, getHistory, field, gameOn, replay } = useTelemetry();
+  const { robots, config, getHistory, field, gameOn, replay, offlineMode } = useTelemetry();
   const data = robots[rid];
   const t = config?.thresholds ?? DEFAULT_THRESHOLDS;
   const sc = config?.scales ?? DEFAULT_SCALES;
   const st = robotStatus(data);
   const online = !!(data && data.online);
-  const controlsLocked = gameOn || !!replay?.active;
-  const controlLockLabel = replay?.active ? "REPLAY" : "GAME ON";
+  const controlsLocked = offlineMode || gameOn || !!replay?.active;
+  const controlLockLabel = offlineMode ? "ANALYSIS" : replay?.active ? "REPLAY" : "GAME ON";
 
   const hist = getHistory(rid);
   const series = (pick) => hist.map((h) => pick(h.r));

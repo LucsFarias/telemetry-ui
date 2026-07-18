@@ -206,6 +206,7 @@ function FleetSummary() {
 
 export function TopBar() {
   const { title, right } = useHeaderState();
+  const { offlineMode } = useTelemetry();
 
   return (
     <div className="topbar">
@@ -218,9 +219,13 @@ export function TopBar() {
       <div className="topbar-right">
         <TeamColorToggle />
         <FleetSummary />
-        <RecordingPill />
+        {!offlineMode ? <RecordingPill /> : null}
         {right ? <div className="topbar-slot">{right}</div> : null}
-        <GameToggle />
+        {offlineMode ? (
+          <span className="runtime-mode-pill" title="Offline analysis mode: live network capture and robot controls are disabled.">
+            ANALYSIS
+          </span>
+        ) : <GameToggle />}
       </div>
     </div>
   );

@@ -24,7 +24,14 @@ import {
 import { listNetworkInterfaces } from "./receiver";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const SETTINGS_PATH = path.resolve(here, "../settings.json");
+const configuredSettingsPath = process.env.TELEMETRY_SETTINGS_PATH?.trim();
+const SETTINGS_PATH = configuredSettingsPath
+  ? path.resolve(configuredSettingsPath)
+  : path.resolve(here, "../settings.json");
+const configuredHttpPort = Number(process.env.TELEMETRY_HTTP_PORT);
+const RUNTIME_HTTP_PORT = Number.isInteger(configuredHttpPort) && configuredHttpPort >= 1 && configuredHttpPort <= 65535
+  ? configuredHttpPort
+  : null;
 
 export interface Thresholds {
   batteryWarn: number;
@@ -110,7 +117,7 @@ function defaults(): Settings {
       gameController: { group: "224.5.23.1",    port: 10003, interfaceIp: fieldIface },
       replayVision:   { group: VISION_GROUP,    port: 11006, interfaceIp: fieldIface },
       replayGameController: { group: "224.5.23.1", port: 11003, interfaceIp: fieldIface },
-      httpPort:  HTTP_PORT,
+      httpPort:  RUNTIME_HTTP_PORT ?? HTTP_PORT,
     },
     gameOn: false,
     replayBroadcast: false,
@@ -180,7 +187,7 @@ function normalize(input: Partial<Settings> | undefined, base: Settings): Settin
       gameController: normEndpoint(input?.network?.gameController, base.network.gameController),
       replayVision:   normEndpoint(input?.network?.replayVision,   base.network.replayVision),
       replayGameController: normEndpoint(input?.network?.replayGameController, base.network.replayGameController),
-      httpPort:  clampInt(input?.network?.httpPort, 1, 65535, base.network.httpPort),
+      httpPort:  RUNTIME_HTTP_PORT ?? clampInt(input?.network?.httpPort, 1, 65535, base.network.httpPort),
     },
     gameOn: typeof input?.gameOn === "boolean" ? input.gameOn : base.gameOn,
     replayBroadcast: typeof input?.replayBroadcast === "boolean" ? input.replayBroadcast : base.replayBroadcast,
@@ -219,6 +226,7 @@ export function updateSettings(patch: Partial<Settings>): Settings {
   const next = normalize(patch, current);
   current = next;
   try {
+    fs.mkdirSync(path.dirname(SETTINGS_PATH), { recursive: true });
     fs.writeFileSync(SETTINGS_PATH, JSON.stringify(current, null, 2));
   } catch {
     /* persistence is best-effort */

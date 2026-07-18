@@ -14,6 +14,7 @@ import type { FieldSnapshot } from "./field";
 import type { GcSnapshot } from "./gc";
 import type { RecorderStatus } from "./recorder";
 import type { ReplayStatus } from "./replay";
+import { RUNTIME_MODE, type RuntimeMode } from "./runtime";
 
 export interface RobotJson {
   id: number;
@@ -44,6 +45,7 @@ export interface StateJson {
   teamMode: "auto" | "manual";
   detectedTeam: TeamColor | null;
   gameOn: boolean;
+  runtimeMode: RuntimeMode;
   recording: {
     active: boolean;
     id: string | null;
@@ -126,6 +128,7 @@ export function serializeState(
     teamMode: detectedTeam ? "auto" : getSettings().teamMode,
     detectedTeam,
     gameOn: getSettings().gameOn,
+    runtimeMode: RUNTIME_MODE,
     recording: {
       active: rec.recording,
       id: rec.id,
@@ -158,6 +161,7 @@ export function serializeConfig() {
     team: s.team,
     teamMode: s.teamMode,
     gameOn: s.gameOn,
+    runtimeMode: RUNTIME_MODE,
     replayBroadcast: s.replayBroadcast,
     staleMs: STALE_MS,
     network: s.network,

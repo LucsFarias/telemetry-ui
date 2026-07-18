@@ -22,6 +22,7 @@ import { Recorder, REC_TYPE, logPath } from "./recorder";
 import { ReplayEngine, type ReplayStatus } from "./replay";
 import { ReplayBroadcaster } from "./replayBroadcast";
 import { getSettings, onSettingsChange, networkChanged, type Endpoint } from "./settings";
+import { OFFLINE_MODE } from "./runtime";
 
 export interface Summary {
   packets: number;
@@ -62,6 +63,11 @@ export class Collector {
   private unsubscribeSettings: (() => void) | null = null;
 
   async start(): Promise<void> {
+    if (OFFLINE_MODE) {
+      console.log("collector running in offline analysis mode");
+      return;
+    }
+
     const net = getSettings().network;
 
     this.telemetryReceiver = await this.openTelemetry(net.telemetry);
@@ -235,7 +241,7 @@ export class Collector {
   async loadReplay(id: string, name: string): Promise<void> {
     // safety: never replay while a live match is on — replay would overwrite
     // the live field / GC / robot view and mislead operators during a game.
-    if (getSettings().gameOn) throw new Error("cannot replay while the game is on");
+    if (!OFFLINE_MODE && getSettings().gameOn) throw new Error("cannot replay while the game is on");
     const p = logPath(id);
     if (!p) throw new Error("log not found");
     // stop any live recording — replay would loop it back through the taps
@@ -307,6 +313,6 @@ export class Collector {
   }
 
   get interface(): string {
-    return this.localIp;
+    return OFFLINE_MODE ? "offline" : this.localIp;
   }
 }

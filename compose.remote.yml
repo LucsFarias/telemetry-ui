@@ -1,0 +1,36 @@
+services:
+  telemetry-ui:
+    image: robocin/telemetry-ui:local
+    container_name: ssl-ui
+    build:
+      context: ..
+      dockerfile: telemetry-ui/Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      TELEMETRY_MODE: offline
+      TELEMETRY_HTTP_PORT: 8090
+      TELEMETRY_LOGS_DIR: /data/logs
+      TELEMETRY_SETTINGS_PATH: /data/settings/settings.json
+    expose:
+      - "8090"
+    volumes:
+      - "${TELEMETRY_LOGS_HOST_DIR:-/mnt/ssl-logs}:/data/logs"
+      - telemetry-ui-settings:/data/settings
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.ssl-ui.entrypoints=https"
+      - "traefik.http.routers.ssl-ui.rule=Host(`ssl-ui.lcavalcanti.cc`)"
+      - "traefik.http.routers.ssl-ui.tls=true"
+      - "traefik.http.routers.ssl-ui.tls.certresolver=cloudflare"
+      - "traefik.http.services.ssl-ui.loadbalancer.server.port=8090"
+
+volumes:
+  telemetry-ui-settings:
+
+networks:
+  proxy:
+    external: true

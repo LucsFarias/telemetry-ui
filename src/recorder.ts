@@ -39,7 +39,8 @@ import { loadFeedbackType, loadWrapperMessageType } from "./proto";
 import { loadVisionWrapperType } from "./visionProto";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const LOGS_DIR = path.resolve(here, "../logs");
+const configuredLogsDir = process.env.TELEMETRY_LOGS_DIR?.trim();
+export const LOGS_DIR = configuredLogsDir ? path.resolve(configuredLogsDir) : path.resolve(here, "../logs");
 export const TRIMMED_LOGS_DIR = path.join(LOGS_DIR, "trimmed");
 export const BACKUP_LOGS_DIR = path.join(LOGS_DIR, "backups");
 export const SSL_LOGTOOLS_DIR = path.join(LOGS_DIR, "ssl-logtools");
