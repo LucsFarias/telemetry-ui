@@ -23,7 +23,7 @@
  *     int32     message_size
  *     byte[]    payload (opaque protobuf bytes)
  *
- * Recordings live in `logs/`, one file per session named
+ * Recordings live in `logs/recordings/`, one file per session named
  * `<start-iso>_<name>.rlog`. Use exportLogForSslLogTools() to generate a
  * LogPlayer-compatible `.log.gz` with official message types and no feedback.
  */
@@ -41,6 +41,7 @@ import { loadVisionWrapperType } from "./visionProto";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configuredLogsDir = process.env.TELEMETRY_LOGS_DIR?.trim();
 export const LOGS_DIR = configuredLogsDir ? path.resolve(configuredLogsDir) : path.resolve(here, "../logs");
+export const RECORDINGS_LOGS_DIR = path.join(LOGS_DIR, "recordings");
 export const TRIMMED_LOGS_DIR = path.join(LOGS_DIR, "trimmed");
 export const BACKUP_LOGS_DIR = path.join(LOGS_DIR, "backups");
 export const SSL_LOGTOOLS_DIR = path.join(LOGS_DIR, "ssl-logtools");
@@ -99,7 +100,7 @@ export class Recorder {
 
   start(name?: string): RecorderStatus {
     if (this.fd !== null) return this.status();
-    fs.mkdirSync(LOGS_DIR, { recursive: true });
+    ensureRecordingsDir();
 
     this.startedAt = Date.now();
     this.baseDurationMs = 0;
@@ -107,7 +108,7 @@ export class Recorder {
     const safeName = safeLogName(name);
     this.id = `${iso}_${safeName}`;
     this.name = name || "session";
-    this.filePath = path.join(LOGS_DIR, `${this.id}.rlog`);
+    this.filePath = rootLogPath(this.id);
     this.bytes = 0;
     this.counts = emptyPackets();
 
@@ -269,12 +270,17 @@ function scanLogMeta(p: string, totalBytes: number): { durationMs: number; packe
 export function listLogs(): LogFileInfo[] {
   try {
     if (!fs.existsSync(LOGS_DIR)) return [];
-    const entries = fs.readdirSync(LOGS_DIR);
+    const legacyEntries = fs.readdirSync(LOGS_DIR);
+    const recordingEntries = fs.existsSync(RECORDINGS_LOGS_DIR) ? fs.readdirSync(RECORDINGS_LOGS_DIR) : [];
     const trimmedEntries = fs.existsSync(TRIMMED_LOGS_DIR) ? fs.readdirSync(TRIMMED_LOGS_DIR) : [];
     const backupEntries = fs.existsSync(BACKUP_LOGS_DIR) ? fs.readdirSync(BACKUP_LOGS_DIR) : [];
     const sslEntries = fs.existsSync(SSL_LOGTOOLS_DIR) ? fs.readdirSync(SSL_LOGTOOLS_DIR) : [];
     const csvEntries = fs.existsSync(CSV_LOGS_DIR) ? fs.readdirSync(CSV_LOGS_DIR) : [];
-    const rootIds = new Set(entries.filter((f) => f.endsWith(".rlog")).map((f) => f.replace(/\.rlog$/, "")));
+    const rootIds = new Set(
+      [...recordingEntries, ...legacyEntries]
+        .filter((f) => f.endsWith(".rlog"))
+        .map((f) => f.replace(/\.rlog$/, "")),
+    );
     const trimmedIds = new Set(trimmedEntries.filter((f) => f.endsWith(".rlog")).map((f) => f.replace(/\.rlog$/, "")));
     const backupIds = new Set(backupEntries.filter((f) => f.endsWith(".rlog")).map((f) => f.replace(/\.rlog$/, "")));
     const sslIds = new Set(sslEntries.filter((f) => f.endsWith(".log.gz")).map((f) => f.replace(/\.log\.gz$/, "")));
@@ -300,19 +306,19 @@ export function listLogs(): LogFileInfo[] {
       const legacyTrimmedId = [...rootIds].find((rootId) => legacyTrimmedOriginalId(rootId) === id);
       const p =
         fs.existsSync(trimmedLogPath(id)) ? trimmedLogPath(id) :
-        fs.existsSync(rootLogPath(legacyTrimmedId ?? id)) ? rootLogPath(legacyTrimmedId ?? id) :
-        fs.existsSync(rootLogPath(id)) ? rootLogPath(id) :
-        fs.existsSync(backupLogPath(id)) ? backupLogPath(id) :
-        null;
+        existingRootLogPath(legacyTrimmedId ?? id) ??
+        existingRootLogPath(id) ??
+        (fs.existsSync(backupLogPath(id)) ? backupLogPath(id) : null);
       if (!p) return;
 
       const st = fs.statSync(p);
       const legacyOriginalId = legacyTrimmedOriginalId(legacyTrimmedId ?? id);
       const canonicalId = legacyOriginalId ?? id;
-      const legacyOriginalPath = legacyOriginalId ? rootLogPath(legacyOriginalId) : null;
+      const legacyOriginalPath = legacyOriginalId ? existingRootLogPath(legacyOriginalId) : null;
       const hasLegacyOriginal = !!legacyOriginalPath && fs.existsSync(legacyOriginalPath);
       const backupPath = backupLogPath(canonicalId);
-      const oldInlineBackupPath = oldInlineBackupPathForLogPath(rootLogPath(canonicalId));
+      const oldInlineBackupPath =
+        existingOldInlineBackupPath(canonicalId) ?? oldInlineBackupPathForLogPath(rootLogPath(canonicalId));
       const hasBackupPath = fs.existsSync(backupPath);
       const hasOldInlineBackup = fs.existsSync(oldInlineBackupPath);
       let originalPath = p;
@@ -322,7 +328,7 @@ export function listLogs(): LogFileInfo[] {
       const originalStat = fs.statSync(originalPath);
       const sslPath = sslLogPath(canonicalId);
       const csvPath = csvLogPath(canonicalId);
-      const isCurrentBackup = p === backupPath && !fs.existsSync(rootLogPath(canonicalId)) && !fs.existsSync(trimmedLogPath(canonicalId));
+      const isCurrentBackup = p === backupPath && !existingRootLogPath(canonicalId) && !fs.existsSync(trimmedLogPath(canonicalId));
       const hasBackup = !isCurrentBackup && (hasBackupPath || hasOldInlineBackup || hasLegacyOriginal);
       let backupBytes: number | undefined;
       if (hasLegacyOriginal && legacyOriginalPath) backupBytes = fs.statSync(legacyOriginalPath).size;
@@ -366,14 +372,25 @@ export function logPath(id: string): string | null {
   if (safe !== id) return null;
   const trimmed = trimmedLogPath(id);
   if (fs.existsSync(trimmed)) return trimmed;
-  const p = rootLogPath(id);
-  if (fs.existsSync(p)) return p;
+  const p = existingRootLogPath(id);
+  if (p) return p;
   const backup = backupLogPath(id);
   return fs.existsSync(backup) ? backup : null;
 }
 
 function rootLogPath(id: string): string {
+  return path.join(RECORDINGS_LOGS_DIR, `${id}.rlog`);
+}
+
+function legacyRootLogPath(id: string): string {
   return path.join(LOGS_DIR, `${id}.rlog`);
+}
+
+function existingRootLogPath(id: string): string | null {
+  const p = rootLogPath(id);
+  if (fs.existsSync(p)) return p;
+  const legacy = legacyRootLogPath(id);
+  return fs.existsSync(legacy) ? legacy : null;
 }
 
 function trimmedLogPath(id: string): string {
@@ -410,6 +427,18 @@ function oldInlineBackupPathForLogPath(p: string): string {
   return `${p}.backup`;
 }
 
+function existingOldInlineBackupPath(id: string): string | null {
+  for (const p of [rootLogPath(id), legacyRootLogPath(id)]) {
+    const backup = oldInlineBackupPathForLogPath(p);
+    if (fs.existsSync(backup)) return backup;
+  }
+  return null;
+}
+
+function ensureRecordingsDir(): void {
+  fs.mkdirSync(RECORDINGS_LOGS_DIR, { recursive: true });
+}
+
 function ensureTrimDirs(): void {
   fs.mkdirSync(TRIMMED_LOGS_DIR, { recursive: true });
   fs.mkdirSync(BACKUP_LOGS_DIR, { recursive: true });
@@ -428,7 +457,7 @@ function uniqueRootLogPath(id: string): { id: string; p: string } {
   let p = rootLogPath(nextId);
   let i = 2;
   while (
-    fs.existsSync(p) ||
+    existingRootLogPath(nextId) ||
     fs.existsSync(trimmedLogPath(nextId)) ||
     fs.existsSync(backupLogPath(nextId)) ||
     fs.existsSync(sslLogPath(nextId))
@@ -458,20 +487,26 @@ export function renameLog(id: string, name?: string): LogFileInfo {
   if (nextId === id) return listLogs().find((f) => f.id === id) ?? (() => { throw new Error("log not found"); })();
 
   ensureTrimDirs();
+  ensureRecordingsDir();
   const legacyOriginalId = legacyTrimmedOriginalId(id);
+  const existingRoot = existingRootLogPath(id);
+  const existingInlineBackup = existingOldInlineBackupPath(id);
+  if (existingRootLogPath(nextId)) throw new Error("log name already exists");
   const paths = [
-    { from: rootLogPath(id), to: rootLogPath(nextId) },
     { from: trimmedLogPath(id), to: trimmedLogPath(nextId) },
     { from: backupLogPath(id), to: backupLogPath(nextId) },
     { from: sslLogPath(id), to: sslLogPath(nextId) },
     { from: csvLogPath(id), to: csvLogPath(nextId) },
-    { from: oldInlineBackupPathForLogPath(rootLogPath(id)), to: backupLogPath(nextId) },
+    { from: existingInlineBackup ?? oldInlineBackupPathForLogPath(rootLogPath(id)), to: backupLogPath(nextId) },
   ];
   if (legacyOriginalId) {
+    const legacyOriginalPath = existingRootLogPath(legacyOriginalId);
     paths.push(
-      { from: rootLogPath(id), to: trimmedLogPath(nextId) },
-      { from: rootLogPath(legacyOriginalId), to: backupLogPath(nextId) },
+      { from: existingRoot ?? rootLogPath(id), to: trimmedLogPath(nextId) },
+      { from: legacyOriginalPath ?? rootLogPath(legacyOriginalId), to: backupLogPath(nextId) },
     );
+  } else {
+    paths.push({ from: existingRoot ?? rootLogPath(id), to: rootLogPath(nextId) });
   }
 
   for (const item of paths) {
@@ -600,7 +635,7 @@ export function trimLogToGameProgress(id: string): LogFileInfo {
   ensureTrimDirs();
   const backupPath = backupLogPath(id);
   const trimmedPath = trimmedLogPath(id);
-  const rootPath = rootLogPath(id);
+  const rootPath = existingRootLogPath(id) ?? rootLogPath(id);
   const oldInlineBackupPath = oldInlineBackupPathForLogPath(rootPath);
   let sourcePath = fs.existsSync(backupPath)
     ? backupPath
@@ -715,15 +750,18 @@ export function restoreLogBackup(id: string): LogFileInfo {
   const legacyOriginalId = legacyTrimmedOriginalId(id);
   const canonicalId = legacyOriginalId ?? id;
   const backupPath = backupLogPath(canonicalId);
-  const oldInlineBackupPath = oldInlineBackupPathForLogPath(rootLogPath(canonicalId));
-  const legacyOriginalPath = legacyOriginalId ? rootLogPath(legacyOriginalId) : null;
+  const oldInlineBackupPath =
+    existingOldInlineBackupPath(canonicalId) ?? oldInlineBackupPathForLogPath(rootLogPath(canonicalId));
+  const legacyOriginalPath = legacyOriginalId ? existingRootLogPath(legacyOriginalId) : null;
 
   let restoredId = canonicalId;
   if (fs.existsSync(backupPath)) {
     const backupStat = fs.statSync(backupPath);
     try { fs.unlinkSync(trimmedLogPath(id)); } catch { /* ignore */ }
     try { fs.unlinkSync(trimmedLogPath(canonicalId)); } catch { /* ignore */ }
-    try { fs.unlinkSync(rootLogPath(canonicalId)); } catch { /* ignore */ }
+    const currentRootPath = existingRootLogPath(canonicalId);
+    if (currentRootPath) try { fs.unlinkSync(currentRootPath); } catch { /* ignore */ }
+    ensureRecordingsDir();
     fs.renameSync(backupPath, rootLogPath(canonicalId));
     fs.utimesSync(rootLogPath(canonicalId), backupStat.atime, backupStat.mtime);
     try { fs.unlinkSync(sslLogPath(canonicalId)); } catch { /* export is version-specific */ }
@@ -731,6 +769,7 @@ export function restoreLogBackup(id: string): LogFileInfo {
   } else if (fs.existsSync(oldInlineBackupPath)) {
     const backupStat = fs.statSync(oldInlineBackupPath);
     try { fs.unlinkSync(p); } catch { /* ignore */ }
+    ensureRecordingsDir();
     fs.renameSync(oldInlineBackupPath, rootLogPath(canonicalId));
     fs.utimesSync(rootLogPath(canonicalId), backupStat.atime, backupStat.mtime);
     try { fs.unlinkSync(sslLogPath(canonicalId)); } catch { /* export is version-specific */ }
@@ -1024,7 +1063,7 @@ export async function exportLogAsCsv(id: string): Promise<LogFileInfo> {
 }
 
 export function importSslLogToolsLog(input: Buffer, name?: string): LogFileInfo {
-  fs.mkdirSync(LOGS_DIR, { recursive: true });
+  ensureRecordingsDir();
   const raw = input.subarray(0, 2).equals(Buffer.from([0x1f, 0x8b]))
     ? gunzipSync(input)
     : input;
@@ -1080,14 +1119,17 @@ export function deleteLog(id: string): boolean {
   if (!p) return false;
   try {
     try { fs.unlinkSync(rootLogPath(id)); } catch { /* ignore */ }
+    try { fs.unlinkSync(legacyRootLogPath(id)); } catch { /* ignore */ }
     try { fs.unlinkSync(trimmedLogPath(id)); } catch { /* ignore */ }
     try { fs.unlinkSync(backupLogPath(id)); } catch { /* ignore */ }
     try { fs.unlinkSync(sslLogPath(id)); } catch { /* ignore */ }
     try { fs.unlinkSync(csvLogPath(id)); } catch { /* ignore */ }
     try { fs.unlinkSync(oldInlineBackupPathForLogPath(rootLogPath(id))); } catch { /* ignore */ }
+    try { fs.unlinkSync(oldInlineBackupPathForLogPath(legacyRootLogPath(id))); } catch { /* ignore */ }
     const legacyOriginalId = legacyTrimmedOriginalId(id);
     if (legacyOriginalId) {
       try { fs.unlinkSync(rootLogPath(legacyOriginalId)); } catch { /* ignore */ }
+      try { fs.unlinkSync(legacyRootLogPath(legacyOriginalId)); } catch { /* ignore */ }
       try { fs.unlinkSync(trimmedLogPath(legacyOriginalId)); } catch { /* ignore */ }
       try { fs.unlinkSync(backupLogPath(legacyOriginalId)); } catch { /* ignore */ }
       try { fs.unlinkSync(sslLogPath(legacyOriginalId)); } catch { /* ignore */ }

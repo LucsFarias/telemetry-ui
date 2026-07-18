@@ -103,7 +103,7 @@ Safety locks:
 
 ## Recording format
 
-Recordings live under `telemetry-ui/logs/` and are gitignored. Raw telemetry-ui `.rlog` files use `SSL_LOG_FILE` framing, but include telemetry-ui-local record types. Use **Export SSL** / `exportLogForSslLogTools()` to create `logs/ssl-logtools/<id>.log.gz` for official SSL LogPlayer / ssl-go-tools consumption.
+Recordings live under `telemetry-ui/logs/recordings/` and are gitignored. Imported official SSL logs are converted to `.rlog` and stored there with native recordings. Raw telemetry-ui `.rlog` files use `SSL_LOG_FILE` framing, but include telemetry-ui-local record types. Use **Export SSL** / `exportLogForSslLogTools()` to create `logs/ssl-logtools/<id>.log.gz` for official SSL LogPlayer / ssl-go-tools consumption.
 
 The file header and record envelope are:
 
@@ -134,12 +134,12 @@ Official SSL logs and tournament exports usually contain only vision/referee and
 
 | Source | Typical contents | Supported? | Notes |
 |---|---|---:|---|
-| telemetry-ui game/test `.rlog` | vision/referee/feedback/command | Yes | Native format. Created by Recordings or Testing `Run + record`. |
+| telemetry-ui game/test `.rlog` | vision/referee/feedback/command | Yes | Native format in `logs/recordings/`. Created by Recordings or Testing `Run + record`. |
 | telemetry-ui old `.rlog` | vision/referee/feedback, no command | Yes | Command count appears as `0`. |
 | telemetry-ui trimmed `.rlog` | active game intervals from a telemetry-ui log | Yes | Stored in `logs/trimmed/`; original is kept in `logs/backups/`. |
 | telemetry-ui backup `.rlog` | original untrimmed telemetry-ui log | Yes | Used by Recover. |
 | telemetry-ui exported `.log.gz` | official SSL vision/referee records only | Yes for external tools | Created in `logs/ssl-logtools/` for SSL LogPlayer / ssl-go-tools. It intentionally drops feedback/command extensions. |
-| tournament / official game logs | usually vision/referee only | Yes | Import `.log.gz` from Recordings. Replay and analysis should work; feedback and command counts will be `0`. |
+| tournament / official game logs | usually vision/referee only | Yes | Import `.log.gz` from Recordings. The converted `.rlog` is stored in `logs/recordings/`; feedback and command counts will be `0`. |
 
 Both **Testing** logs and real **Game** logs are compatible with the same replay/list/trim/export flows as long as the file uses the SSL log envelope. The difference is which packet types are present:
 
@@ -160,8 +160,8 @@ Important operations:
 - `POST /api/log/trim-progress/:id` creates `logs/trimmed/<id>.rlog` and preserves the original in `logs/backups/<id>.rlog`.
 - `POST /api/log/restore-backup/:id` restores the backup.
 - `POST /api/log/export-ssl/:id` writes `logs/ssl-logtools/<id>.log.gz` with official vision/referee record types for SSL LogPlayer tooling.
-- `POST /api/log/import-ssl` uploads an official SSL LogPlayer / ssl-log-tools `.log.gz` or raw `.log` and converts supported vision/referee records into a telemetry-ui `.rlog`.
-- `DELETE /api/log/:id` permanently deletes matching root/trimmed/backup/export files. The UI requires a two-click `Delete` → `Confirm delete`.
+- `POST /api/log/import-ssl` uploads an official SSL LogPlayer / ssl-log-tools `.log.gz` or raw `.log` and converts supported vision/referee records into `logs/recordings/<id>.rlog`.
+- `DELETE /api/log/:id` permanently deletes matching recording/trimmed/backup/export files. The UI requires a two-click `Delete` → `Confirm delete`.
 
 ## Replay decisions
 
@@ -196,7 +196,7 @@ mkdir -p telemetry-ui/logs
 docker compose -f telemetry-ui/compose.yml up -d --build
 ```
 
-Open `http://<ubuntu-host>:8090`. Native `.rlog` files placed in `telemetry-ui/logs/` appear in Recordings; official SSL `.log`/`.log.gz` files can be uploaded with **Import SSL log**.
+Open `http://<ubuntu-host>:8090`. Native `.rlog` files placed in `telemetry-ui/logs/recordings/` appear in Recordings; legacy `.rlog` files at the logs root remain supported. Official SSL `.log`/`.log.gz` files can be uploaded with **Import SSL log**.
 
 Useful commands:
 
