@@ -210,7 +210,7 @@ TELEMETRY_UI_PORT=8091 docker compose -f telemetry-ui/compose.yml up -d
 
 The logs directory is a writable host bind mount so imports, trims, exports, and deletes persist. Container settings use the `telemetry-ui-settings` named volume. The service has no built-in authentication; expose it only on a trusted network or behind an authenticated reverse proxy/VPN.
 
-For the `ssl-ui.lcavalcanti.cc` Traefik deployment, use the repository checkout on the host:
+For the remote deployment, use the repository checkout on the host:
 
 ```bash
 cd ~/src/ssl-pi
@@ -218,7 +218,7 @@ git pull --ff-only
 sudo docker compose -f telemetry-ui/compose.remote.yml up -d --build
 ```
 
-`compose.remote.yml` joins the existing external `proxy` network and exposes port `8090` only to Traefik. It does not publish the application port on the host.
+`compose.remote.yml` joins the existing external `proxy` network and exposes port `8090` only within that network. It does not publish the application port on the host.
 Recordings are stored in `/mnt/ssl-logs` by default so the container can use network-backed storage instead of the Docker host disk. Override the host path with `TELEMETRY_LOGS_HOST_DIR` when needed.
 
 Runtime environment variables:
