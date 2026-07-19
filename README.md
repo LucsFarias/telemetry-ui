@@ -213,7 +213,7 @@ The logs directory is a writable host bind mount so imports, trims, exports, and
 For the remote deployment, use the repository checkout on the host:
 
 ```bash
-cd ~/src/ssl-pi
+cd ~/homelab/ssl-pi
 git pull --ff-only
 sudo docker compose -f telemetry-ui/compose.remote.yml up -d --build
 ```
