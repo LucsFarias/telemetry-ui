@@ -370,6 +370,13 @@ export default function Log() {
                           title={gameOn && !offlineMode ? "Locked while the game is on" : "Replay this recording"}
                         >▶ Replay</button>
                         <a className="btn small log-action-btn" href={`/api/log/download/${encodeURIComponent(f.id)}`}>Download</a>
+                        {f.packets?.feedback ? (
+                          <button
+                            className="btn small log-action-btn"
+                            onClick={() => navigate(`/testing?log=${encodeURIComponent(f.id)}`)}
+                            title="Commanded × real metrics for this recording"
+                          >Metrics</button>
+                        ) : null}
                         {f.hasBackup ? (
                           <button className="btn small recover log-action-btn" onClick={() => restoreBackup(f.id)} disabled={busy} title={`Restore backup${f.backupBytes ? ` (${fmtBytes(f.backupBytes)})` : ""}`}>Recover</button>
                         ) : f.isTrimmed ? (

@@ -31,6 +31,10 @@ export interface Command {
   front: boolean;
   chip: boolean;
 
+  // Requested robot feedback period (Speed.feedbackPeriodMs), 0 = robot default (100 ms).
+  // The robot keeps a faster rate only while it receives commands carrying it.
+  feedbackPeriodMs: number;
+
   updatedAt: number; // performance.now() when last touched
 }
 
@@ -46,6 +50,7 @@ export interface CommandPatch {
   dribblerSpeed?: number;
   front?: boolean;
   chip?: boolean;
+  feedbackPeriodMs?: number;
 }
 
 export class CommandSender {
@@ -143,6 +148,7 @@ export class CommandSender {
       dribblerSpeed: patch.dribblerSpeed ?? prev?.dribblerSpeed ?? 0,
       front: patch.front ?? prev?.front ?? false,
       chip: patch.chip ?? prev?.chip ?? false,
+      feedbackPeriodMs: patch.feedbackPeriodMs ?? prev?.feedbackPeriodMs ?? 0,
       updatedAt: performance.now(),
     };
     this.commands.set(patch.id, merged);
@@ -194,6 +200,7 @@ export class CommandSender {
         dribblerSpeed: c.dribblerSpeed,
         front: c.front,
         chip: c.chip,
+        feedbackPeriodMs: c.feedbackPeriodMs,
       };
       return s;
     });

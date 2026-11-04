@@ -20,6 +20,9 @@ import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
 import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath, importSslLogToolsLog, exportLogAsCsv, exportedCsvLogPath } from "./recorder";
 import { OFFLINE_MODE, RUNTIME_MODE } from "./runtime";
+import { TestRunner } from "./testRunner";
+import { analyzeLog, deleteSidecar, metricsCsv } from "./testLog";
+import { listTestRuns, readBaseline, saveBaseline, type Baseline } from "./baseline";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
@@ -149,9 +152,11 @@ const DEV_PAGE = `<!doctype html>
 async function main(): Promise<void> {
   const collector = new Collector();
   await collector.start();
+  const tests = new TestRunner(collector);
 
   const server = http.createServer(async (req, res) => {
     const url = (req.url ?? "/").split("?")[0];
+    const query = new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
 
     if (req.method === "OPTIONS") {
       res.writeHead(204, CORS);
@@ -198,6 +203,7 @@ async function main(): Promise<void> {
             dribblerSpeed?: number;
             front?: boolean;
             chip?: boolean;
+            feedbackPeriodMs?: number;
           };
           const id = Number(body.id);
           if (!Number.isFinite(id) || id < 0) {
@@ -230,6 +236,7 @@ async function main(): Promise<void> {
               dribblerSpeed: body.dribblerSpeed !== undefined ? Number(body.dribblerSpeed) : undefined,
               front: body.front,
               chip: body.chip,
+              feedbackPeriodMs: body.feedbackPeriodMs !== undefined ? Number(body.feedbackPeriodMs) : undefined,
             });
           }
           sendJson(res, { ok: true, ...collector.commands.status() });
@@ -244,6 +251,87 @@ async function main(): Promise<void> {
         return;
       }
       sendJson(res, { error: "method not allowed" }, 405);
+      return;
+    }
+
+    // ---- movement tests (backend runner) and metrics ----
+    if (url === "/api/test/status") {
+      sendJson(res, tests.status());
+      return;
+    }
+
+    if (url === "/api/test/run" && req.method === "POST") {
+      if (OFFLINE_MODE) {
+        sendJson(res, { error: "controls disabled in offline analysis mode" }, 423);
+        return;
+      }
+      try {
+        sendJson(res, tests.start((await readJsonBody(req)) as Parameters<TestRunner["start"]>[0]));
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 409);
+      }
+      return;
+    }
+
+    if (url === "/api/test/runs") {
+      sendJson(res, listTestRuns());
+      return;
+    }
+
+    if (url.startsWith("/api/baseline/")) {
+      const robotId = Number(url.slice("/api/baseline/".length));
+      if (req.method === "POST") {
+        try {
+          sendJson(res, saveBaseline(robotId, (await readJsonBody(req)) as Partial<Baseline>));
+        } catch (e) {
+          sendJson(res, { error: (e as Error).message }, 400);
+        }
+        return;
+      }
+      sendJson(res, readBaseline(robotId));
+      return;
+    }
+
+    if (url === "/api/test/stop" && req.method === "POST") {
+      sendJson(res, tests.stop());
+      return;
+    }
+
+    if (url.startsWith("/api/log/analysis/")) {
+      try {
+        const id = url.slice("/api/log/analysis/".length);
+        const robot = query.get("robot");
+        const team = query.get("team");
+        sendJson(res, analyzeLog(
+          id,
+          robot !== null && robot !== "" ? Number(robot) : undefined,
+          team === "blue" || team === "yellow" ? team : undefined,
+        ));
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 400);
+      }
+      return;
+    }
+
+    if (url.startsWith("/api/log/metrics-csv/")) {
+      try {
+        const id = url.slice("/api/log/metrics-csv/".length);
+        const robot = query.get("robot");
+        const team = query.get("team");
+        const csv = metricsCsv(
+          id,
+          robot !== null && robot !== "" ? Number(robot) : undefined,
+          team === "blue" || team === "yellow" ? team : undefined,
+        );
+        res.writeHead(200, {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${id}_metrics.csv"`,
+          ...CORS,
+        });
+        res.end(csv);
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 400);
+      }
       return;
     }
 
@@ -447,6 +535,7 @@ async function main(): Promise<void> {
       }
       const ok = deleteLog(id);
       if (!ok) { sendJson(res, { error: "not found" }, 404); return; }
+      deleteSidecar(id);
       sendJson(res, { ok: true });
       return;
     }
