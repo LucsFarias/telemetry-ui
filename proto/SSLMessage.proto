@@ -16,6 +16,9 @@ message Speed {
   uint32 command = 11;
   bool robotLockedToMove = 12;
   bool criticalMoveTurbo = 13;
+  // Requested Ethernet feedback period in ms (0 = robot default). Clamped by the robot to
+  // [MIN_FEEDBACK_TIME, MAX_FEEDBACK_TIME]. Used for calibration / data collection.
+  uint32 feedbackPeriodMs = 14;
 };
 
 message Position {
@@ -80,6 +83,37 @@ message Feedback {
   double current_m4 = 27;
 
   uint32 feedback_count = 28;
+
+  // --- Odometry / calibration data (see docs/kinematics-odometry-study.md) ---
+  // vx, vy, w above are the measured body speed (forward kinematics of the wheel speeds).
+
+  // Robot clock when this packet was built, in microseconds since boot (wraps every ~71 min).
+  uint32 robot_time_us = 29;
+
+  // On-robot odometry pose (m, m, rad), only meaningful when odometry_active is true.
+  double odometry_x = 30;
+  double odometry_y = 31;
+  double odometry_w = 32;
+  bool odometry_active = 33;
+
+  // Gyro z (rad/s, offset removed, before the dead-band) and integrated gyro heading (rad).
+  double gyro_w = 34;
+  double gyro_angle = 35;
+  bool imu_active = 36;
+
+  // Encoder pulses accumulated since boot (X4 counts, wrap as int32: use differences).
+  sint32 encoder_ticks_m1 = 37;
+  sint32 encoder_ticks_m2 = 38;
+  sint32 encoder_ticks_m3 = 39;
+  sint32 encoder_ticks_m4 = 40;
+
+  // Body speed being commanded to the wheels after the acceleration limits (m/s, m/s, rad/s).
+  double target_vx = 41;
+  double target_vy = 42;
+  double target_w = 43;
+
+  // Feedback period currently in use (ms).
+  uint32 feedback_period_ms = 44;
 };
 
 message CommandList {

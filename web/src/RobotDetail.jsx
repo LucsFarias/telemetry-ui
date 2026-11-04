@@ -12,6 +12,8 @@ import { usePageHeader } from "./PageHeaderContext.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
 import { StatTile } from "./StatTile.jsx";
 import { MotorChartCard, buildMetrics } from "./MotorChartCard.jsx";
+import { BodySpeedCard } from "./BodySpeedCard.jsx";
+import { OdometryPathCard } from "./OdometryPathCard.jsx";
 import { FieldView } from "./FieldView.jsx";
 import { ControlPanel } from "./ControlPanel.jsx";
 import { robotStatus } from "./status.js";
@@ -166,14 +168,32 @@ export default function RobotDetail() {
             <StatTile
               label="Feedback"
               value={<span className={`feedback-state ${online ? "on" : "off"}`}>{online ? "ON" : "OFF"}</span>}
-              sub={`#${data.feedbackCount ?? 0} · age ${formatAge(data.ageMs)}`}
+              sub={`#${data.feedbackCount ?? 0} · age ${formatAge(data.ageMs)}${data.feedbackPeriodMs ? ` · ${data.feedbackPeriodMs} ms` : ""}`}
               spark={series((r) => r.feedbackCount ?? 0)}
               sparkColor="#5aa9e6"
+            />
+            <StatTile
+              label="Odometry"
+              value={data.odometry?.active ? `${data.odometry.x.toFixed(2)}, ${data.odometry.y.toFixed(2)}` : "OFF"}
+              unit={data.odometry?.active ? "m" : undefined}
+              sub={data.odometry?.active ? `θ ${((data.odometry.w * 180) / Math.PI).toFixed(1)}°` : "not running"}
+              spark={series((r) => (r.odometry?.active ? (r.odometry.w * 180) / Math.PI : 0))}
+              sparkColor={CYAN}
+            />
+            <StatTile
+              label="IMU"
+              value={<span className={`feedback-state ${data.imu?.active ? "on" : "off"}`}>{data.imu?.active ? "ON" : "OFF"}</span>}
+              sub={data.imu?.active ? `${((data.imu.w * 180) / Math.PI).toFixed(1)} °/s` : "heading from wheels"}
+              spark={series((r) => (r.imu?.active ? r.imu.w : 0))}
+              sparkColor={CYAN}
             />
           </div>
         ) : (
           <div className="charts-placeholder"><span className="offline-status muted"><span className="dot off" />NO DATA FOR ROBOT {rid}</span></div>
         )}
+
+        {data ? <BodySpeedCard hist={hist} /> : null}
+        {data ? <OdometryPathCard hist={hist} /> : null}
 
         <div className="detail-charts">
           <div className="motor-charts-head">

@@ -65,5 +65,29 @@ export function parseFeedback(
       m3: num(fb.pwm_m3),
       m4: num(fb.pwm_m4),
     },
+    robotTimeUs: num(fb.robot_time_us),
+    target: {
+      vx: num(fb.target_vx),
+      vy: num(fb.target_vy),
+      w: num(fb.target_w),
+    },
+    odometry: {
+      x: num(fb.odometry_x),
+      y: num(fb.odometry_y),
+      w: num(fb.odometry_w),
+      active: Boolean(fb.odometry_active),
+    },
+    imu: {
+      w: num(fb.gyro_w),
+      angle: num(fb.gyro_angle),
+      active: Boolean(fb.imu_active),
+    },
+    encoderTicks: {
+      m1: num(fb.encoder_ticks_m1),
+      m2: num(fb.encoder_ticks_m2),
+      m3: num(fb.encoder_ticks_m3),
+      m4: num(fb.encoder_ticks_m4),
+    },
+    feedbackPeriodMs: num(fb.feedback_period_ms),
   };
 }

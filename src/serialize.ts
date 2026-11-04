@@ -32,6 +32,12 @@ export interface RobotJson {
   error: [number, number, number, number]; // rad/s (speed error)
   current: [number, number, number, number]; // A
   pwm: [number, number, number, number]; // pwm / command
+  robotTimeUs: number;
+  target: { vx: number; vy: number; w: number }; // body speed after accel limits
+  odometry: { x: number; y: number; w: number; active: boolean };
+  imu: { w: number; angle: number; active: boolean };
+  encoderTicks: [number, number, number, number];
+  feedbackPeriodMs: number;
   alerts: Alert[];
 }
 
@@ -100,6 +106,13 @@ export function serializeRobot(v: RobotView): RobotJson {
     error: mg(s.error),
     current: mg(s.current),
     pwm: mg(s.pwm),
+    robotTimeUs: s.robotTimeUs,
+    target: { vx: r3(s.target.vx), vy: r3(s.target.vy), w: r3(s.target.w) },
+    odometry: { x: r3(s.odometry.x), y: r3(s.odometry.y), w: r3(s.odometry.w), active: s.odometry.active },
+    imu: { w: r3(s.imu.w), angle: r3(s.imu.angle), active: s.imu.active },
+    // integer counts, no rounding
+    encoderTicks: [s.encoderTicks.m1, s.encoderTicks.m2, s.encoderTicks.m3, s.encoderTicks.m4],
+    feedbackPeriodMs: s.feedbackPeriodMs,
     alerts: v.alerts,
   };
 }

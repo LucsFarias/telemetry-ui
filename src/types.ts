@@ -25,6 +25,14 @@ export interface RobotSnapshot {
   error: MotorGroup; // speed error, rad/s
   current: MotorGroup; // motor current, A
   pwm: MotorGroup; // pwm / command (≈ desired torque)
+  // Odometry/calibration fields (ssl-embedded feat/kinematics-odometry-calibration).
+  // Older firmware leaves them at protobuf defaults (0 / false).
+  robotTimeUs: number; // robot clock, µs since boot (wraps ~71 min)
+  target: { vx: number; vy: number; w: number }; // body speed after the accel limits
+  odometry: { x: number; y: number; w: number; active: boolean }; // on-robot pose (m, m, rad)
+  imu: { w: number; angle: number; active: boolean }; // gyro z rad/s, integrated heading rad
+  encoderTicks: MotorGroup; // X4 counts since boot (wrap as int32: use differences)
+  feedbackPeriodMs: number; // feedback period in use (0 = old firmware)
 }
 
 export type AlertLevel = "warn" | "critical";
