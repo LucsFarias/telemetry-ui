@@ -18,11 +18,12 @@ export class RobotRegistry {
   private byId = new Map<number, RobotState>();
   private counts = new Map<number, number>();
 
-  ingest(snapshot: RobotSnapshot, alerts: Alert[]): void {
+  ingest(snapshot: RobotSnapshot, alerts: Alert[], source?: string): void {
     this.byId.set(snapshot.robotId, {
       snapshot,
       alerts,
       lastSeen: performance.now(),
+      source,
     });
     const id = snapshot.robotId;
     this.counts.set(id, (this.counts.get(id) ?? 0) + 1);
@@ -37,6 +38,12 @@ export class RobotRegistry {
         const ageMs = now - state.lastSeen;
         return { ...state, ageMs, online: ageMs < staleMs };
       });
+  }
+
+  /** Forget one robot (e.g. a stale entry after a Raspberry swap). */
+  forget(id: number): boolean {
+    this.counts.delete(id);
+    return this.byId.delete(id);
   }
 
   get size(): number {

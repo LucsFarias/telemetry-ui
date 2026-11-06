@@ -45,10 +45,10 @@ export const MAX_ROBOTS = 16;
 // scales / physical limits — full-scale for bars and over-limit checks
 export const SCALES = {
   batteryFull: 16.8, // V at 100% battery bar
-  batteryEmpty: 14.0, // V at 0% battery bar
-  currentMax: 40, // A  — motor current bar full-scale (|x|)
+  batteryEmpty: 14.8, // V at 0% battery bar
+  currentMax: 20, // A  — motor current bar full-scale (|x|)
   motorSpeedMax: 200, // rad/s — motor speed bar full-scale (|x|)
-  bodySpeedMax: 5, // m/s — vx / vy limit
+  bodySpeedMax: 10, // m/s — vx / vy limit
 } as const;
 
 // alert thresholds — battery: LOWER is worse; capacity: HIGHER is worse.

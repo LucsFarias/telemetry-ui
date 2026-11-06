@@ -21,7 +21,7 @@ import {
   CONTROL_PORT,
   HTTP_PORT,
 } from "./config";
-import { listNetworkInterfaces } from "./receiver";
+import { realInterfaces } from "./receiver";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configuredSettingsPath = process.env.TELEMETRY_SETTINGS_PATH?.trim();
@@ -98,8 +98,11 @@ const DEFAULT_NAMES: Record<string, string> = {
 };
 
 function defaults(): Settings {
-  const interfaces = listNetworkInterfaces();
-  const wifi = interfaces.find((iface) => iface.name === "en0") ?? interfaces[0];
+  // Skip WSL / Hyper-V / VPN / loopback adapters: on Windows they sort first
+  // and used to become the default vision/GC interface, which never receives.
+  const interfaces = realInterfaces();
+  const isWifi = (n: string) => /^(en0|wi-?fi|wlan|wlp|wireless)/i.test(n);
+  const wifi = interfaces.find((iface) => isWifi(iface.name)) ?? interfaces[0];
   const ethernet = interfaces.find((iface) => iface.name !== wifi?.name) ?? wifi;
   const robotIface = wifi?.address;
   const fieldIface = ethernet?.address;

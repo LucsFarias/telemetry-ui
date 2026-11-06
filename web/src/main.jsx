@@ -10,6 +10,7 @@ import Log from "./Log.jsx";
 import Game from "./Game.jsx";
 import Analysis from "./Analysis.jsx";
 import Testing from "./Testing.jsx";
+import Network from "./Network.jsx";
 import "./styles.css";
 
 createRoot(document.getElementById("root")).render(
@@ -25,6 +26,7 @@ createRoot(document.getElementById("root")).render(
               <Route path="/testing" element={<Testing />} />
               <Route path="/robot/:id" element={<RobotDetail />} />
               <Route path="/log" element={<Log />} />
+              <Route path="/network" element={<Network />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>

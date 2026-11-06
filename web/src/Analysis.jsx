@@ -158,7 +158,10 @@ export default function Analysis() {
       for (const r of samples) {
         if (pausedReplay && next[r.id]?.length) continue;
         const buf = next[r.id] ?? [];
-        next[r.id] = [...buf, { t, r }].slice(-HISTORY_LEN);
+        // only new feedback packets (SSE repeats the last one at 10 Hz)
+        const key = r.feedbackCount || r.robotTimeUs ? `${r.feedbackCount}:${r.robotTimeUs}` : null;
+        if (key !== null && buf[buf.length - 1]?.key === key) continue;
+        next[r.id] = [...buf, { t, r, key }].slice(-HISTORY_LEN);
         changed = true;
       }
       return changed ? next : prev;

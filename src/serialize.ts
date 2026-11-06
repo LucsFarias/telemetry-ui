@@ -21,6 +21,7 @@ export interface RobotJson {
   feedbackCount: number;
   online: boolean;
   ageMs: number;
+  ip: string | null; // sender of the last feedback (Raspberry bridge)
   battery: number;
   kickLoad: number;
   irBall: boolean;
@@ -95,6 +96,7 @@ export function serializeRobot(v: RobotView): RobotJson {
     feedbackCount: s.feedbackCount,
     online: v.online,
     ageMs: Math.round(v.ageMs),
+    ip: v.source ?? null,
     battery: r3(s.battery),
     kickLoad: r3(s.kickLoad),
     irBall: s.irBall,

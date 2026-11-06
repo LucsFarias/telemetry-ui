@@ -47,4 +47,7 @@ export interface RobotState {
   snapshot: RobotSnapshot;
   alerts: Alert[];
   lastSeen: number; // performance.now() ms when last packet arrived
+  // IP that sent the last feedback (the Raspberry bridge). Raspberries are
+  // swapped between robots, so this mapping is learned live, never configured.
+  source?: string;
 }

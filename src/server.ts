@@ -20,6 +20,45 @@ import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
 import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath, importSslLogToolsLog, exportLogAsCsv, exportedCsvLogPath } from "./recorder";
 import { OFFLINE_MODE, RUNTIME_MODE } from "./runtime";
+import { listNetworkInterfaces, resolveLocalIpSync } from "./receiver";
+import { execFile } from "node:child_process";
+
+const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+
+/**
+ * "199.199.1.124" stays as is; ".124" / "124" / "1.124" are completed with the
+ * robot-network (telemetry interface) prefix, since operators know robots by
+ * the last octet and the Raspberries keep moving between robots.
+ */
+function expandHostIp(raw: string): string | null {
+  const t = raw.trim();
+  if (IPV4.test(t)) return t;
+  const tail = t.replace(/^\./, "");
+  if (!/^\d{1,3}(\.\d{1,3}){0,2}$/.test(tail)) return null;
+  const base =
+    resolveLocalIpSync(getSettings().network.telemetry.interfaceIp) ??
+    listNetworkInterfaces().find((i) => !i.virtual)?.address;
+  if (!base) return null;
+  const head = base.split(".");
+  const parts = tail.split(".");
+  const ip = [...head.slice(0, 4 - parts.length), ...parts].join(".");
+  return IPV4.test(ip) ? ip : null;
+}
+
+/** One ICMP echo through the OS ping binary (no shell, fixed args). */
+function pingOnce(ip: string): Promise<{ reachable: boolean; timeMs: number | null; output: string }> {
+  const win = process.platform === "win32";
+  const args = win ? ["-n", "1", "-w", "800", ip] : ["-c", "1", "-W", "1", ip];
+  return new Promise((resolve) => {
+    execFile("ping", args, { timeout: 3000, windowsHide: true }, (err, stdout) => {
+      const out = String(stdout ?? "");
+      // Windows returns exit 0 for "Destination host unreachable"; require a TTL reply
+      const reachable = /ttl=/i.test(out) && !err;
+      const m = out.match(/(?:time|tempo)[=<]\s*([\d.,]+)\s*ms/i);
+      resolve({ reachable, timeMs: m ? Number(m[1].replace(",", ".")) : null, output: out.trim().split(/\r?\n/).slice(-4).join("\n") });
+    });
+  });
+}
 import { TestRunner } from "./testRunner";
 import { analyzeLog, deleteSidecar, metricsCsv } from "./testLog";
 import { listTestRuns, readBaseline, saveBaseline, type Baseline } from "./baseline";
@@ -206,7 +245,7 @@ async function main(): Promise<void> {
             feedbackPeriodMs?: number;
           };
           const id = Number(body.id);
-          if (!Number.isFinite(id) || id < 0) {
+          if (!Number.isInteger(id) || id < 0 || id > 63) {
             sendJson(res, { error: "id required" }, 400);
             return;
           }
@@ -225,18 +264,27 @@ async function main(): Promise<void> {
           if (body.active === false) {
             collector.commands.clear(id);
           } else {
+            // NaN / Infinity / out-of-range values must never reach the wire:
+            // protobuf would happily encode them and the robot would obey.
+            const lim = getSettings().scales.bodySpeedMax;
+            const n = (v: unknown, lo: number, hi: number): number | undefined => {
+              if (v === undefined || v === null) return undefined;
+              const x = Number(v);
+              return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : 0;
+            };
+            const b = (v: unknown): boolean | undefined => (typeof v === "boolean" ? v : undefined);
             collector.commands.set({
               id,
-              vx: body.vx !== undefined ? Number(body.vx) : undefined,
-              vy: body.vy !== undefined ? Number(body.vy) : undefined,
-              w: body.w !== undefined ? Number(body.w) : undefined,
-              charge: body.charge,
-              dribbler: body.dribbler,
-              kickStrength: body.kickStrength !== undefined ? Number(body.kickStrength) : undefined,
-              dribblerSpeed: body.dribblerSpeed !== undefined ? Number(body.dribblerSpeed) : undefined,
-              front: body.front,
-              chip: body.chip,
-              feedbackPeriodMs: body.feedbackPeriodMs !== undefined ? Number(body.feedbackPeriodMs) : undefined,
+              vx: n(body.vx, -lim, lim),
+              vy: n(body.vy, -lim, lim),
+              w: n(body.w, -50, 50),
+              charge: b(body.charge),
+              dribbler: b(body.dribbler),
+              kickStrength: n(body.kickStrength, 0, 1),
+              dribblerSpeed: n(body.dribblerSpeed, 0, 1),
+              front: b(body.front),
+              chip: b(body.chip),
+              feedbackPeriodMs: n(body.feedbackPeriodMs, 0, 1000),
             });
           }
           sendJson(res, { ok: true, ...collector.commands.status() });
@@ -587,6 +635,51 @@ async function main(): Promise<void> {
         const body = (await readJsonBody(req)) as { speed?: number };
         collector.replaySetSpeed(Number(body?.speed ?? 1));
         sendJson(res, collector.replayStatus());
+      } catch {
+        sendJson(res, { error: "invalid body" }, 400);
+      }
+      return;
+    }
+
+    if (url === "/api/network/status") {
+      sendJson(res, {
+        ts: Date.now(),
+        streams: collector.networkStatus(),
+        interfaces: listNetworkInterfaces(),
+        sources: collector.feedbackSources(),
+        robotTable: collector.robotTable.view(),
+        raspberries: collector.raspberries(),
+        sweeping: collector.pis.isSweeping,
+        sweptAt: collector.pis.sweptAt,
+      });
+      return;
+    }
+
+    if (url === "/api/network/rescan" && req.method === "POST") {
+      try {
+        const body = (await readJsonBody(req).catch(() => ({}))) as { forgetOffline?: boolean };
+        const result = await collector.rescan({ forgetOffline: body?.forgetOffline === true });
+        sendJson(res, { ok: true, ...result, streams: collector.networkStatus() });
+      } catch (e) {
+        sendJson(res, { error: (e as Error).message }, 500);
+      }
+      return;
+    }
+
+    if (url === "/api/network/ping" && req.method === "POST") {
+      try {
+        const body = (await readJsonBody(req)) as { ip?: string };
+        const ip = expandHostIp(String(body?.ip ?? ""));
+        if (!ip) {
+          sendJson(res, { error: "use a full IPv4 (199.199.1.124) or just the last part (.124)" }, 400);
+          return;
+        }
+        // like `namingResolution --rasp`: also say whether this IP is sending feedback
+        const feedback = collector.feedbackSources().find((src) => src.address === ip) ?? null;
+        const cached = collector.robotTable.view().entries.find((e) => e.ip === ip) ?? null;
+        const [ping, probe] = await Promise.all([pingOnce(ip), collector.pis.check(ip)]);
+        // ICMP may be filtered; an answer on the ssh port also proves the host is up
+        sendJson(res, { ip, ...ping, reachable: ping.reachable || probe.up, ssh: probe.ssh, feedback, cached });
       } catch {
         sendJson(res, { error: "invalid body" }, 400);
       }

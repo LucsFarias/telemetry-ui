@@ -13,7 +13,8 @@ import { robotStatus } from "./status.js";
 import { robotName } from "./defaults.js";
 
 export default function RobotRail() {
-  const { robots, config } = useTelemetry();
+  const { robots, config, summary } = useTelemetry();
+  const silentPis = summary?.silentPis ?? 0;
   const maxRobots = config?.maxRobots ?? 16;
   const names = config?.names;
   const ids = Array.from({ length: maxRobots }, (_, i) => i);
@@ -42,6 +43,15 @@ export default function RobotRail() {
         🧪
       </NavLink>
 
+      <NavLink
+        to="/network"
+        className="rail-home"
+        title={silentPis ? `${silentPis} Raspberr${silentPis === 1 ? "y is" : "ies are"} on but not relaying feedback` : "Network: robots and Raspberries"}
+      >
+        📡
+        {silentPis ? <span className="rail-badge">{silentPis}</span> : null}
+      </NavLink>
+
       <div className="rail-list">
         {ids.map((id) => {
           const st = robotStatus(robots[id]);
@@ -49,7 +59,7 @@ export default function RobotRail() {
             <NavLink
               key={id}
               to={`/robot/${id}`}
-              title={robotName(names, id)}
+              title={`${robotName(names, id)}${robots[id]?.ip ? ` · ${robots[id].ip}` : ""}`}
               className={({ isActive }) => `rail-item ${st}${isActive ? " selected" : ""}`}
             >
               <RobotPattern id={id} size={30} />

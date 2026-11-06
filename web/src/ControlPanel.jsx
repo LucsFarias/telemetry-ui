@@ -9,13 +9,14 @@
  * to 224.0.1.99:19901. Not touching the command for 500ms auto-stops the robot.
  *
  * Sign convention (matches Feedback.vx/vy/w already shown in the stat tiles):
- *   ArrowUp    -> vx = +speed  (forward)
- *   ArrowDown  -> vx = -speed  (backward)
- *   ArrowLeft  -> vy = +speed
- *   ArrowRight -> vy = -speed
- *   ,          -> w  = +rotSpeed  (counterclockwise; < key)
- *   .          -> w  = -rotSpeed  (clockwise;        > key)
- * Multiple keys combine (e.g. Up+Right = forward-left diagonal).
+ *   W / ArrowUp    -> vx = +speed  (forward)
+ *   S / ArrowDown  -> vx = -speed  (backward)
+ *   A / ArrowLeft  -> vy = +speed
+ *   D / ArrowRight -> vy = -speed
+ *   Q              -> w  = +rotSpeed  (counterclockwise)
+ *   E              -> w  = -rotSpeed  (clockwise)
+ * Multiple keys combine (e.g. W+D = forward-right diagonal). Two keys for the
+ * SAME direction (W + ArrowUp) count once, so speed never doubles.
  *
  * Space toggles the control loop:
  *   - When on, the panel POSTs the current velocity as a light heartbeat.
@@ -30,29 +31,45 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 const POST_HZ = 10;
 const POST_TIMEOUT_MS = 150;
 
+// Keyed by KeyboardEvent.code (physical key), NOT e.key: with e.key, Shift or
+// Caps Lock changes the reported character between key-down and key-up, so the
+// release never matched and the robot kept moving. e.code is also
+// layout-independent (ABNT2 / US).
 const AXIS_KEYS = {
+  KeyW:       { axis: "vx", dir: +1 },
   ArrowUp:    { axis: "vx", dir: +1 },
+  KeyS:       { axis: "vx", dir: -1 },
   ArrowDown:  { axis: "vx", dir: -1 },
+  KeyA:       { axis: "vy", dir: +1 },
   ArrowLeft:  { axis: "vy", dir: +1 },
+  KeyD:       { axis: "vy", dir: -1 },
   ArrowRight: { axis: "vy", dir: -1 },
-  ",":        { axis: "w",  dir: +1 },
-  "<":        { axis: "w",  dir: +1 },
-  ".":        { axis: "w",  dir: -1 },
-  ">":        { axis: "w",  dir: -1 },
+  KeyQ:       { axis: "w",  dir: +1 },
+  KeyE:       { axis: "w",  dir: -1 },
 };
 
+// keyboards / browsers that leave e.code empty
+const KEY_FALLBACK = { w: "KeyW", s: "KeyS", a: "KeyA", d: "KeyD", q: "KeyQ", e: "KeyE" };
+const keyId = (e) => (AXIS_KEYS[e.code] ? e.code : KEY_FALLBACK[e.key?.toLowerCase()] ?? e.key);
+
+/** POST and report how it went: "ok" | "rejected" (4xx/5xx) | "unreachable". */
 async function postControl(payload) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), POST_TIMEOUT_MS);
   try {
-    await fetch("/api/control", {
+    const res = await fetch("/api/control", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
+    if (res.ok) return { state: "ok" };
+    let error = `HTTP ${res.status}`;
+    try { error = (await res.json()).error ?? error; } catch { /* keep status */ }
+    return { state: "rejected", error };
   } catch {
-    /* best-effort — the send loop will retry next tick */
+    // best-effort — the send loop will retry next tick
+    return { state: "unreachable", error: "backend unreachable" };
   } finally {
     clearTimeout(timeout);
   }
@@ -69,6 +86,8 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
   const [chip, setChip] = useState(false);            // persistent chip flag
   const [active, setActive] = useState(false);
   const [pressed, setPressed] = useState(new Set());
+  const [link, setLink] = useState({ state: "ok", error: null }); // last POST outcome
+  const failStreakRef = useRef(0);
 
   // refs so the send loop always sees the latest values without re-subscribing
   const activeRef = useRef(active);
@@ -93,22 +112,23 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
   useEffect(() => { chipRef.current = chip; }, [chip]);
 
   const computeVelocity = useCallback(() => {
-    const v = { vx: 0, vy: 0, w: 0 };
+    // collect distinct directions first so W + ArrowUp doesn't double vx
+    const dirs = new Set();
     for (const k of pressedRef.current) {
       const m = AXIS_KEYS[k];
-      if (!m) continue;
-      const mag =
-        m.axis === "w"  ? rotSpeedRef.current :
-        m.axis === "vx" ? speedXRef.current :
-                          speedYRef.current;
-      v[m.axis] += m.dir * mag;
+      if (m) dirs.add(`${m.axis}${m.dir}`);
     }
-    return v;
+    const axis = (name, mag) => ((dirs.has(`${name}1`) ? 1 : 0) - (dirs.has(`${name}-1`) ? 1 : 0)) * mag;
+    return {
+      vx: axis("vx", speedXRef.current),
+      vy: axis("vy", speedYRef.current),
+      w: axis("w", rotSpeedRef.current),
+    };
   }, []);
 
   const sendNow = useCallback((extra = {}) => {
     const v = computeVelocity();
-    postControl({
+    return postControl({
       id: robotId,
       vx: v.vx,
       vy: v.vy,
@@ -120,6 +140,14 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
       chip: chipRef.current,
       kickStrength: kickStrengthRef.current,
       ...extra,
+    }).then((r) => {
+      // one lost heartbeat is harmless (backend holds 500 ms); flag only streaks
+      failStreakRef.current = r.state === "ok" ? 0 : failStreakRef.current + 1;
+      if (r.state === "ok" || failStreakRef.current >= 2) {
+        const error = r.error ?? null;
+        setLink((prev) => (prev.state === r.state && prev.error === error ? prev : { state: r.state, error }));
+      }
+      return r;
     });
   }, [computeVelocity, robotId]);
 
@@ -143,61 +171,73 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
     const down = (e) => {
       if (isEditable(e.target)) return;
       if (locked) return; // controls locked while a match/replay owns the keyboard
+      // leave browser shortcuts alone (Ctrl+C copy, Ctrl+D bookmark, Ctrl+Z ...)
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === " " || e.code === "Space") {
         e.preventDefault();
-        setActive((prev) => {
-          const next = !prev;
-          if (!next) {
-            postControl({ id: robotId, vx: 0, vy: 0, w: 0, active: false });
-          }
-          return next;
-        });
+        if (e.repeat) return; // holding Space used to flicker arm/disarm
+        const next = !activeRef.current;
+        activeRef.current = next;
+        setActive(next);
+        if (!next) {
+          setPressed(new Set());
+          postControl({ id: robotId, vx: 0, vy: 0, w: 0, active: false });
+        }
         return;
       }
 
       const k = e.key.toLowerCase();
       // C = toggle charge, D = toggle dribbler, Z = front kick flag, X = chip flag
       if (k === "c") { e.preventDefault(); if (e.repeat) return; toggleFlag("charge", setCharge, chargeRef); return; }
-      if (k === "d") { e.preventDefault(); if (e.repeat) return; toggleFlag("dribbler", setDribbler, dribblerRef); return; }
+      // dribbler lives on F (D is now strafe-right in WASD)
+      if (k === "f") { e.preventDefault(); if (e.repeat) return; toggleFlag("dribbler", setDribbler, dribblerRef); return; }
       if (k === "z") { e.preventDefault(); if (e.repeat) return; toggleFlag("front", setFront, frontRef); return; }
       if (k === "x") { e.preventDefault(); if (e.repeat) return; toggleFlag("chip", setChip, chipRef); return; }
 
-      if (AXIS_KEYS[e.key]) {
+      const id = keyId(e);
+      if (AXIS_KEYS[id]) {
         e.preventDefault();
         if (e.repeat) return;
+        activeRef.current = true;
         setActive(true);
         setPressed((prev) => {
-          if (prev.has(e.key)) return prev;
+          if (prev.has(id)) return prev;
           const n = new Set(prev);
-          n.add(e.key);
+          n.add(id);
           return n;
         });
       }
     };
 
+    // Key-up is NEVER filtered: releasing an arrow after focus moved into an
+    // input (or with a modifier held) must still stop the robot.
     const up = (e) => {
-      if (isEditable(e.target)) return;
-      if (AXIS_KEYS[e.key]) {
+      const id = keyId(e);
+      if (AXIS_KEYS[id]) {
         setPressed((prev) => {
-          if (!prev.has(e.key)) return prev;
+          if (!prev.has(id)) return prev;
           const n = new Set(prev);
-          n.delete(e.key);
+          n.delete(id);
           return n;
         });
       }
     };
 
-    // release everything if the window loses focus (avoids stuck keys)
-    const blur = () => setPressed(new Set());
+    // release everything if the window/tab loses focus (Alt+Tab while holding
+    // an arrow never delivers the key-up)
+    const releaseAll = () => setPressed((prev) => (prev.size ? new Set() : prev));
+    const onVisibility = () => { if (document.hidden) releaseAll(); };
 
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
-    window.addEventListener("blur", blur);
+    window.addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", blur);
+      window.removeEventListener("blur", releaseAll);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [locked, robotId, toggleFlag]);
 
@@ -235,13 +275,17 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
 
   const v = computeVelocity();
   const anyKey = pressed.size > 0;
-  const statusLabel = locked ? "LOCKED" : !active ? "IDLE" : anyKey ? "DRIVING" : "ARMED";
-  const statusClass = locked ? "locked" : !active ? "idle" : anyKey ? "driving" : "armed";
+  const linkBad = active && !locked && link.state !== "ok";
+  const statusLabel = locked ? "LOCKED" : linkBad ? (link.state === "rejected" ? "REJECTED" : "NO LINK") : !active ? "IDLE" : anyKey ? "DRIVING" : "ARMED";
+  const statusClass = locked ? "locked" : linkBad ? "error" : !active ? "idle" : anyKey ? "driving" : "armed";
 
   const num = (n) => (n >= 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
 
-  const KeyHint = ({ label, active }) => (
-    <span className={`key ${active ? "on" : ""}`}>{label}</span>
+  const KeyHint = ({ label, sub, active }) => (
+    <span className={`key ${active ? "on" : ""}`}>
+      {label}
+      {sub ? <span className="key-sub">{sub}</span> : null}
+    </span>
   );
 
   return (
@@ -253,13 +297,14 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
       ) : null}
       <div className="control-head">
         <span className="field-title">Control</span>
-        <span className={`control-pill ${statusClass}`}>{statusLabel}</span>
+        <span className={`control-pill ${statusClass}`} title={linkBad ? link.error ?? "" : undefined}>{statusLabel}</span>
       </div>
 
       <div className="control-target">
         driving <b>#{robotId}</b> {robotName ? `— ${robotName}` : ""}
         {!robotOnline ? <span className="control-warn"> (offline)</span> : null}
       </div>
+      {linkBad ? <div className="control-error">⚠ commands not reaching the backend: {link.error}</div> : null}
 
       <div className="control-inputs">
         <label className="control-row">
@@ -313,15 +358,13 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
       </div>
 
       <div className="control-keys">
-        <div className="key-cross">
-          <KeyHint label="↑" active={pressed.has("ArrowUp")} />
-          <KeyHint label="←" active={pressed.has("ArrowLeft")} />
-          <KeyHint label="↓" active={pressed.has("ArrowDown")} />
-          <KeyHint label="→" active={pressed.has("ArrowRight")} />
-        </div>
-        <div className="key-rot">
-          <KeyHint label="<" active={pressed.has(",") || pressed.has("<")} />
-          <KeyHint label=">" active={pressed.has(".") || pressed.has(">")} />
+        <div className="key-cluster">
+          <KeyHint label="Q" sub="↺" active={pressed.has("KeyQ")} />
+          <KeyHint label="W" sub="↑" active={pressed.has("KeyW") || pressed.has("ArrowUp")} />
+          <KeyHint label="E" sub="↻" active={pressed.has("KeyE")} />
+          <KeyHint label="A" sub="←" active={pressed.has("KeyA") || pressed.has("ArrowLeft")} />
+          <KeyHint label="S" sub="↓" active={pressed.has("KeyS") || pressed.has("ArrowDown")} />
+          <KeyHint label="D" sub="→" active={pressed.has("KeyD") || pressed.has("ArrowRight")} />
         </div>
       </div>
 
@@ -340,9 +383,9 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
           type="button"
           className={`action-btn dribbler ${dribbler ? "on" : ""}`}
           onClick={() => toggleFlag("dribbler", setDribbler, dribblerRef)}
-          title="Toggle dribbler (D)"
+          title="Toggle dribbler (F)"
         >
-          <span className="action-key">D</span>
+          <span className="action-key">F</span>
           <span className="action-label">🌀 Dribbler</span>
           <span className={`action-state ${dribbler ? "on" : "off"}`}>{dribbler ? "ON" : "OFF"}</span>
         </button>
@@ -375,8 +418,8 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
       </div>
 
       <div className="control-hint">
-        arrows to move/start · <b>Space</b> to {active ? "stop sending" : "arm/stop"} ·
-        <b> &lt; &gt;</b> rotate · <b>C</b> charge · <b>D</b> dribble ·
+        <b>WASD</b> / arrows to move/start · <b>Q E</b> rotate · <b>Space</b> to {active ? "stop sending" : "arm/stop"} ·
+        <b> C</b> charge · <b>F</b> dribble ·
         <b> Z</b> front flag · <b>X</b> chip flag · fail-safe stop after 500ms silence
       </div>
     </div>

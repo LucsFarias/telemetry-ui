@@ -46,7 +46,12 @@ export function TelemetryProvider({ children }) {
     es.onopen = () => setConnected(true);
     es.onerror = () => setConnected(false);
     es.onmessage = (e) => {
-      const state = JSON.parse(e.data);
+      let state;
+      try {
+        state = JSON.parse(e.data);
+      } catch {
+        return; // a truncated frame must not kill the whole stream handler
+      }
       const replayState = state.replay ?? null;
       const sourceKey = replayState?.active ? `replay:${replayState.sourceId}` : "live";
       const holdHistory = !!(replayState?.active && !replayState.playing);
@@ -61,8 +66,15 @@ export function TelemetryProvider({ children }) {
         // While replay is paused the backend keeps streaming the same current
         // replay frame. Keep one sample for newly visible robots, but do not
         // append duplicate paused frames; Robot detail charts should hold.
-        if (!holdHistory || buf.length === 0) {
-          buf.push({ t: replayState?.active ? replayState.currentMs : state.ts, r });
+        // The SSE pushes at 10 Hz regardless of how often the robot reports, so
+        // only append when this is a NEW feedback packet (feedback_count /
+        // robot clock changed). Otherwise charts got flat duplicate steps and
+        // kept "drawing" an offline robot's last value.
+        const sampleKey = r.feedbackCount || r.robotTimeUs ? `${r.feedbackCount}:${r.robotTimeUs}` : null;
+        const last = buf[buf.length - 1];
+        const duplicate = sampleKey !== null && last?.key === sampleKey;
+        if ((!holdHistory || buf.length === 0) && !duplicate) {
+          buf.push({ t: replayState?.active ? replayState.currentMs : state.ts, r, key: sampleKey });
           if (buf.length > HISTORY_LEN) buf.shift();
         }
       }
