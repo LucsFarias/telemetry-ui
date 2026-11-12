@@ -451,6 +451,12 @@ const VISION_SPEED_HALF_S = 0.05; // central difference ± this for the vision s
 const LAG_MIN_S = -0.1;
 const LAG_MAX_S = 0.4;
 const LAG_STEP_S = 0.01;
+// Escala odometria × visão: corda de 0,25 s (com 0,05 s o ruído da visão somava vários % na
+// distância e dezenas de % na rotação). Só é calculada quando o COMANDO anda/gira o bastante:
+// sem isso, a "rotação real" de um quadrado sem giro é só ruído da visão.
+const TRAVEL_CHORD_S = 0.25;
+const MIN_SCALE_DISTANCE_M = 0.5; // translação comandada mínima para a escala de distância
+const MIN_SCALE_ROTATION_RAD = Math.PI; // rotação comandada mínima (meia volta) para a de rotação
 
 /** Vision pose (field frame) at time t, linearly interpolated over the rows that saw the robot. */
 function visionTrack(rows: Row[]) {
@@ -538,18 +544,25 @@ export function visionMetrics(rows: Row[], segs: Segment[]) {
   const vision = seen.map((x) => toStart(x.v));
   const ref = referencePoses(segs, times);
   const shape = pathShape(segs, t0);
+  const cmdRotation = segs.reduce((a, seg) => a + Math.abs(seg.cmd[2]) * duration(seg), 0); // rad comandados
 
   // odometry aligned the same way, at the same times
   const odomToStart = alignToStart(odometryOrigin(rows, segs));
   const odometryOn = rows.some((r) => get(r, "odometry_active"));
   const odom = seen.map(({ r }) => odomToStart(odometryPose(r)));
 
+  // Distância e rotação percorridas, somando cordas de TRAVEL_CHORD_S segundos. A corda é por
+  // tempo (antes eram 5 amostras: 0,5 s a 10 Hz e 50 ms a 100 Hz), para a escala não mudar com a
+  // taxa de feedback.
   const travelled = (p: Cmd[]) => {
     let d = 0;
     let rot = 0;
-    for (let i = 5; i < p.length; i += 5) {
-      d += norm(p[i][0] - p[i - 5][0], p[i][1] - p[i - 5][1]);
-      rot += Math.abs(wrap(p[i][2] - p[i - 5][2]));
+    let last = 0;
+    for (let i = 1; i < p.length; i++) {
+      if (times[i] - times[last] < TRAVEL_CHORD_S && i < p.length - 1) continue;
+      d += norm(p[i][0] - p[last][0], p[i][1] - p[last][1]);
+      rot += Math.abs(wrap(p[i][2] - p[last][2]));
+      last = i;
     }
     return { d, rot };
   };
@@ -622,8 +635,8 @@ export function visionMetrics(rows: Row[], segs: Segment[]) {
         headingRmsDeg: Math.sqrt(mean(odomHead.map((h) => h * h)) as number),
         headingFinalDeg: odomHead[odomHead.length - 1],
         // odometry distance / real distance - 1: scale error to calibrate
-        distanceScalePct: tv.d > MIN_PATH_SIZE ? 100 * (to.d / tv.d - 1) : null,
-        rotationScalePct: tv.rot > 0.5 ? 100 * (to.rot / tv.rot - 1) : null,
+        distanceScalePct: shape.length >= MIN_SCALE_DISTANCE_M && tv.d > MIN_PATH_SIZE ? 100 * (to.d / tv.d - 1) : null,
+        rotationScalePct: cmdRotation >= MIN_SCALE_ROTATION_RAD && tv.rot > 0.5 ? 100 * (to.rot / tv.rot - 1) : null,
         travelledM: tv.d,
         rotatedDeg: deg(tv.rot),
       }
