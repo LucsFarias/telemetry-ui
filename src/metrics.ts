@@ -598,8 +598,10 @@ export function visionMetrics(rows: Row[], segs: Segment[]) {
       return v ? norm(v[0], v[1]) - norm(get(r, "cmd_vx"), get(r, "cmd_vy")) : null;
     })
     .filter((e): e is number => e !== null);
-  // the central difference must not reach into the next step
-  const steadyEvn = segs.flatMap((seg) => steadyRows(seg).filter((r) => r.pc_time <= seg.end - VISION_SPEED_HALF_S - lag).map((r) => {
+  // A diferença central não pode entrar no próximo passo. at() já desloca a visão pelo lag
+  // (fica no tempo do feedback), então basta a meia janela; descontar o lag de novo jogava fora
+  // ~lag segundos bons do fim de cada passo.
+  const steadyEvn = segs.flatMap((seg) => steadyRows(seg).filter((r) => r.pc_time <= seg.end - VISION_SPEED_HALF_S).map((r) => {
     const v = visionVelocity(at, r.pc_time);
     return v ? norm(v[0], v[1]) - norm(get(r, "cmd_vx"), get(r, "cmd_vy")) : null;
   })).filter((e): e is number => e !== null);
