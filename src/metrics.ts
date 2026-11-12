@@ -510,8 +510,17 @@ export function visionMetrics(rows: Row[], segs: Segment[]) {
   }
   const at = (t: number) => track.at(t + lag);
 
-  // align at the start: vision pose at t0 → (0, 0, 0)
-  const origin = at(t0);
+  // Alinha no início: pose da visão em t0 → (0, 0, 0). Algumas gravações só têm visão até
+  // ~0,25 s depois do 1º passo; aí a origem é a 1ª pose da visão em até 0,5 s. Nesse tempo o
+  // robô ainda está acelerando e a visão está atrasada, então ele quase não andou.
+  // originDelayMs diz quanto a origem ficou depois de t0 (0 = alinhado em t0).
+  let origin = at(t0);
+  let originT = t0;
+  for (const r of used) {
+    if (origin || r.pc_time > t0 + 0.5) break;
+    origin = at(r.pc_time);
+    originT = r.pc_time;
+  }
   if (!origin) return null;
   const c = Math.cos(-origin[2]);
   const s = Math.sin(-origin[2]);
@@ -602,6 +611,7 @@ export function visionMetrics(rows: Row[], segs: Segment[]) {
   const odomHead = odometryOn ? odom.map((o, i) => deg(wrap(o[2] - vision[i][2]))) : [];
   return {
     lagMs: lag * 1000,
+    originDelayMs: (originT - t0) * 1000,
     coveragePct: (100 * seen.length) / used.length,
     samples: track.count,
     commandVsVision: poseStats(times, ref, vision, t0, shape),

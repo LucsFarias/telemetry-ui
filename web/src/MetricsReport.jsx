@@ -447,7 +447,7 @@ export function MetricsReport({ analysis }) {
                     })}
                   </tbody>
                 </table>
-                <p className="report-note">size L {fmt(p?.sizeM ?? v?.commandVsVision.sizeM)} m · length S {fmt(p?.lengthM ?? v?.commandVsVision.lengthM)} m{v ? ` · vision delay ${fmt(v.lagMs, 0)} ms removed` : " · no vision in this recording"}</p>
+                <p className="report-note">size L {fmt(p?.sizeM ?? v?.commandVsVision.sizeM)} m · length S {fmt(p?.lengthM ?? v?.commandVsVision.lengthM)} m{v ? ` · vision delay ${fmt(v.lagMs, 0)} ms removed` : " · no vision in this recording"}{v?.originDelayMs > 0 ? ` · vision origin ${fmt(v.originDelayMs, 0)} ms after the first step (no vision at t0)` : ""}</p>
               </div>
               <div className="level-chart">
                 <div className="level-chart-head">path: reference × odometry{v ? " × vision" : ""}</div>
