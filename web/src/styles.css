@@ -2732,8 +2732,12 @@ body {
   padding: 6px 10px 8px;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
+  /* Tamanho do conteúdo, como os outros cards da coluna: com min-height 0 o flex espremia o
+     painel até sobrar só a borda quando a coluna passava da tela, e a rolagem parava antes. */
+  flex: none;
+}
+.warnings-panel .warnings-list {
+  max-height: 180px; /* muitos avisos rolam dentro do painel */
 }
 .warnings-head {
   display: flex;
