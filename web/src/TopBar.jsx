@@ -14,8 +14,101 @@ import { useTelemetry } from "./TelemetryProvider.jsx";
 import { useHeaderState } from "./PageHeaderContext.jsx";
 import { GameControllerBar } from "./GameControllerBar.jsx";
 import { DEFAULT_THRESHOLDS } from "./defaults.js";
+import { apiFetch, lock, unlock, useAuth } from "./api.js";
 
 const YELLOW_CARD_DURATION_MS = 120000;
+
+/**
+ * Team password + share links. Watching needs nothing; driving robots, GAME
+ * ON, replay, recordings and settings need the password when the backend runs
+ * with TELEMETRY_TOKEN.
+ */
+function AccessPill() {
+  const auth = useAuth();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [urls, setUrls] = useState([]);
+
+  useEffect(() => {
+    if (!open) return;
+    apiFetch("/api/share")
+      .then((r) => (r.ok ? r.json() : { urls: [] }))
+      .then((d) => setUrls(d.urls ?? []))
+      .catch(() => setUrls([]));
+  }, [open]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError("");
+    const ok = await unlock(password);
+    if (ok) {
+      setPassword("");
+      setOpen(false);
+    } else {
+      setError("Wrong password");
+    }
+  };
+
+  const label = !auth.required ? "SHARE" : auth.ok ? "UNLOCKED" : "LOCKED";
+  const icon = !auth.required ? "🔗" : auth.ok ? "🔓" : "🔒";
+  const tone = !auth.required ? "open" : auth.ok ? "ok" : "locked";
+
+  return (
+    <div className="access-control">
+      <button
+        type="button"
+        className={`access-pill ${tone}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        title={auth.required
+          ? (auth.ok ? "Team password accepted on this device" : "View only. Enter the team password to control robots")
+          : "Addresses other devices can open"}
+      >
+        <span aria-hidden="true">{icon}</span> {label}
+      </button>
+      {open ? (
+        <div className="rec-popover access-popover">
+          {auth.required ? (
+            auth.ok ? (
+              <>
+                <div className="rec-pop-title">Unlocked</div>
+                <div className="rec-pop-meta">This device can control robots and change settings.</div>
+                <button type="button" className="access-btn" onClick={() => { lock(); setOpen(false); }}>
+                  Lock this device
+                </button>
+              </>
+            ) : (
+              <form className="access-form" onSubmit={submit}>
+                <div className="rec-pop-title">Team password</div>
+                <input
+                  type="password"
+                  autoFocus
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="password"
+                  autoComplete="current-password"
+                />
+                {error ? <div className="access-error">{error}</div> : null}
+                <button type="submit" className="access-btn primary" disabled={!password}>Unlock</button>
+              </form>
+            )
+          ) : (
+            <div className="rec-pop-meta">No team password set (TELEMETRY_TOKEN): anyone on the network can control robots.</div>
+          )}
+          {urls.length ? (
+            <div className="access-share">
+              <div className="rec-pop-title">Open from another device</div>
+              {urls.map((u) => (
+                <a key={u} href={u} className="access-url">{u}</a>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function fmtTimeMs(ms) {
   if (ms == null || !Number.isFinite(ms)) return "—";
@@ -91,7 +184,7 @@ function RecordingPill() {
 
   const refreshLogs = useCallback(async () => {
     try {
-      const r = await fetch("/api/log/list");
+      const r = await apiFetch("/api/log/list");
       if (r.ok) setLogs(await r.json());
     } catch {
       setLogs([]);
@@ -108,7 +201,7 @@ function RecordingPill() {
   const post = async (url, body) => {
     setBusy(true);
     try {
-      await fetch(url, {
+      await apiFetch(url, {
         method: "POST",
         headers: body ? { "Content-Type": "application/json" } : undefined,
         body: body ? JSON.stringify(body) : undefined,
@@ -221,6 +314,7 @@ export function TopBar() {
         <FleetSummary />
         {!offlineMode ? <RecordingPill /> : null}
         {right ? <div className="topbar-slot">{right}</div> : null}
+        <AccessPill />
         {offlineMode ? (
           <span className="runtime-mode-pill" title="Offline analysis mode: live network capture and robot controls are disabled.">
             ANALYSIS

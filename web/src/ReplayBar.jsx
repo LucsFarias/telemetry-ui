@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTelemetry } from "./TelemetryProvider.jsx";
+import { apiFetch } from "./api.js";
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
 
@@ -23,7 +24,7 @@ function fmt(ms) {
 
 async function post(url, body) {
   try {
-    await fetch(url, {
+    await apiFetch(url, {
       method: "POST",
       headers: body ? { "Content-Type": "application/json" } : undefined,
       body: body ? JSON.stringify(body) : undefined,

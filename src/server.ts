@@ -20,7 +20,8 @@ import { serializeConfig, serializeState } from "./serialize";
 import { updateSettings, type Settings } from "./settings";
 import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath, importSslLogToolsLog, exportLogAsCsv, exportedCsvLogPath } from "./recorder";
 import { OFFLINE_MODE, RUNTIME_MODE } from "./runtime";
-import { listNetworkInterfaces, resolveLocalIpSync } from "./receiver";
+import { listNetworkInterfaces, realInterfaces, resolveLocalIpSync } from "./receiver";
+import { AUTH_REQUIRED, hasValidToken, needsToken } from "./auth";
 import { execFile } from "node:child_process";
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
@@ -79,11 +80,25 @@ const MIME: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-File-Name",
-};
+// The UI is always same-origin (built app on this port, or Vite's proxy in
+// dev), so no CORS by default: with "*" any page opened in a browser on the
+// team network could POST robot commands. TELEMETRY_CORS_ANY=1 restores it for
+// external tools that really need cross-origin access.
+const CORS: Record<string, string> = process.env.TELEMETRY_CORS_ANY === "1"
+  ? {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, X-File-Name, X-Telemetry-Token",
+    }
+  : {};
+
+/** http://<ip>:<port> for every real IPv4 interface, so people know what to open. */
+function shareUrls(port: number): string[] {
+  return realInterfaces()
+    .map((iface) => iface.address)
+    .filter((ip) => ip && !ip.startsWith("127."))
+    .map((ip) => `http://${ip}:${port}`);
+}
 
 function sendJson(res: http.ServerResponse, body: unknown, status = 200): void {
   res.writeHead(status, { "Content-Type": "application/json", ...CORS });
@@ -201,6 +216,21 @@ async function main(): Promise<void> {
     if (req.method === "OPTIONS") {
       res.writeHead(204, CORS);
       res.end();
+      return;
+    }
+
+    if (url === "/api/auth") {
+      sendJson(res, { required: AUTH_REQUIRED, ok: hasValidToken(req) });
+      return;
+    }
+
+    if (needsToken(req.method, url) && !hasValidToken(req)) {
+      sendJson(res, { error: "team password required" }, 401);
+      return;
+    }
+
+    if (url === "/api/share") {
+      sendJson(res, { urls: shareUrls(getSettings().network.httpPort), mode: RUNTIME_MODE });
       return;
     }
 
@@ -723,6 +753,10 @@ async function main(): Promise<void> {
   server.listen(httpPort, () => {
     const mode = fs.existsSync(DIST) ? "serving built UI" : "dev (use Vite :5173)";
     console.log(`HTTP + SSE on http://localhost:${httpPort}  (${RUNTIME_MODE}, iface ${collector.interface}) — ${mode}`);
+    for (const u of shareUrls(httpPort)) console.log(`  on the network: ${u}`);
+    if (!AUTH_REQUIRED && RUNTIME_MODE === "live") {
+      console.warn("  ! TELEMETRY_TOKEN not set: anyone who opens the page can command robots");
+    }
     console.log(`  GET /api/state   GET /api/config   GET /stream   GET / (UI)`);
     console.log("Ctrl+C to stop");
   });

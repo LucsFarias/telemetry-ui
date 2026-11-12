@@ -3174,6 +3174,85 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* team password / share links (top bar) */
+.access-control {
+  position: relative;
+}
+.access-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+.access-pill.locked {
+  color: var(--yellow);
+  border-color: rgba(224, 169, 46, 0.55);
+}
+.access-pill.ok {
+  color: var(--brand-strong);
+  border-color: var(--brand-line);
+}
+.access-popover {
+  min-width: 260px;
+}
+.access-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.access-form input {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+}
+.access-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.access-btn.primary {
+  background: var(--brand-soft);
+  border-color: var(--brand-line);
+  color: var(--brand-strong);
+}
+.access-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.access-error {
+  color: var(--red);
+  font-size: 11px;
+}
+.access-share {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.access-url {
+  color: var(--brand-strong);
+  font-size: 12px;
+  word-break: break-all;
+}
 @keyframes rec-blink {
   0%,100% { opacity: 1; }
   50% { opacity: 0.35; }

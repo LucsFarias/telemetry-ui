@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
+import { apiFetch } from "./api.js";
 
 function fmtBytes(n) {
   if (!Number.isFinite(n) || n <= 0) return "0 B";
@@ -59,7 +60,7 @@ export default function Log() {
 
   const refresh = useCallback(async () => {
     try {
-      const r = await fetch("/api/log/list");
+      const r = await apiFetch("/api/log/list");
       setList(await r.json());
     } catch (e) {
       setError(`list failed: ${e.message}`);
@@ -73,7 +74,7 @@ export default function Log() {
   const start = async () => {
     setBusy(true); setError("");
     try {
-      await fetch("/api/log/start", {
+      await apiFetch("/api/log/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: name.trim() || gcDefaultName || undefined }),
@@ -85,7 +86,7 @@ export default function Log() {
   const stop = async () => {
     setBusy(true); setError("");
     try {
-      await fetch("/api/log/stop", { method: "POST" });
+      await apiFetch("/api/log/stop", { method: "POST" });
     } catch (e) {
       setError(`stop failed: ${e.message}`);
     } finally { setBusy(false); }
@@ -98,7 +99,7 @@ export default function Log() {
     setBusy(true);
     setError("");
     try {
-      const r = await fetch(`/api/log/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const r = await apiFetch(`/api/log/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!r.ok) {
         const body = await r.json().catch(() => ({}));
         throw new Error(body.error || `delete failed (${r.status})`);
@@ -124,7 +125,7 @@ export default function Log() {
     if (!nextName) { setError("name is required"); return; }
     setBusy(true); setError("");
     try {
-      const r = await fetch(`/api/log/rename/${encodeURIComponent(id)}`, {
+      const r = await apiFetch(`/api/log/rename/${encodeURIComponent(id)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: nextName }),
@@ -143,7 +144,7 @@ export default function Log() {
     if (!confirm("Trim this recording in-place to remove periods where Game Controller time is not progressing? A .backup copy will be created before trimming.")) return;
     setBusy(true); setError("");
     try {
-      const r = await fetch(`/api/log/trim-progress/${encodeURIComponent(id)}`, { method: "POST" });
+      const r = await apiFetch(`/api/log/trim-progress/${encodeURIComponent(id)}`, { method: "POST" });
       if (!r.ok) {
         const body = await r.json().catch(() => ({}));
         throw new Error(body.error || `trim failed (${r.status})`);
@@ -157,7 +158,7 @@ export default function Log() {
     if (!confirm("Restore this recording from its .backup copy? The current trimmed file will be replaced.")) return;
     setBusy(true); setError("");
     try {
-      const r = await fetch(`/api/log/restore-backup/${encodeURIComponent(id)}`, { method: "POST" });
+      const r = await apiFetch(`/api/log/restore-backup/${encodeURIComponent(id)}`, { method: "POST" });
       if (!r.ok) {
         const body = await r.json().catch(() => ({}));
         throw new Error(body.error || `restore failed (${r.status})`);
@@ -170,7 +171,7 @@ export default function Log() {
   const exportSsl = async (id) => {
     setBusy(true); setError("");
     try {
-      const r = await fetch(`/api/log/export-ssl/${encodeURIComponent(id)}`, { method: "POST" });
+      const r = await apiFetch(`/api/log/export-ssl/${encodeURIComponent(id)}`, { method: "POST" });
       if (!r.ok) {
         const body = await r.json().catch(() => ({}));
         throw new Error(body.error || `export failed (${r.status})`);
@@ -183,7 +184,7 @@ export default function Log() {
   const exportCsv = async (id) => {
     setBusy(true); setError("");
     try {
-      const r = await fetch(`/api/log/export-csv/${encodeURIComponent(id)}`, { method: "POST" });
+      const r = await apiFetch(`/api/log/export-csv/${encodeURIComponent(id)}`, { method: "POST" });
       if (!r.ok) {
         const body = await r.json().catch(() => ({}));
         throw new Error(body.error || `export failed (${r.status})`);
@@ -196,7 +197,7 @@ export default function Log() {
   const openFolder = async () => {
     setError("");
     try {
-      const r = await fetch("/api/log/open-folder", { method: "POST" });
+      const r = await apiFetch("/api/log/open-folder", { method: "POST" });
       if (!r.ok) {
         const body = await r.json().catch(() => ({}));
         throw new Error(body.error || `open failed (${r.status})`);
@@ -210,7 +211,7 @@ export default function Log() {
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/log/import-ssl", {
+      const r = await apiFetch("/api/log/import-ssl", {
         method: "POST",
         headers: {
           "Content-Type": "application/octet-stream",
@@ -235,7 +236,7 @@ export default function Log() {
     setError("");
     if (gameOn && !offlineMode) { setError("cannot replay while the game is on"); return; }
     try {
-      const r = await fetch("/api/replay/load", {
+      const r = await apiFetch("/api/replay/load", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, name, autoplay: true }),

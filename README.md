@@ -189,6 +189,45 @@ Replay-specific details:
 - Plotly charts use `Plotly.react` and only purge on unmount/no-data; do not purge every tick.
 - Control panel is memoized and receives explicit lock props instead of subscribing directly to the hot telemetry context.
 
+## Live on the team network
+
+One machine runs telemetry-ui live; everyone else just opens `http://<host-ip>:8080` in a browser (laptop or phone). The host prints the addresses at start, and the top bar shows them under **SHARE** / **LOCKED**.
+
+The host needs the field cable (SSL-Vision / Game Controller) and the robot Wi-Fi. After starting, set the interfaces in **Settings → Network**: the cable for Vision / Game Controller, the Wi-Fi for Telemetry / Control.
+
+### Team password
+
+Set `TELEMETRY_TOKEN` (in `telemetry-ui/.env`, see `.env.example`). With it, every request that changes state (anything but GET on `/api/*`: robot control, GAME ON, team color, replay, recordings, tests, settings, network rescan/ping) needs the `X-Telemetry-Token` header. Watching (`/stream`, `/api/state`, log list, downloads) stays open. In the UI, click **🔒 LOCKED** in the top bar and enter the password once per device; the control panel stays locked until then. `GET /api/auth` reports `{required, ok}`.
+
+Without `TELEMETRY_TOKEN` nothing is checked (local dev), and the server warns at start in live mode. CORS is off by default (the UI is same-origin, Vite proxies `/api` in dev); `TELEMETRY_CORS_ANY=1` re-enables `*` for external tools.
+
+### Linux host (Docker)
+
+```bash
+cp telemetry-ui/.env.example telemetry-ui/.env   # set TELEMETRY_TOKEN
+docker compose -f telemetry-ui/compose.live.yml up -d --build
+docker compose -f telemetry-ui/compose.live.yml logs -f   # shows the share URLs
+```
+
+`compose.live.yml` uses `network_mode: host`, which multicast needs. Recordings go to `telemetry-ui/logs/`, settings to the `telemetry-ui-live-settings` volume. It restarts with the machine.
+
+### Windows host
+
+Docker Desktop does not pass multicast to containers, so run Node directly:
+
+```powershell
+copy telemetry-ui\.env.example telemetry-ui\.env   # set TELEMETRY_TOKEN
+powershell -ExecutionPolicy Bypass -File telemetry-ui\scripts\start-live.ps1
+```
+
+The script installs dependencies if missing, rebuilds `web/dist` when `web/src` changed, offers a firewall rule for the port (Private/Domain networks, admin once) and runs `npm start`. Mark the team Wi-Fi as a **Private** network in Windows, or other devices cannot connect.
+
+### Notes for match day
+
+- Prefer viewers on the field cable or a separate network: each open tab gets the SSE stream at 10 Hz and should not compete with robot commands on the robot Wi-Fi.
+- Replay is global: loading one pauses live for every viewer (that is why it needs the password).
+- From outside the venue: install Tailscale on the host and open `http://<tailscale-ip>:8080`; no ports to open. It depends on the venue internet.
+
 ## Docker offline analyzer
 
 The included Compose service runs telemetry-ui as a log visualizer/analyzer without joining multicast groups, sending robot commands, or allowing live recordings. Log import, replay, trim/recover, CSV/SSL export, download, rename, and delete remain available.

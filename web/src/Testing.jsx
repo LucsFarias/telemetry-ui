@@ -12,6 +12,7 @@ import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 import { BUILTIN_PROFILES } from "./profiles.js";
 import { MetricsReport, fmt, verdictOf } from "./MetricsReport.jsx";
+import { apiFetch } from "./api.js";
 
 const STORAGE_KEY = "telemetry-ui.testing.v2";
 const POLL_MS = 200;
@@ -74,7 +75,7 @@ function loadState() {
 }
 
 async function getJson(url, init) {
-  const r = await fetch(url, init);
+  const r = await apiFetch(url, init);
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || `${url} failed (${r.status})`);
   return body;

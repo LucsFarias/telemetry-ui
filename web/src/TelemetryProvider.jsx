@@ -6,6 +6,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { apiFetch } from "./api.js";
 
 const TelemetryContext = createContext(null);
 
@@ -29,7 +30,7 @@ export function TelemetryProvider({ children }) {
 
   const reloadConfig = useCallback(
     () =>
-      fetch("/api/config")
+      apiFetch("/api/config")
         .then((r) => r.json())
         .then((next) => {
           setConfig(next);
@@ -117,7 +118,7 @@ export function TelemetryProvider({ children }) {
     // optimistic: flip the UI immediately, then reconcile via /api/config
     setGameOn(next);
     try {
-      await fetch("/api/config", {
+      await apiFetch("/api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ gameOn: !!next }),
@@ -131,7 +132,7 @@ export function TelemetryProvider({ children }) {
   const setTeamRemote = useCallback(async (team, teamMode = "manual") => {
     setConfig((prev) => ({ ...(prev ?? {}), team, teamMode }));
     try {
-      await fetch("/api/config", {
+      await apiFetch("/api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ team, teamMode }),

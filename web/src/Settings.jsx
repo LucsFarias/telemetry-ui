@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
+import { apiFetch } from "./api.js";
 
 const T_FIELDS = [
   ["batteryWarn", "Battery warn (V)"],
@@ -151,7 +152,7 @@ export default function Settings() {
   const save = async () => {
     setStatus("saving…");
     try {
-      const res = await fetch("/api/config", {
+      const res = await apiFetch("/api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

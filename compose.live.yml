@@ -1,0 +1,42 @@
+# Live telemetry-ui on the team network (Linux host only).
+#
+# Joins SSL-Vision / Game Controller / robot multicast and sends robot
+# commands, so it needs the host network: Docker's bridge network (and Docker
+# Desktop on Windows/macOS) does not pass multicast to the container.
+#
+#   cp telemetry-ui/.env.example telemetry-ui/.env   # set TELEMETRY_TOKEN
+#   docker compose -f telemetry-ui/compose.live.yml up -d --build
+#
+# Everyone else opens http://<host-ip>:8080 (the addresses are printed in
+# `docker compose -f telemetry-ui/compose.live.yml logs` and shown in the
+# top bar under SHARE / LOCKED).
+services:
+  telemetry-ui:
+    image: robocin/telemetry-ui:local
+    container_name: telemetry-ui-live
+    build:
+      context: ..
+      dockerfile: telemetry-ui/Dockerfile
+    restart: unless-stopped
+    init: true
+    network_mode: host
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TELEMETRY_MODE: live
+      TELEMETRY_HTTP_PORT: ${TELEMETRY_UI_PORT:-8080}
+      TELEMETRY_LOGS_DIR: /data/logs
+      TELEMETRY_SETTINGS_PATH: /data/settings/settings.json
+    volumes:
+      - ./logs:/data/logs
+      - telemetry-ui-live-settings:/data/settings
+    healthcheck:
+      test: ["CMD", "node", "-e", "const p=process.env.TELEMETRY_HTTP_PORT||8080; fetch('http://127.0.0.1:'+p+'/api/state').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+volumes:
+  telemetry-ui-live-settings:

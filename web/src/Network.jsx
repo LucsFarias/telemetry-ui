@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePageHeader } from "./PageHeaderContext.jsx";
+import { apiFetch } from "./api.js";
 
 const POLL_MS = 1000;
 const SSH_USER = "rc-ssl";
@@ -116,7 +117,7 @@ export default function Network() {
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/network/status");
+      const r = await apiFetch("/api/network/status");
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       setStatus(await r.json());
       setLoadError(null);
@@ -135,7 +136,7 @@ export default function Network() {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await fetch("/api/network/rescan", {
+      const r = await apiFetch("/api/network/rescan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "{}",
@@ -158,7 +159,7 @@ export default function Network() {
     setChecking(true);
     setMsg(null);
     try {
-      const r = await fetch("/api/network/ping", {
+      const r = await apiFetch("/api/network/ping", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ip }),

@@ -27,6 +27,7 @@
  */
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { apiFetch, useAuth } from "./api.js";
 
 const POST_HZ = 10;
 const POST_TIMEOUT_MS = 150;
@@ -67,7 +68,7 @@ async function postControl(payload) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), POST_TIMEOUT_MS);
   try {
-    const res = await fetch("/api/control", {
+    const res = await apiFetch("/api/control", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -85,7 +86,11 @@ async function postControl(payload) {
   }
 }
 
-export const ControlPanel = memo(function ControlPanel({ robotId, robotName, robotOnline, locked, lockLabel = "GAME ON" }) {
+export const ControlPanel = memo(function ControlPanel({ robotId, robotName, robotOnline, locked: lockedProp, lockLabel: lockLabelProp = "GAME ON" }) {
+  // Without the team password the backend refuses commands, so lock the panel too.
+  const { canAct } = useAuth();
+  const locked = lockedProp || !canAct;
+  const lockLabel = lockedProp ? lockLabelProp : "TEAM PASSWORD";
   const [speedX, setSpeedX] = useState(1.0);     // m/s (vx magnitude)
   const [speedY, setSpeedY] = useState(1.0);     // m/s (vy magnitude)
   const [rotSpeed, setRotSpeed] = useState(2.0); // rad/s (w magnitude)
@@ -334,7 +339,7 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
     <div className={`control-panel ${locked ? "locked" : ""}`}>
       {locked ? (
         <div className="control-lock-overlay" title="Robot control is disabled while controls are locked">
-          🔒 {lockLabel} — controls locked
+          🔒 {lockLabel} — {lockedProp ? "controls locked" : "unlock in the top bar to control"}
         </div>
       ) : null}
       <div className="control-head">
