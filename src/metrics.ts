@@ -371,25 +371,34 @@ export function referencePoses(segs: Segment[], times: number[]): Cmd[] {
   return poses;
 }
 
+/** Leva uma pose ao referencial do início: subtrai a origem e gira por −θ₀, para o caminho
+ * começar em (0, 0, 0) olhando para +x (docs/metrics.md, seção 6; equivale ao
+ * path[0] = 1ª pose da visão do Algoritmo 1 da dissertação). */
+function alignToStart(origin: Cmd): (p: Cmd) => Cmd {
+  const c = Math.cos(-origin[2]);
+  const s = Math.sin(-origin[2]);
+  return (p) => {
+    const dx = p[0] - origin[0];
+    const dy = p[1] - origin[1];
+    return [c * dx - s * dy, s * dx + c * dy, wrap(p[2] - origin[2])];
+  };
+}
+
+const odometryPose = (r: Row): Cmd => [get(r, "odometry_x"), get(r, "odometry_y"), get(r, "odometry_w")];
+
+/** Odometria no início do 1º passo: último pacote até t0 (ou o 1º do passo, se não houver). */
+const odometryOrigin = (rows: Row[], segs: Segment[]): Cmd =>
+  odometryPose(rows.filter((r) => r.pc_time <= segs[0].start).pop() ?? segs[0].rows[0]);
+
 export function pathMetrics(rows: Row[], segs: Segment[]) {
   if (!rows.some((r) => get(r, "odometry_active"))) return null;
   const t0 = segs[0].start;
-  const before = rows.filter((r) => r.pc_time <= t0);
-  const origin = before.length ? before[before.length - 1] : segs[0].rows[0];
-  const ox = get(origin, "odometry_x");
-  const oy = get(origin, "odometry_y");
-  const oth = get(origin, "odometry_w");
-  const c = Math.cos(-oth);
-  const s = Math.sin(-oth);
+  const toStart = alignToStart(odometryOrigin(rows, segs));
   const used = rows.filter((r) => r.pc_time >= t0 && r.pc_time <= segs[segs.length - 1].end);
   if (!used.length) return null;
   const times = used.map((r) => r.pc_time);
   const ref = referencePoses(segs, times);
-  const real: Cmd[] = used.map((r) => {
-    const dx = get(r, "odometry_x") - ox;
-    const dy = get(r, "odometry_y") - oy;
-    return [c * dx - s * dy, s * dx + c * dy, wrap(get(r, "odometry_w") - oth)];
-  });
+  const real = used.map((r) => toStart(odometryPose(r)));
   return poseStats(times, ref, real, t0, pathShape(segs, t0));
 }
 
@@ -522,13 +531,7 @@ export function visionMetrics(rows: Row[], segs: Segment[]) {
     originT = r.pc_time;
   }
   if (!origin) return null;
-  const c = Math.cos(-origin[2]);
-  const s = Math.sin(-origin[2]);
-  const toStart = (p: Cmd): Cmd => {
-    const dx = p[0] - origin[0];
-    const dy = p[1] - origin[1];
-    return [c * dx - s * dy, s * dx + c * dy, wrap(p[2] - origin[2])];
-  };
+  const toStart = alignToStart(origin);
   const seen = used.map((r) => ({ r, v: at(r.pc_time) })).filter((x): x is { r: Row; v: Cmd } => !!x.v);
   if (seen.length < 10) return null;
   const times = seen.map((x) => x.r.pc_time);
@@ -537,15 +540,9 @@ export function visionMetrics(rows: Row[], segs: Segment[]) {
   const shape = pathShape(segs, t0);
 
   // odometry aligned the same way, at the same times
-  const odomOrigin = rows.filter((r) => r.pc_time <= t0).pop() ?? segs[0].rows[0];
-  const oc = Math.cos(-get(odomOrigin, "odometry_w"));
-  const os = Math.sin(-get(odomOrigin, "odometry_w"));
+  const odomToStart = alignToStart(odometryOrigin(rows, segs));
   const odometryOn = rows.some((r) => get(r, "odometry_active"));
-  const odom: Cmd[] = seen.map(({ r }) => {
-    const dx = get(r, "odometry_x") - get(odomOrigin, "odometry_x");
-    const dy = get(r, "odometry_y") - get(odomOrigin, "odometry_y");
-    return [oc * dx - os * dy, os * dx + oc * dy, wrap(get(r, "odometry_w") - get(odomOrigin, "odometry_w"))];
-  });
+  const odom = seen.map(({ r }) => odomToStart(odometryPose(r)));
 
   const travelled = (p: Cmd[]) => {
     let d = 0;
