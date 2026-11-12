@@ -465,7 +465,8 @@ export function MetricsReport({ analysis }) {
                       <Gauge label="distance scale (odometry / real − 1)" name="odom_scale_pct" value={ov.distanceScalePct} digits={1} unit=" %" />
                       <Gauge label="rotation scale (odometry / real − 1)" name="odom_scale_pct" value={ov.rotationScalePct} digits={1} unit=" %" />
                       <Gauge label="heading at the end" name="heading_deg" value={ov.headingFinalDeg} digits={1} unit="°" />
-                      <p className="report-note">real distance {fmt(ov.travelledM)} m, real rotation {fmt(ov.rotatedDeg, 0)}° · final {fmt(ov.final, 3)} m</p>
+                      <Gauge label="max heading error (dissertation Table 10)" name="heading_deg" value={ov.headingMaxDeg} digits={1} unit="°" />
+                      <p className="report-note">real distance {fmt(ov.travelledM)} m, real rotation {fmt(ov.rotatedDeg, 0)}° · final {fmt(ov.final, 3)} m · max {fmt(ov.max, 3)} m (Table 10)</p>
                     </>
                   ) : <p className="report-note">odometry off on this robot</p>}
                   <Gauge label="σeVn with the real speed (paper)" value={fmt(v.sigmaEvn, 3, " m/s")} verdict="info"

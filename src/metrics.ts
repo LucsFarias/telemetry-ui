@@ -633,6 +633,8 @@ export function visionMetrics(rows: Row[], segs: Segment[]) {
         max: Math.max(...odomErr),
         final: odomErr[odomErr.length - 1],
         headingRmsDeg: Math.sqrt(mean(odomHead.map((h) => h * h)) as number),
+        // Tabela 10 da dissertação: erro máximo de distância (max) e de ângulo (este) odometria × visão
+        headingMaxDeg: Math.max(...odomHead.map(Math.abs)),
         headingFinalDeg: odomHead[odomHead.length - 1],
         // odometry distance / real distance - 1: scale error to calibrate
         distanceScalePct: shape.length >= MIN_SCALE_DISTANCE_M && tv.d > MIN_PATH_SIZE ? 100 * (to.d / tv.d - 1) : null,
