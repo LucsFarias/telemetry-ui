@@ -31,6 +31,16 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 const POST_HZ = 10;
 const POST_TIMEOUT_MS = 150;
 
+// Speed.kickStrength is the solenoid pulse in ms (firmware: 1000 * max(s, 1) µs).
+const KICK_STRENGTH_MIN_MS = 1;
+const KICK_STRENGTH_MAX_MS = 7;
+// Z / X raise front/chip for this long, then drop them. The firmware kicks
+// while the flag is up, the ball is on the IR and the capacitor is above the
+// minimum charge, with 500 ms between kicks, so a ~600 ms window gives one kick
+// (the capacitor cannot recharge in time for a second). Keep Charge on so the
+// capacitor is already full when the pulse arrives.
+const KICK_PULSE_MS = 600;
+
 // Keyed by KeyboardEvent.code (physical key), NOT e.key: with e.key, Shift or
 // Caps Lock changes the reported character between key-down and key-up, so the
 // release never matched and the robot kept moving. e.code is also
@@ -79,11 +89,12 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
   const [speedX, setSpeedX] = useState(1.0);     // m/s (vx magnitude)
   const [speedY, setSpeedY] = useState(1.0);     // m/s (vy magnitude)
   const [rotSpeed, setRotSpeed] = useState(2.0); // rad/s (w magnitude)
-  const [kickStrength, setKickStrength] = useState(0.5); // 0..1 (Speed.kickStrength)
+  const [kickStrength, setKickStrength] = useState(4); // ms (Speed.kickStrength)
   const [charge, setCharge] = useState(false);       // persistent toggle
   const [dribbler, setDribbler] = useState(false);   // persistent toggle
-  const [front, setFront] = useState(false);          // persistent kick flag
-  const [chip, setChip] = useState(false);            // persistent chip flag
+  const [front, setFront] = useState(false);          // true during a front kick pulse
+  const [chip, setChip] = useState(false);            // true during a chip kick pulse
+  const kickTimersRef = useRef({ front: null, chip: null });
   const [active, setActive] = useState(false);
   const [pressed, setPressed] = useState(new Set());
   const [link, setLink] = useState({ state: "ok", error: null }); // last POST outcome
@@ -159,6 +170,36 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
     sendNow({ [key]: next });
   }, [sendNow]);
 
+  // One kick: raise the flag for KICK_PULSE_MS, then drop it. Pressing again
+  // during a pulse restarts the window.
+  const fireKick = useCallback((key, setter, ref) => {
+    const timers = kickTimersRef.current;
+    clearTimeout(timers[key]);
+    ref.current = true;
+    setter(true);
+    activeRef.current = true;
+    setActive(true);
+    sendNow({ [key]: true });
+    timers[key] = setTimeout(() => {
+      timers[key] = null;
+      ref.current = false;
+      setter(false);
+      if (activeRef.current) sendNow({ [key]: false });
+    }, KICK_PULSE_MS);
+  }, [sendNow]);
+
+  const cancelKicks = useCallback(() => {
+    const timers = kickTimersRef.current;
+    for (const key of Object.keys(timers)) {
+      clearTimeout(timers[key]);
+      timers[key] = null;
+    }
+    frontRef.current = false;
+    chipRef.current = false;
+    setFront(false);
+    setChip(false);
+  }, []);
+
   // key handlers (global, so the user doesn't have to click the panel first).
   // Ignore keys while typing in an input.
   useEffect(() => {
@@ -182,18 +223,19 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
         setActive(next);
         if (!next) {
           setPressed(new Set());
+          cancelKicks();
           postControl({ id: robotId, vx: 0, vy: 0, w: 0, active: false });
         }
         return;
       }
 
       const k = e.key.toLowerCase();
-      // C = toggle charge, D = toggle dribbler, Z = front kick flag, X = chip flag
+      // C = toggle charge, F = toggle dribbler, Z = one front kick, X = one chip kick
       if (k === "c") { e.preventDefault(); if (e.repeat) return; toggleFlag("charge", setCharge, chargeRef); return; }
       // dribbler lives on F (D is now strafe-right in WASD)
       if (k === "f") { e.preventDefault(); if (e.repeat) return; toggleFlag("dribbler", setDribbler, dribblerRef); return; }
-      if (k === "z") { e.preventDefault(); if (e.repeat) return; toggleFlag("front", setFront, frontRef); return; }
-      if (k === "x") { e.preventDefault(); if (e.repeat) return; toggleFlag("chip", setChip, chipRef); return; }
+      if (k === "z") { e.preventDefault(); if (e.repeat) return; fireKick("front", setFront, frontRef); return; }
+      if (k === "x") { e.preventDefault(); if (e.repeat) return; fireKick("chip", setChip, chipRef); return; }
 
       const id = keyId(e);
       if (AXIS_KEYS[id]) {
@@ -239,7 +281,7 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
       window.removeEventListener("blur", releaseAll);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [locked, robotId, toggleFlag]);
+  }, [locked, robotId, toggleFlag, fireKick, cancelKicks]);
 
   // push immediately when the pressed set changes (feels instant), then keep
   // pushing at POST_HZ so a held key keeps the robot moving even if a single
@@ -261,17 +303,17 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
     setPressed(new Set());
     setCharge(false);
     setDribbler(false);
-    setFront(false);
-    setChip(false);
+    cancelKicks();
     postControl({ id: robotId, vx: 0, vy: 0, w: 0, charge: false, dribbler: false, front: false, chip: false, active: false });
-  }, [locked, robotId]);
+  }, [locked, robotId, cancelKicks]);
 
   // on unmount (route change), stop the robot for safety
   useEffect(() => {
     return () => {
+      cancelKicks();
       postControl({ id: robotId, vx: 0, vy: 0, w: 0, charge: false, dribbler: false, front: false, chip: false, active: false });
     };
-  }, [robotId]);
+  }, [robotId, cancelKicks]);
 
   const v = computeVelocity();
   const anyKey = pressed.size > 0;
@@ -347,13 +389,14 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
           <span>Kick str</span>
           <input
             type="range"
-            min={0}
-            max={1}
-            step={0.05}
+            min={KICK_STRENGTH_MIN_MS}
+            max={KICK_STRENGTH_MAX_MS}
+            step={0.5}
             value={kickStrength}
             onChange={(e) => setKickStrength(Number(e.target.value))}
+            title="Kicker solenoid pulse width (Speed.kickStrength)"
           />
-          <span className="control-unit">{Math.round(kickStrength * 100)}%</span>
+          <span className="control-unit">{kickStrength.toFixed(1)} ms</span>
         </label>
       </div>
 
@@ -392,22 +435,22 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
         <button
           type="button"
           className={`action-btn kick ${front ? "on" : ""}`}
-          onClick={() => toggleFlag("front", setFront, frontRef)}
-          title="Toggle front kick flag (Z)"
+          onClick={() => fireKick("front", setFront, frontRef)}
+          title="One front kick (Z) — needs the ball on the IR and a charged capacitor"
         >
           <span className="action-key">Z</span>
           <span className="action-label">→ Kick</span>
-          <span className={`action-state ${front ? "on" : "off"}`}>{front ? "ON" : "OFF"}</span>
+          <span className={`action-state ${front ? "on" : "off"}`}>{front ? "FIRE" : "READY"}</span>
         </button>
         <button
           type="button"
           className={`action-btn chip ${chip ? "on" : ""}`}
-          onClick={() => toggleFlag("chip", setChip, chipRef)}
-          title="Toggle chip flag (X)"
+          onClick={() => fireKick("chip", setChip, chipRef)}
+          title="One chip kick (X) — needs the ball on the IR and a charged capacitor"
         >
           <span className="action-key">X</span>
           <span className="action-label">↗ Chip</span>
-          <span className={`action-state ${chip ? "on" : "off"}`}>{chip ? "ON" : "OFF"}</span>
+          <span className={`action-state ${chip ? "on" : "off"}`}>{chip ? "FIRE" : "READY"}</span>
         </button>
       </div>
 
@@ -420,7 +463,7 @@ export const ControlPanel = memo(function ControlPanel({ robotId, robotName, rob
       <div className="control-hint">
         <b>WASD</b> / arrows to move/start · <b>Q E</b> rotate · <b>Space</b> to {active ? "stop sending" : "arm/stop"} ·
         <b> C</b> charge · <b>F</b> dribble ·
-        <b> Z</b> front flag · <b>X</b> chip flag · fail-safe stop after 500ms silence
+        <b> Z</b> front kick · <b>X</b> chip kick (ball on IR + charge on) · fail-safe stop after 500ms silence
       </div>
     </div>
   );

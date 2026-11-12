@@ -60,6 +60,7 @@ function pingOnce(ip: string): Promise<{ reachable: boolean; timeMs: number | nu
   });
 }
 import { TestRunner } from "./testRunner";
+import { KICK_STRENGTH_MAX_MS } from "./sender";
 import { analyzeLog, deleteSidecar, metricsCsv } from "./testLog";
 import { listTestRuns, readBaseline, saveBaseline, type Baseline } from "./baseline";
 
@@ -280,7 +281,7 @@ async function main(): Promise<void> {
               w: n(body.w, -50, 50),
               charge: b(body.charge),
               dribbler: b(body.dribbler),
-              kickStrength: n(body.kickStrength, 0, 1),
+              kickStrength: n(body.kickStrength, 0, KICK_STRENGTH_MAX_MS),
               dribblerSpeed: n(body.dribblerSpeed, 0, 1),
               front: b(body.front),
               chip: b(body.chip),

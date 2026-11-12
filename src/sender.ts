@@ -16,6 +16,14 @@ import { loadWrapperMessageType } from "./proto";
 import { listNetworkInterfaces, resolveLocalIp, resolveLocalIpSync } from "./receiver";
 import { getSettings, type Endpoint } from "./settings";
 
+/**
+ * Speed.kickStrength is the kicker solenoid pulse width in milliseconds:
+ * ssl-embedded Kicker::front/chip fire for 1000 * max(kickStrength, 1) µs,
+ * so anything below 1 is a 1 ms (weakest) kick. 7 ms is the firmware max
+ * (TestKickConstants::InitialKickStrength).
+ */
+export const KICK_STRENGTH_MAX_MS = 7;
+
 export interface Command {
   id: number;
   vx: number; // m/s (field frame, per test.py convention)
@@ -25,9 +33,13 @@ export interface Command {
   // persistent auxiliary flags — repeated every tick so the robot stays in state
   charge: boolean;        // charge the kicker capacitor
   dribbler: boolean;      // spin dribbler
-  kickStrength: number;   // 0..1 (UI slider) — sent as Speed.kickStrength
-  dribblerSpeed: number;  // 0..1
+  kickStrength: number;   // kicker pulse in ms (1..KICK_STRENGTH_MAX_MS) — Speed.kickStrength
+  dribblerSpeed: number;  // 0..1 (currently ignored by the firmware: fixed PWM)
 
+  // Kick flags. The firmware has no edge detection: while one stays true it
+  // kicks again every time the ball is on the IR, the capacitor is above the
+  // minimum charge and 500 ms passed since the last kick. The UI sends them as
+  // short pulses to get a single kick.
   front: boolean;
   chip: boolean;
 
@@ -132,8 +144,8 @@ export class CommandSender {
   /**
    * Called by POST /api/control. Merges the patch on top of any existing
    * command for that robot (so the browser can toggle just `charge` without
-   * also having to resend vx/vy/w). Setting `front:true` or `chip:true` fires
-   * a one-shot kick on the next tick.
+   * also having to resend vx/vy/w). `front`/`chip` stay as set until a later
+   * patch changes them (see the Command kick flag note).
    */
   set(patch: CommandPatch): void {
     const prev = this.commands.get(patch.id);
