@@ -43,6 +43,7 @@ export interface TestSidecar {
   factor: number;
   feedbackPeriodMs: number;
   repetition?: number;
+  firmware?: string; // firmware/branch tag typed on the Testing page (for branch comparisons)
   steps: TestStepRecord[]; // the profile steps plus the final zero tail step
   createdAt: number;
 }

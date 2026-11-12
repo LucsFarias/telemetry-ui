@@ -36,6 +36,7 @@ export interface TestRunRequest {
   factor?: number;
   feedbackPeriodMs?: number;
   repetition?: number;
+  firmware?: string;
 }
 
 export type TestState = "idle" | "running" | "done" | "stopped" | "error";
@@ -177,7 +178,8 @@ export class TestRunner {
       if (logId) {
         writeSidecar(logId, {
           robotId, team: getSettings().team, profile: req.profile ?? "custom", factor: finite(req.factor, 1), feedbackPeriodMs: fbMs,
-          repetition: req.repetition, steps: records, createdAt: Date.now(),
+          repetition: req.repetition, firmware: typeof req.firmware === "string" && req.firmware.trim() ? req.firmware.trim().slice(0, 64) : undefined,
+          steps: records, createdAt: Date.now(),
         });
       }
     }

@@ -55,7 +55,7 @@ function scaledSteps(steps, loops, factor) {
 }
 
 function loadState() {
-  const fallback = { robotId: "", profile: "square", steps: profileToSteps(BUILTIN_PROFILES.square), loops: 1, factor: 1, reps: 1, fast: true };
+  const fallback = { robotId: "", profile: "square", steps: profileToSteps(BUILTIN_PROFILES.square), loops: 1, factor: 1, reps: 1, fast: true, firmware: "" };
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return fallback;
@@ -67,6 +67,7 @@ function loadState() {
       factor: saved.factor ?? 1,
       reps: saved.reps ?? 1,
       fast: saved.fast ?? true,
+      firmware: typeof saved.firmware === "string" ? saved.firmware : "",
     };
   } catch {
     return fallback;
@@ -153,6 +154,7 @@ export default function Testing() {
   const [factor, setFactor] = useState(init.factor);
   const [reps, setReps] = useState(init.reps);
   const [fast, setFast] = useState(init.fast);
+  const [firmware, setFirmware] = useState(init.firmware);
   const [status, setStatus] = useState(null);
   const [running, setRunning] = useState(false);
   const [waiting, setWaiting] = useState(null); // { done, total } between repetitions
@@ -195,9 +197,9 @@ export default function Testing() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ robotId, profile, steps, loops, factor, reps, fast }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ robotId, profile, steps, loops, factor, reps, fast, firmware }));
     } catch { /* storage unavailable: settings just are not remembered */ }
-  }, [robotId, profile, steps, loops, factor, reps, fast]);
+  }, [robotId, profile, steps, loops, factor, reps, fast, firmware]);
 
   // report: ?log=<id> (from the Log page) or the selected session run
   const loadAnalysis = useCallback(async (id) => {
@@ -260,10 +262,11 @@ export default function Testing() {
 
   /** One run on the backend; resolves with the final status. */
   const runOnce = async (rep, total) => {
-    const name = `${profile}_x${f}_r${rid}${total > 1 ? `_rep${rep}` : ""}`;
+    const fwTag = firmware.trim().replace(/[^\w.-]+/g, "-").slice(0, 32);
+    const name = `${profile}_x${f}_r${rid}${fwTag ? `_${fwTag}` : ""}${total > 1 ? `_rep${rep}` : ""}`;
     let st = await postJson("/api/test/run", {
       robotId: rid, steps: sent, name, profile, factor: f, repetition: total > 1 ? rep : undefined,
-      feedbackPeriodMs: fast ? 10 : 0,
+      feedbackPeriodMs: fast ? 10 : 0, firmware: firmware.trim() || undefined,
     });
     setStatus(st);
     while (st.state === "running") {
@@ -414,6 +417,10 @@ export default function Testing() {
             Repetitions
             <input type="number" min={1} max={20} value={reps} onChange={(e) => setReps(e.target.value)} disabled={running} />
           </label>
+          <label title="Firmware/branch flashed on the robot (goes into the recording name and its metadata)">
+            Firmware
+            <input type="text" size={12} placeholder="ex.: feedforward" value={firmware} onChange={(e) => setFirmware(e.target.value)} disabled={running} />
+          </label>
           <label className="testing-check" title="Ask the robot for 100 Hz feedback (feedbackPeriodMs = 10)">
             <input type="checkbox" checked={fast} onChange={(e) => setFast(e.target.checked)} disabled={running} />
             100 Hz feedback
@@ -514,7 +521,7 @@ export default function Testing() {
                         if (e.target.checked) next.add(r.id); else next.delete(r.id);
                         return next;
                       })} />
-                    {new Date(r.createdAt).toLocaleString()} · {r.profile} ×{r.factor}{r.repetition ? ` · rep ${r.repetition}` : ""}{r.feedbackPeriodMs ? ` · ${r.feedbackPeriodMs} ms` : ""}
+                    {new Date(r.createdAt).toLocaleString()} · {r.profile} ×{r.factor}{r.repetition ? ` · rep ${r.repetition}` : ""}{r.feedbackPeriodMs ? ` · ${r.feedbackPeriodMs} ms` : ""}{r.firmware ? ` · ${r.firmware}` : ""}
                   </label>
                 ))}
               </div>

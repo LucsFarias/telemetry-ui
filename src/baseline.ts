@@ -64,6 +64,7 @@ export interface TestRunInfo {
   factor: number;
   repetition: number | null;
   feedbackPeriodMs: number;
+  firmware: string | null;
   createdAt: number;
 }
 
@@ -79,7 +80,7 @@ export function listTestRuns(): TestRunInfo[] {
       const s = JSON.parse(fs.readFileSync(path.join(TESTS_DIR, file), "utf8")) as TestSidecar;
       runs.push({
         id, robotId: s.robotId, profile: s.profile, factor: s.factor, repetition: s.repetition ?? null,
-        feedbackPeriodMs: s.feedbackPeriodMs, createdAt: s.createdAt,
+        feedbackPeriodMs: s.feedbackPeriodMs, firmware: s.firmware ?? null, createdAt: s.createdAt,
       });
     } catch { /* skip unreadable sidecar */ }
   }
