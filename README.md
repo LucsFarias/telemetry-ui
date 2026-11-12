@@ -48,7 +48,7 @@ The React app is in `web/src` and uses client-side routing:
 | `/` and `/game` | Match view: field, robot list, GC details comparison, latest GC events. |
 | `/robot/:id` | Per-robot detail: stat tiles (incl. odometry pose, IMU, feedback period), body speed target × measured, odometry path vs integrated target (Reset before a test), motor charts, warnings, field highlight, manual control panel. |
 | `/analysis` | Multi-robot motor telemetry charts. |
-| `/testing` | Movement tests with commanded × real metrics (telemetry-ui version of ssl-embedded `testMenu.py`). Built-in profiles (rest, forward_back, spin, square) or Import/Export in the `python/profiles/*.json` format; `Speed ×` scales speeds and divides durations (same path size); repetitions pause for the robot to be put back; optional 100 Hz feedback. The backend runs each test into its own log and the page shows the report and a mean ± sd session table; past runs can be loaded, saved as the robot's baseline and compared against it (Δ colored). Vision of the robot (team color from settings) is used when recorded. `/testing?log=<id>` (Log page → Metrics) reports any recording. |
+| `/testing` | Movement tests with commanded × real metrics. Built-in profiles (rest, forward_back, spin, square) or Import/Export of profiles as JSON; `Speed ×` scales speeds and divides durations (same path size); repetitions pause for the robot to be put back; optional 100 Hz feedback. The backend runs each test into its own log and the page shows the report and a mean ± sd session table; past runs can be loaded, saved as the robot's baseline and compared against it (Δ colored). Vision of the robot (team color from settings) is used when recorded. `/testing?log=<id>` (Log page → Metrics) reports any recording. |
 | `/log` | Recording list, replay, trim/recover/export/download/delete. |
 | `/settings` | Thresholds, scales, network endpoints, team mode, robot names. |
 
@@ -79,8 +79,8 @@ Shared shell components:
 | `replayBroadcast.ts` | Optional replay re-broadcast to multicast endpoints. |
 | `settings.ts` | Mutable `settings.json` persistence and live network rebind detection. |
 | `testRunner.ts` | Backend movement test runner: 1 s zero warm-up, steps, 1 s recorded zero tail, 300 ms of zeros on stop, own recording + sidecar. Locked by GAME ON / replay. |
-| `testLog.ts` | `.rlog` → metrics rows for one robot (drive.py CSV columns); test sidecars in `logs/tests/<id>.json` with exact step start times. |
-| `metrics.ts` | Commanded × real metrics, port of ssl-embedded `python/src/metrics.py` (levels 0–3 + IMU, same limits) plus level 3 with SSL-Vision: command × vision, odometry × vision (distance/rotation scale), real speed × wheels (slip) and yaw, with the vision delay estimated from the motion profile. `GET /api/log/metrics-csv/:id` exports the rows so `python -m python.scripts.analyze` can cross-check. |
+| `testLog.ts` | `.rlog` → metrics rows for one robot (one feedback packet per row, with the command in effect); test sidecars in `logs/tests/<id>.json` with exact step start times. |
+| `metrics.ts` | Commanded × real metrics, definitions in ssl-embedded `docs/metrics.md` (levels 0–3 + IMU) plus level 3 with SSL-Vision: command × vision, odometry × vision (distance/rotation scale), real speed × wheels (slip) and yaw, with the vision delay estimated from the motion profile. `GET /api/log/metrics-csv/:id` exports the rows as CSV for offline analysis. |
 | `baseline.ts` | Per-robot baselines (`logs/baselines/robot-<id>.json`, mean ± sd per profile × speed, saved from the Testing page) and the list of recorded test runs (`GET /api/test/runs`). |
 | `serialize.ts` | Internal state → browser JSON shape. |
 

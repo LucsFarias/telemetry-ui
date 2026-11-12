@@ -1,8 +1,9 @@
 /**
  * testLog.ts
- * Turns one robot's feedback (type 4) and outbound commands (type 5) in a .rlog into
- * metrics rows (the ssl-embedded drive.py CSV columns), plus the per-run test sidecar
- * written by testRunner.ts: logs/tests/<log id>.json with the exact step start times.
+ * Transforma o feedback (tipo 4) e os comandos enviados (tipo 5) de um robô em um .rlog
+ * nas linhas das métricas (um pacote de feedback por linha, com o comando da hora), e
+ * lê/grava o sidecar de cada teste (testRunner.ts): logs/tests/<id do log>.json com o
+ * início exato de cada passo.
  *
  * Without a sidecar (manual or external recordings) the steps come from the recorded
  * command changes; leading zero commands count as warm-up.
@@ -279,7 +280,7 @@ export function analyzeLog(id: string, robotId?: number, team?: TeamColor) {
   return { id, robotId: rid, team: color, robots, sidecar, visionSource: vision, ...analyze(rows) };
 }
 
-/** Same columns as ssl-embedded drive.py, so python -m python.scripts.analyze can check it. */
+/** As linhas das métricas em CSV (campos do Feedback + comando + passo + visão), para análise offline. */
 export function metricsCsv(id: string, robotId?: number, team?: TeamColor): string {
   const { rows } = rowsFromLog(id, robotId, team);
   if (!rows.length) return "";

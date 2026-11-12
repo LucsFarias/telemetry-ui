@@ -1,13 +1,13 @@
 /**
  * metrics.ts
- * Commanded × real metrics for one robot in one recording. Port of ssl-embedded
- * python/src/metrics.py (definitions in ssl-embedded docs/metrics.md): level 0 data
- * quality, level 1 wheels, level 2 body speed (Al Mamun 2018, Table 4), IMU (gyro at
- * rest and gyro × wheels), level 3 command × odometry path.
+ * Métricas comandado × real de um robô em uma gravação. As definições estão em
+ * ssl-embedded docs/metrics.md: nível 0 qualidade dos dados, nível 1 rodas, nível 2
+ * velocidade do corpo (Al Mamun 2018, Tabela 4), IMU (giro parado e giro × rodas),
+ * nível 3 caminho comando × odometria e, com visão, comando × visão e odometria × visão.
  *
- * Input rows use the drive.py CSV columns (pc_time in s, Feedback field names, cmd_vx/
- * cmd_vy/cmd_w, step_index/step_start), so the same rows can be exported to CSV and
- * checked against the Python implementation (exportMetricsCsv).
+ * Cada linha é um pacote de feedback (pc_time em s, nomes dos campos do Feedback,
+ * cmd_vx/cmd_vy/cmd_w, step_index/step_start). As mesmas linhas podem ser exportadas em
+ * CSV (GET /api/log/metrics-csv/:id) para análise offline.
  */
 
 export type Row = Record<string, number>;

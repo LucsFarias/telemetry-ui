@@ -3,7 +3,7 @@
  * Runs one movement test in the backend (not the browser, whose timers are throttled
  * in background tabs): warm-up zeros, the profile steps, a recorded zero tail. Each run
  * gets its own recording plus a sidecar with the exact step start times (testLog.ts),
- * so metrics.ts can analyze it right after. Same timing as ssl-embedded testMenu.py.
+ * so metrics.ts can analyze it right after.
  *
  * Safety: refuses to start, and aborts, while GAME ON or replay is active; the robot's
  * command is cleared at the end, on stop and on error (the firmware also brakes on its

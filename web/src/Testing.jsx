@@ -1,7 +1,6 @@
 /**
  * Testing.jsx
- * Movement tests with commanded × real metrics (the telemetry-ui version of ssl-embedded
- * testMenu.py). The backend runs each test (src/testRunner.ts: warm-up zeros, steps, zero
+ * Movement tests with commanded × real metrics. The backend runs each test (src/testRunner.ts: warm-up zeros, steps, zero
  * tail, own recording), so timing does not depend on this tab; the page picks the profile,
  * speed factor and repetitions, follows the run and shows the report (MetricsReport.jsx).
  * Results of the session are summarized as mean ± sd per profile and speed.

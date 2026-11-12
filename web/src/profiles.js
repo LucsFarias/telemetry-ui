@@ -1,7 +1,7 @@
 /**
  * profiles.js
- * Built-in movement profiles, copied from ssl-embedded python/profiles/*.json so the
- * Testing page and testMenu.py run the same tests. Format: duration in seconds.
+ * Perfis de movimento prontos da página Testing (mesmo formato do Import/Export).
+ * Formato: duração em segundos.
  */
 
 export const BUILTIN_PROFILES = {

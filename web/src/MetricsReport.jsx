@@ -284,7 +284,7 @@ export function MetricsReport({ analysis }) {
         <span className="report-robot">robot #{analysis.robotId}{analysis.team ? ` · ${analysis.team}` : ""}</span>
         {sc ? <span>{sc.profile} ×{sc.factor}{sc.repetition ? ` · rep ${sc.repetition}` : ""}{sc.feedbackPeriodMs ? ` · fb ${sc.feedbackPeriodMs} ms` : ""}</span> : <span>steps from recorded commands</span>}
         <span className="muted">{analysis.id}</span>
-        <a className="btn small subtle" href={`/api/log/metrics-csv/${encodeURIComponent(analysis.id)}?robot=${analysis.robotId}`}>CSV for analyze.py</a>
+        <a className="btn small subtle" href={`/api/log/metrics-csv/${encodeURIComponent(analysis.id)}?robot=${analysis.robotId}`}>Metrics CSV</a>
       </div>
 
       {!hasSteps ? <div className="report-note">No commanded steps for this robot in the recording.</div> : null}
