@@ -36,6 +36,8 @@ export function ReplayBar() {
   const { replay } = useTelemetry();
   const [scrubMs, setScrubMs] = useState(null); // if the user is dragging
   const sendingRef = useRef(false);
+  const pendingRef = useRef(null); // latest position asked while a seek was in flight
+  const releaseTimerRef = useRef(null);
 
   const total = replay?.totalMs ?? 0;
   const currentMs = scrubMs != null ? scrubMs : (replay?.currentMs ?? 0);
@@ -43,18 +45,39 @@ export function ReplayBar() {
   const playing = !!replay?.playing;
   const goals = replay?.goals ?? [];
 
-  const onSeek = useCallback((ms) => {
-    setScrubMs(ms);
-    if (sendingRef.current) return;
+  // One seek in flight at a time, but the LAST requested position is always
+  // sent: releasing the slider during a seek used to drop the final value and
+  // leave the bar stuck on it.
+  const sendSeek = useCallback((ms) => {
     sendingRef.current = true;
     post("/api/replay/seek", { ms }).finally(() => {
+      const next = pendingRef.current;
+      pendingRef.current = null;
+      if (next != null && next !== ms) {
+        sendSeek(next);
+        return;
+      }
       sendingRef.current = false;
+      // fall back to the backend position even if it never lands within 200 ms
+      clearTimeout(releaseTimerRef.current);
+      releaseTimerRef.current = setTimeout(() => setScrubMs(null), 1500);
     });
   }, []);
 
+  const onSeek = useCallback((ms) => {
+    setScrubMs(ms);
+    if (sendingRef.current) {
+      pendingRef.current = ms;
+      return;
+    }
+    sendSeek(ms);
+  }, [sendSeek]);
+
+  useEffect(() => () => clearTimeout(releaseTimerRef.current), []);
+
   // clear the scrub value once the backend catches up
   useEffect(() => {
-    if (scrubMs == null) return;
+    if (scrubMs == null || sendingRef.current) return;
     if (replay && Math.abs((replay.currentMs ?? 0) - scrubMs) < 200) {
       setScrubMs(null);
     }
@@ -106,7 +129,10 @@ export function ReplayBar() {
         title="+5 s"
       >⏩</button>
 
-      <span className="replay-time">{fmt(currentMs)}</span>
+      <span
+        className="replay-time"
+        title={replay.startedAtMs ? `recorded at ${new Date(replay.startedAtMs + currentMs).toLocaleString()}` : undefined}
+      >{fmt(currentMs)}</span>
       <div className="replay-timeline">
         <input
           className="replay-scrub"

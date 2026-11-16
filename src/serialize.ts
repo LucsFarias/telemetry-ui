@@ -9,7 +9,8 @@ import { getSettings, updateSettings, type TeamColor } from "./settings";
 import { listNetworkInterfaces } from "./receiver";
 import type { Summary } from "./collector";
 import type { Alert } from "./types";
-import type { RobotView } from "./registry";
+import type { RobotSample, RobotView } from "./registry";
+import type { CommandView } from "./commandLog";
 import type { FieldSnapshot } from "./field";
 import type { GcSnapshot } from "./gc";
 import type { RecorderStatus } from "./recorder";
@@ -39,8 +40,19 @@ export interface RobotJson {
   imu: { w: number; angle: number; active: boolean };
   encoderTicks: [number, number, number, number];
   feedbackPeriodMs: number;
+  /** PC command in effect (local, other PC or replayed); null when none in the last 500 ms. */
+  command: CommandJson | null;
   alerts: Alert[];
 }
+
+export type CommandJson = CommandView;
+
+/** One feedback packet for chart history: robot fields + the command in effect. */
+export type SampleJson = Omit<RobotJson, "online" | "ageMs" | "ip" | "alerts"> & {
+  seq: number;
+  /** epoch ms live, ms into the recording in replay */
+  t: number;
+};
 
 export interface StateJson {
   ts: number;
@@ -61,6 +73,11 @@ export interface StateJson {
     bytes: number;
   };
   replay: ReplayStatus | null;
+  /**
+   * Every feedback packet since this client's previous frame (SSE only). The
+   * robots[] above is just the latest state; charts build history from this.
+   */
+  samples?: SampleJson[];
 }
 
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -89,14 +106,15 @@ const mg = (g: { m1: number; m2: number; m3: number; m4: number }): [number, num
   r3(g.m4),
 ];
 
-export function serializeRobot(v: RobotView): RobotJson {
-  const s = v.snapshot;
+function serializeCommand(c: CommandView | null | undefined): CommandJson | null {
+  if (!c) return null;
+  return { ...c, vx: r3(c.vx), vy: r3(c.vy), w: r3(c.w), kickStrength: r3(c.kickStrength), dribblerSpeed: r3(c.dribblerSpeed) };
+}
+
+function snapshotFields(s: RobotView["snapshot"]) {
   return {
     id: s.robotId,
     feedbackCount: s.feedbackCount,
-    online: v.online,
-    ageMs: Math.round(v.ageMs),
-    ip: v.source ?? null,
     battery: r3(s.battery),
     kickLoad: r3(s.kickLoad),
     irBall: s.irBall,
@@ -113,8 +131,27 @@ export function serializeRobot(v: RobotView): RobotJson {
     odometry: { x: r3(s.odometry.x), y: r3(s.odometry.y), w: r3(s.odometry.w), active: s.odometry.active },
     imu: { w: r3(s.imu.w), angle: r3(s.imu.angle), active: s.imu.active },
     // integer counts, no rounding
-    encoderTicks: [s.encoderTicks.m1, s.encoderTicks.m2, s.encoderTicks.m3, s.encoderTicks.m4],
+    encoderTicks: [s.encoderTicks.m1, s.encoderTicks.m2, s.encoderTicks.m3, s.encoderTicks.m4] as [number, number, number, number],
     feedbackPeriodMs: s.feedbackPeriodMs,
+  };
+}
+
+export function serializeSample(sample: RobotSample): SampleJson {
+  return {
+    seq: sample.seq,
+    t: sample.t,
+    ...snapshotFields(sample.snapshot),
+    command: serializeCommand(sample.command),
+  };
+}
+
+export function serializeRobot(v: RobotView): RobotJson {
+  return {
+    ...snapshotFields(v.snapshot),
+    online: v.online,
+    ageMs: Math.round(v.ageMs),
+    ip: v.source ?? null,
+    command: serializeCommand(v.command),
     alerts: v.alerts,
   };
 }
@@ -126,6 +163,7 @@ export function serializeState(
   gc: GcSnapshot,
   rec: RecorderStatus,
   replay: ReplayStatus | null,
+  samples?: RobotSample[],
 ): StateJson {
   const settings = getSettings();
   const detectedTeam = detectRobocinTeam(gc);
@@ -152,6 +190,7 @@ export function serializeState(
       bytes: rec.bytes,
     },
     replay,
+    ...(samples ? { samples: samples.map(serializeSample) } : {}),
   };
 }
 

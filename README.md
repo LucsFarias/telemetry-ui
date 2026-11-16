@@ -18,7 +18,7 @@ SSL Game Controller
        receiver.ts → gcProto.ts → gc.ts
 
 Browser UI
-  └─ GET /stream SSE @ PUSH_HZ (10 Hz)
+  └─ GET /stream SSE @ PUSH_HZ (10 Hz): latest state + every feedback sample since the last frame
        server.ts → serialize.ts → TelemetryProvider.jsx
 
 Manual/testing commands
@@ -70,7 +70,8 @@ Shared shell components:
 | `proto.ts`, `visionProto.ts`, `gcProto.ts` | Vendored protobuf loading with `keepCase` where needed. |
 | `parser.ts` | Robot feedback protobuf → `RobotSnapshot`. Normalizes capacitor `0..1` to percent. |
 | `alerts.ts` | Robot alert evaluation from thresholds. |
-| `registry.ts` | Robot freshness and robot state. |
+| `registry.ts` | Robot freshness and robot state, plus the per-robot sample ring that feeds full-rate chart history over SSE. |
+| `commandLog.ts` | Display-only last command per robot (this UI, other PCs, replayed type-5 records); never sends anything. |
 | `field.ts` | SSL-Vision geometry/ball/robot registry with freshness expiry. Replay passes replay-time here. |
 | `gc.ts` | Game Controller state, team cards/timers/fouls, action timer, and game events. |
 | `sender.ts` | Outbound command sender at `CONTROL_SEND_HZ = 100`, with stale command fail-safe. |
@@ -175,10 +176,12 @@ Replay-specific details:
 
 - Goal markers are computed when a replay is loaded from explicit `GOAL` Game Controller events, with score-increment fallback when a trimmed/imported log has score changes but no matching goal event.
 - `ReplayEngine.open()` indexes records once, then lazily decodes packets during play/seek.
-- `seek(ms)` resets registries and replays packets up to the cursor so score/field/robot state is coherent.
+- `seek(ms)` resets registries and rebuilds the state at the cursor from a bounded window instead of the whole file: robot feedback/commands from the last 10 s plus each robot's last feedback before that, vision from the freshness window plus the last geometry packet, and the last Referee packet (each one carries the full GC state). The per-log index of referee/geometry/per-robot feedback records is built on the first seek by wire-level field scans (no decode). The result matches a full rebuild; seek cost no longer grows with log length.
 - Field freshness uses replay time, not wall time, so one-frame false SSL-Vision detections expire correctly while paused or replaying at speed.
-- Robot/GC views are allowed to hold while replay is paused/end-held; live mode uses normal freshness.
-- Command records (`type = 5`) are recorded and counted for debugging commands observed on the robot network, but replay does not re-send them to robots or inject them into UI registries.
+- Robot, GC and command registries take an injected clock: replay passes the recording time (ms into the log) for ingest and view, so ages and online/offline follow the recording (paused replay holds naturally; after a seek a robot that went silent earlier shows offline; 0.25× / 8× ages are correct). Live uses `performance.now()`.
+- `ReplayStatus.epoch` is bumped on open/seek/stop. Clients restart their chart history when it changes so two moments of the recording never mix. `ReplayStatus.startedAtMs` is the wall-clock start of the recording (ReplayBar time tooltip).
+- Paused `currentMs` is the position set by pause/seek (not the next packet's timestamp), so seeking into a gap reports the requested position.
+- Command records (`type = 5`) are never re-sent to robots and never touch `sender.ts`. They feed the display-only `commandLog.ts` (last command per robot, stale after 500 ms), exactly like live commands from this UI (sender tap) and from other computers (control receiver). The UI shows it as `robot.command` (Robot detail Command tile, Body speed command line) and each history sample carries the command in effect when that feedback arrived.
 - `collector.loadReplay()` clears active commands before replay starts so old live/test commands cannot leak into replay.
 - `replayBroadcast.ts` is the multicast re-broadcast side of replay; check it whenever changing playback, paused keepalive, or replay endpoints.
 
@@ -186,6 +189,7 @@ Replay-specific details:
 
 - `TelemetryProvider` owns one SSE connection for the whole app.
 - Live histories are refs (`historyRef`) so charts can read rolling data without duplicating SSE streams.
+- History is full-rate: `registry.ts` keeps a per-robot ring of samples with a global sequence number and each SSE client receives every sample newer than its last frame (`state.samples`, at most 100 per robot per frame, evenly thinned beyond that). `TelemetryProvider` keeps the last 30 s per robot; charts pick time windows (`recentHistory`) instead of sample counts, and `PlotlyChart` thins each series to ~600 points with min/max buckets so spikes survive. `/stream?samples=0` opts out (latest state only, ~10 Hz history fallback). Cost: ~1 KB per feedback packet per viewer (≈100 KB/s per robot at 100 Hz).
 - Plotly charts use `Plotly.react` and only purge on unmount/no-data; do not purge every tick.
 - Control panel is memoized and receives explicit lock props instead of subscribing directly to the hot telemetry context.
 

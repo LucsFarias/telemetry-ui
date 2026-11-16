@@ -14,7 +14,8 @@ import { loadRefereeType } from "./gcProto";
 import { parseFeedback } from "./parser";
 import { evaluateAlerts } from "./alerts";
 import { MulticastReceiver, type ReceiverStatus } from "./receiver";
-import { RobotRegistry, type RobotView } from "./registry";
+import { RobotRegistry, type RobotSample, type RobotView } from "./registry";
+import { CommandLog } from "./commandLog";
 import { FieldRegistry, type FieldSnapshot } from "./field";
 import { GcRegistry, type GcSnapshot } from "./gc";
 import { CommandSender } from "./sender";
@@ -114,6 +115,8 @@ export class Collector {
   private readonly registry = new RobotRegistry();
   private readonly field = new FieldRegistry();
   private readonly gc = new GcRegistry();
+  // display-only "last command per robot" (local sender, other PCs, replay)
+  private readonly commandLog = new CommandLog();
   private readonly Feedback = loadFeedbackType();
   private readonly WrapperMessage = loadWrapperMessageType();
   private readonly VisionWrapper = loadVisionWrapperType();
@@ -168,7 +171,10 @@ export class Collector {
 
     // outbound control (fail-safe: stops if the browser stops setting commands)
     await this.commander.start();
-    this.commander.setPacketTap((payload) => this.recorder.append(REC_TYPE.command, payload));
+    this.commander.setPacketTap((payload) => {
+      this.recorder.append(REC_TYPE.command, payload);
+      this.observeCommand(payload, "local");
+    });
     this.controlReceiver = await this.openControl(net.control);
     await this.replayBroadcaster.start();
     this.pis.start();
@@ -362,7 +368,10 @@ export class Collector {
           src.accepted++;
           src.periodMs = snapshot.feedbackPeriodMs;
           src.lastReason = null;
-          this.registry.ingest(snapshot, evaluateAlerts(snapshot), remote.address);
+          this.registry.ingest(snapshot, evaluateAlerts(snapshot), {
+            source: remote.address,
+            command: this.commandLog.get(snapshot.robotId, performance.now()),
+          });
           this.robotTable.observe(snapshot.robotId, remote.address);
           this.packets++;
         } catch (e) {
@@ -409,9 +418,10 @@ export class Collector {
         if (this.replayEngine || this.commander.isOwnPacket(remote)) return;
         try {
           const msg = this.WrapperMessage.decode(data);
-          const pkt = this.WrapperMessage.toObject(msg) as { command?: unknown };
+          const pkt = this.WrapperMessage.toObject(msg, { defaults: true }) as { command?: { speed?: [] } };
           if (!pkt.command) return;
           this.recorder.append(REC_TYPE.command, data);
+          this.commandLog.ingestWrapper(pkt, performance.now(), "external");
         } catch {
           /* ignore malformed/non-command packets on the control endpoint */
         }
@@ -500,8 +510,26 @@ export class Collector {
     if (this.replayEngine) { try { this.replayEngine.close(); } catch { /* ignore */ } }
   }
 
+  /** Clock every registry view uses: replay ms while replaying, performance.now() live. */
+  private clockNow(): number {
+    return this.replayEngine ? this.replayEngine.currentMs() : performance.now();
+  }
+
   view(): RobotView[] {
-    return this.registry.view(this.viewStaleMs());
+    const now = this.clockNow();
+    return this.registry.view(undefined, now).map((v) => ({
+      ...v,
+      command: this.commandLog.get(v.snapshot.robotId, now),
+    }));
+  }
+
+  /** Feedback samples newer than `afterSeq` (for the SSE stream; see registry.ts). */
+  samplesSince(afterSeq: number): RobotSample[] {
+    return this.registry.samplesSince(afterSeq);
+  }
+
+  get latestSampleSeq(): number {
+    return this.registry.latestSeq;
   }
 
   fieldView(): FieldSnapshot {
@@ -511,7 +539,16 @@ export class Collector {
   }
 
   gcView(): GcSnapshot {
-    return this.gc.view(this.viewStaleMs());
+    return this.gc.view(undefined, this.clockNow());
+  }
+
+  private observeCommand(payload: Buffer, source: "local" | "external"): void {
+    try {
+      const msg = this.WrapperMessage.decode(payload);
+      this.commandLog.ingestWrapper(this.WrapperMessage.toObject(msg, { defaults: true }), performance.now(), source);
+    } catch {
+      /* our own encoder produced it; a decode failure only loses the display */
+    }
   }
 
   get commands(): CommandSender {
@@ -541,18 +578,22 @@ export class Collector {
     this.registry.clear();
     this.field.clear();
     this.gc.clear();
+    this.commandLog.clear();
     const engine = new ReplayEngine(p, id, name, {
       robots: this.registry,
       field: this.field,
       gc: this.gc,
+      commands: this.commandLog,
       Feedback: this.Feedback,
       VisionWrapper: this.VisionWrapper,
       Referee: this.Referee,
+      WrapperMessage: this.WrapperMessage,
       broadcast: (type, payload) => this.replayBroadcaster.send(type, payload),
       reset: () => {
         this.registry.clear();
         this.field.clear();
         this.gc.clear();
+        this.commandLog.clear();
       },
     });
     await engine.open();
@@ -567,6 +608,7 @@ export class Collector {
     this.registry.clear();
     this.field.clear();
     this.gc.clear();
+    this.commandLog.clear();
   }
 
   replayPlay(): void { this.replayEngine?.play(); }
@@ -574,17 +616,15 @@ export class Collector {
   replaySeek(ms: number): void { this.replayEngine?.seek(ms); }
   replaySetSpeed(s: number): void { this.replayEngine?.setSpeed(s); }
 
-  private viewStaleMs(): number | undefined {
-    return this.replayEngine && !this.replayEngine.isPlaying() ? Number.POSITIVE_INFINITY : undefined;
-  }
-
   summary(): Summary {
-    const staleMs = this.viewStaleMs();
-    const views = this.registry.view(staleMs);
+    // replay uses the recording clock, so a paused replay "holds" naturally
+    // (ages stop growing) and a seek shows robots as they were at that moment
+    const now = this.clockNow();
+    const views = this.registry.view(undefined, now);
     const field = this.replayEngine
       ? this.field.view(undefined, this.replayEngine.currentMs())
       : this.field.view();
-    const gc = this.gc.view(staleMs);
+    const gc = this.gc.view(undefined, now);
     const cmd = this.commander.status();
     return {
       packets: this.packets,

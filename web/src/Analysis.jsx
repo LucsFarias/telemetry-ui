@@ -12,7 +12,6 @@ import { buildMetrics } from "./MotorChartCard.jsx";
 import { PlotlyChart } from "./PlotlyChart.jsx";
 import { DEFAULT_SCALES, DEFAULT_THRESHOLDS, robotName } from "./defaults.js";
 
-const HISTORY_LEN = 900;
 const MOTOR_INDEXES = [0, 1, 2, 3];
 const ROBOT_COLORS = [
   "#5aa9e6",
@@ -36,17 +35,24 @@ function fmtSampleTime(t) {
 }
 
 function chartScale(historyByRobot, selectedIds, metricKey) {
-  const values = [];
+  // loop instead of Math.min(...values): full-rate history can exceed the
+  // engine's argument limit with several robots selected
+  let n = 0;
+  let min = Infinity;
+  let max = -Infinity;
   for (const id of selectedIds) {
     for (const sample of historyByRobot[id] ?? []) {
       for (const motor of MOTOR_INDEXES) {
         const v = sample.r[metricKey]?.[motor];
-        if (Number.isFinite(v)) values.push(v);
+        if (!Number.isFinite(v)) continue;
+        n++;
+        if (v < min) min = v;
+        if (v > max) max = v;
       }
     }
   }
-  if (values.length < 2) return null;
-  return { min: Math.min(...values), max: Math.max(...values) };
+  if (n < 2) return null;
+  return { min, max };
 }
 
 function analysisSummary(historyByRobot, selectedIds, names) {
@@ -84,13 +90,16 @@ function analysisSummary(historyByRobot, selectedIds, names) {
   };
 }
 
-function MetricMotorChart({ metric, motor, selectedIds, historyByRobot, names, yScale }) {
+function MetricMotorChart({ metric, motor, selectedIds, historyByRobot, names, yScale, newestT }) {
   const series = selectedIds.map((id) => ({
     id,
     label: `#${id}`,
     hoverLabel: `#${id}`,
     color: robotColor(id),
     data: (historyByRobot[id] ?? []).map((sample) => sample.r[metric.key]?.[motor]),
+    // x = seconds before the newest sample, so robots with different feedback
+    // rates (10 vs 100 Hz) line up in time instead of by sample index
+    x: (historyByRobot[id] ?? []).map((sample) => (sample.t - newestT) / 1000),
   }));
 
   return (
@@ -113,7 +122,7 @@ function MetricMotorChart({ metric, motor, selectedIds, historyByRobot, names, y
 }
 
 export default function Analysis() {
-  const { robots, config, replay } = useTelemetry();
+  const { robots, config, replay, getHistory } = useTelemetry();
   const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
   const scales = config?.scales ?? DEFAULT_SCALES;
   const names = config?.names;
@@ -124,11 +133,12 @@ export default function Analysis() {
     [robots],
   );
   const [selectedIds, setSelectedIds] = useState([]);
-  const [historyByRobot, setHistoryByRobot] = useState({});
+  // "Clear charts" hides samples up to this time (per source)
+  const [clearedAt, setClearedAt] = useState(null);
   const sourceRef = useRef("live");
   const userSelectedRef = useRef(false);
   const pausedReplay = !!(replay?.active && !replay.playing);
-  const sourceKey = replay?.active ? `replay:${replay.sourceId}` : "live";
+  const sourceKey = replay?.active ? `replay:${replay.sourceId}:${replay.epoch ?? 0}` : "live";
 
   useEffect(() => {
     setSelectedIds((ids) => ids.filter((id) => id < maxRobots));
@@ -142,31 +152,33 @@ export default function Analysis() {
   }, [availableRobotIds]);
 
   useEffect(() => {
-    if (sourceRef.current !== sourceKey) {
-      sourceRef.current = sourceKey;
+    if (sourceRef.current === sourceKey) return;
+    // a different log (not a seek inside the same one) resets the selection
+    const sameLog = sourceRef.current.split(":").slice(0, 2).join(":") === sourceKey.split(":").slice(0, 2).join(":");
+    sourceRef.current = sourceKey;
+    setClearedAt(null);
+    if (!sameLog) {
       userSelectedRef.current = false;
       setSelectedIds([]);
-      setHistoryByRobot({});
-      return;
     }
-    const samples = Object.values(robots);
-    if (!samples.length) return;
-    const t = replay?.active ? replay.currentMs : Date.now();
-    setHistoryByRobot((prev) => {
-      const next = { ...prev };
-      let changed = false;
-      for (const r of samples) {
-        if (pausedReplay && next[r.id]?.length) continue;
-        const buf = next[r.id] ?? [];
-        // only new feedback packets (SSE repeats the last one at 10 Hz)
-        const key = r.feedbackCount || r.robotTimeUs ? `${r.feedbackCount}:${r.robotTimeUs}` : null;
-        if (key !== null && buf[buf.length - 1]?.key === key) continue;
-        next[r.id] = [...buf, { t, r, key }].slice(-HISTORY_LEN);
-        changed = true;
-      }
-      return changed ? next : prev;
-    });
-  }, [robots, pausedReplay, replay?.active, replay?.currentMs, sourceKey]);
+  }, [sourceKey]);
+
+  // Shared full-rate history from TelemetryProvider (every feedback packet,
+  // last 30 s). `robots` changes on every SSE frame, which re-reads it.
+  const historyByRobot = useMemo(() => {
+    const out = {};
+    for (const id of selectedIds) {
+      const hist = getHistory(id);
+      out[id] = clearedAt == null ? hist : hist.filter((h) => h.t > clearedAt);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [robots, selectedIds, clearedAt, getHistory]);
+  const newestT = useMemo(() => {
+    let t = -Infinity;
+    for (const hist of Object.values(historyByRobot)) if (hist.length) t = Math.max(t, hist[hist.length - 1].t);
+    return Number.isFinite(t) ? t : 0;
+  }, [historyByRobot]);
 
   const metrics = buildMetrics(thresholds, scales);
   const summary = useMemo(
@@ -200,7 +212,7 @@ export default function Analysis() {
           <div className="analysis-actions">
             <button className="btn small" onClick={() => { userSelectedRef.current = true; setSelectedIds(availableRobotIds.length ? availableRobotIds : robotIds); }}>All</button>
             <button className="btn small" onClick={() => { userSelectedRef.current = true; setSelectedIds([]); }}>None</button>
-            <button className="btn small" onClick={() => setHistoryByRobot({})}>Clear charts</button>
+            <button className="btn small" onClick={() => setClearedAt(newestT || null)}>Clear charts</button>
           </div>
         </div>
         <div className="analysis-robot-list">
@@ -259,6 +271,7 @@ export default function Analysis() {
                     historyByRobot={historyByRobot}
                     names={names}
                     yScale={metricScales[metric.key]}
+                    newestT={newestT}
                   />
                 ))}
               </div>

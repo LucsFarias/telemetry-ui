@@ -725,8 +725,18 @@ async function main(): Promise<void> {
         ...CORS,
       });
 
+      // Each client gets every feedback packet since its previous frame
+      // (registry sample ring), so charts see 100 Hz feedback instead of one
+      // value per push. `?samples=0` opts out for lightweight viewers.
+      const wantSamples = query.get("samples") !== "0";
+      let lastSeq = 0;
       const tick = () => {
-        const payload = serializeState(collector.view(), collector.summary(), collector.fieldView(), collector.gcView(), collector.record.status(), collector.replayStatus());
+        let samples;
+        if (wantSamples) {
+          samples = collector.samplesSince(lastSeq);
+          lastSeq = collector.latestSampleSeq;
+        }
+        const payload = serializeState(collector.view(), collector.summary(), collector.fieldView(), collector.gcView(), collector.record.status(), collector.replayStatus(), samples);
         res.write(`data: ${JSON.stringify(payload)}\n\n`);
       };
       tick(); // send immediately so the client doesn't wait a full interval

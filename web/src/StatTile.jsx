@@ -6,9 +6,9 @@
 
 import { Sparkline } from "./Sparkline.jsx";
 
-export function StatTile({ label, value, unit, sub, color, spark, sparkColor, sparkStep, sparkMin, sparkMax }) {
+export function StatTile({ label, value, unit, sub, color, spark, sparkColor, sparkStep, sparkMin, sparkMax, wide = false }) {
   return (
-    <div className="stat-tile">
+    <div className={`stat-tile ${wide ? "wide" : ""}`}>
       <div className="stat-label">{label}</div>
       <div className="stat-value" style={color ? { color } : undefined}>
         {value}

@@ -313,6 +313,9 @@ body {
   gap: 8px;
   flex: none;
 }
+.stat-tile.wide {
+  grid-column: 1 / -1;
+}
 .stat-tile {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -3948,6 +3951,27 @@ body {
   color: var(--muted);
   font-size: 10px;
   padding: 4px 0;
+}
+.body-speed-src {
+  color: var(--muted);
+  font-size: 9px;
+  margin: 0 6px 0 2px;
+}
+.command-flags {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.command-flag {
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 9px;
+  padding: 0 3px;
+}
+.command-flag.on {
+  border-color: #e0a92e;
+  color: #e0a92e;
 }
 .odometry-card .chart-head .btn {
   margin-left: 6px;

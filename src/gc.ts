@@ -193,6 +193,7 @@ function mapGameEvent(e: RawGameEvent): GcGameEvent {
 
 export class GcRegistry {
   private lastPacket = 0;
+  private hasPacket = false; // replay time starts at 0, so lastPacket = 0 is a real packet
   private packets = 0;
 
   private stage = "";
@@ -207,8 +208,10 @@ export class GcRegistry {
   private yellow: GcTeam | null = null;
   private gameEvents: GcGameEvent[] = [];
 
-  ingest(pkt: RawReferee): void {
-    this.lastPacket = performance.now();
+  /** `now`: performance.now() live, replay ms in replay (same base as view()). */
+  ingest(pkt: RawReferee, now: number = performance.now()): void {
+    this.lastPacket = now;
+    this.hasPacket = true;
     this.packets++;
     if (typeof pkt.stage === "string") this.stage = pkt.stage;
     if (typeof pkt.command === "string") this.command = pkt.command;
@@ -227,12 +230,12 @@ export class GcRegistry {
     this.gameEvents = Array.isArray(pkt.game_events) ? pkt.game_events.map(mapGameEvent) : [];
   }
 
-  view(staleMs: number = STALE_MS_DEFAULT): GcSnapshot {
-    const now = performance.now();
-    const online = this.lastPacket > 0 && now - this.lastPacket < staleMs;
+  view(staleMs: number = STALE_MS_DEFAULT, now: number = performance.now()): GcSnapshot {
+    const age = Math.max(0, now - this.lastPacket);
+    const online = this.hasPacket && age < staleMs;
     return {
       online,
-      ageMs: this.lastPacket > 0 ? Math.round(now - this.lastPacket) : Infinity,
+      ageMs: this.hasPacket ? Math.round(age) : Infinity,
       stage: this.stage,
       command: this.command,
       nextCommand: this.nextCommand,
@@ -253,6 +256,7 @@ export class GcRegistry {
 
   clear(): void {
     this.lastPacket = 0;
+    this.hasPacket = false;
     this.stage = "";
     this.command = "";
     this.nextCommand = null;

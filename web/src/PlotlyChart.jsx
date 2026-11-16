@@ -6,12 +6,50 @@ const GRID = "rgba(124, 129, 148, 0.22)";
 const TEXT = "#d7dae3";
 const MUTED = "#7c8194";
 
-function finiteSeries(series) {
+// History is full-rate now (100 Hz feedback → ~3000 points in 30 s). Plotly
+// stays smooth when each series is thinned to about this many points.
+const MAX_POINTS = 600;
+
+/**
+ * Min/max decimation: each bucket keeps its lowest and highest point (in x
+ * order), so spikes and steps survive the thinning, unlike every-nth sampling.
+ */
+function decimate(x, y, maxPoints) {
+  if (y.length <= maxPoints) return { x, y };
+  const buckets = Math.max(1, Math.floor(maxPoints / 2));
+  const size = y.length / buckets;
+  const ox = [];
+  const oy = [];
+  for (let b = 0; b < buckets; b++) {
+    const start = Math.floor(b * size);
+    const end = Math.min(y.length, Math.floor((b + 1) * size));
+    if (end <= start) continue;
+    let lo = start;
+    let hi = start;
+    for (let i = start + 1; i < end; i++) {
+      if (y[i] < y[lo]) lo = i;
+      if (y[i] > y[hi]) hi = i;
+    }
+    const [a, c] = lo <= hi ? [lo, hi] : [hi, lo];
+    ox.push(x[a]); oy.push(y[a]);
+    if (c !== a) { ox.push(x[c]); oy.push(y[c]); }
+  }
+  return { x: ox, y: oy };
+}
+
+function finiteSeries(series, maxPoints) {
   return (series ?? [])
-    .map((s) => ({
-      ...s,
-      data: (s.data ?? []).filter((v) => Number.isFinite(v)),
-    }))
+    .map((s) => {
+      const raw = s.data ?? [];
+      const rawX = s.x ?? raw.map((_, i) => i);
+      const x = [];
+      const y = [];
+      for (let i = 0; i < raw.length; i++) {
+        if (Number.isFinite(raw[i]) && Number.isFinite(rawX[i])) { x.push(rawX[i]); y.push(raw[i]); }
+      }
+      const d = decimate(x, y, maxPoints);
+      return { ...s, x: d.x, data: d.y };
+    })
     .filter((s) => s.data.length >= 2);
 }
 
@@ -35,11 +73,12 @@ export function PlotlyChart({
   showLegend = false,
   showSeriesInHover = false,
   compact = false,
+  maxPoints = MAX_POINTS,
 }) {
   const ref = useRef(null);
   const lastPlotElRef = useRef(null);
   const hasPlotRef = useRef(false);
-  const visible = useMemo(() => finiteSeries(series), [series]);
+  const visible = useMemo(() => finiteSeries(series, maxPoints), [series, maxPoints]);
 
   useEffect(() => {
     const el = ref.current;
@@ -59,7 +98,7 @@ export function PlotlyChart({
         type: "scatter",
         mode: "lines",
         name: s.label ?? `#${s.id}`,
-        x: s.x ?? s.data.map((_, i) => i),
+        x: s.x,
         y: s.data,
         text: s.data.map(() => hoverLabel),
         line: { color: s.color ?? "#5aa9e6", width: compact ? 1.4 : 1.8 },

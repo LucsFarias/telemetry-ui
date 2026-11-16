@@ -7,7 +7,7 @@
 
 import { useState, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTelemetry } from "./TelemetryProvider.jsx";
+import { useTelemetry, recentHistory } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
 import { StatTile } from "./StatTile.jsx";
@@ -35,7 +35,6 @@ const motorIndexes = [0, 1, 2, 3];
 
 function sharedMotorScale(hist, metricKey) {
   const values = hist
-    .slice(-200)
     .flatMap((h) => motorIndexes.map((m) => h.r[metricKey]?.[m]))
     .filter((v) => Number.isFinite(v));
   if (values.length < 2) return null;
@@ -63,13 +62,16 @@ export default function RobotDetail() {
   const controlsLocked = offlineMode || gameOn || !!replay?.active;
   const controlLockLabel = offlineMode ? "ANALYSIS" : replay?.active ? "REPLAY" : "GAME ON";
 
+  // full-rate history (every feedback packet): 30 s kept, windows by time
   const hist = getHistory(rid);
-  const series = (pick) => hist.map((h) => pick(h.r));
+  const sparkHist = recentHistory(hist, 10_000);
+  const chartHist = recentHistory(hist, 20_000);
+  const series = (pick) => sparkHist.map((h) => pick(h.r));
 
   const metrics = buildMetrics(t, sc);
   const [page, setPage] = useState(0);
   const metric = metrics[page];
-  const yScale = sharedMotorScale(hist, metric.key);
+  const yScale = sharedMotorScale(chartHist, metric.key);
   const prevMetric = () => setPage((p) => (p - 1 + metrics.length) % metrics.length);
   const nextMetric = () => setPage((p) => (p + 1) % metrics.length);
 
@@ -187,12 +189,31 @@ export default function RobotDetail() {
               spark={series((r) => (r.imu?.active ? r.imu.w : 0))}
               sparkColor={CYAN}
             />
+            <StatTile
+              wide
+              label="Command"
+              value={data.command ? `${data.command.vx.toFixed(2)}, ${data.command.vy.toFixed(2)}, ${data.command.w.toFixed(2)}` : "NONE"}
+              unit={data.command ? "vx vy ω" : undefined}
+              sub={data.command ? (
+                <span className="command-flags" title={`from ${data.command.source} · ${data.command.ageMs} ms ago`}>
+                  {[
+                    ["kick", data.command.front],
+                    ["chip", data.command.chip],
+                    ["charge", data.command.charge],
+                    ["drib", data.command.dribbler],
+                  ].map(([k, on]) => <span key={k} className={`command-flag ${on ? "on" : ""}`}>{k}</span>)}
+                  <span>{data.command.source}{data.command.feedbackPeriodMs ? ` · fb ${data.command.feedbackPeriodMs} ms` : ""}</span>
+                </span>
+              ) : "no PC command in the last 500 ms"}
+              spark={series((r) => Math.hypot(r.command?.vx ?? 0, r.command?.vy ?? 0))}
+              sparkColor="#e0a92e"
+            />
           </div>
         ) : (
           <div className="charts-placeholder"><span className="offline-status muted"><span className="dot off" />NO DATA FOR ROBOT {rid}</span></div>
         )}
 
-        {data ? <BodySpeedCard hist={hist} /> : null}
+        {data ? <BodySpeedCard hist={chartHist} /> : null}
         {data ? <OdometryPathCard hist={hist} /> : null}
 
         <div className="detail-charts">
@@ -216,7 +237,7 @@ export default function RobotDetail() {
           </div>
           <div className="motor-charts">
             {motorIndexes.map((m) => (
-              <MotorChartCard key={m} motor={m} hist={hist} metric={metric} yScale={yScale} />
+              <MotorChartCard key={m} motor={m} hist={chartHist} metric={metric} yScale={yScale} />
             ))}
           </div>
         </div>

@@ -10,7 +10,28 @@ import { apiFetch } from "./api.js";
 
 const TelemetryContext = createContext(null);
 
-const HISTORY_LEN = 300; // ~30 s at 10 Hz
+const HISTORY_LEN = 300; // fallback without samples: ~30 s at 10 Hz
+export const HISTORY_WINDOW_MS = 30_000;
+const HISTORY_MAX = 6000; // 30 s at 200 Hz, hard cap per robot
+
+/** Keep the last HISTORY_WINDOW_MS of samples (by sample time), capped. */
+function trimHistory(buf) {
+  if (!buf.length) return;
+  const newest = buf[buf.length - 1].t;
+  let drop = 0;
+  while (drop < buf.length && newest - buf[drop].t > HISTORY_WINDOW_MS) drop++;
+  drop = Math.max(drop, buf.length - HISTORY_MAX);
+  if (drop > 0) buf.splice(0, drop);
+}
+
+/** Samples of `hist` within the last `ms` (by sample time). */
+export function recentHistory(hist, ms) {
+  if (!hist?.length) return [];
+  const newest = hist[hist.length - 1].t;
+  let i = hist.length;
+  while (i > 0 && newest - hist[i - 1].t <= ms) i--;
+  return hist.slice(i);
+}
 
 export function TelemetryProvider({ children }) {
   const [robots, setRobots] = useState({}); // { [id]: robotJson }
@@ -54,15 +75,34 @@ export function TelemetryProvider({ children }) {
         return; // a truncated frame must not kill the whole stream handler
       }
       const replayState = state.replay ?? null;
-      const sourceKey = replayState?.active ? `replay:${replayState.sourceId}` : "live";
+      // epoch changes on every replay open/seek/stop: the timeline jumped, so
+      // the old history would mix two moments of the recording
+      const sourceKey = replayState?.active ? `replay:${replayState.sourceId}:${replayState.epoch ?? 0}` : "live";
       const holdHistory = !!(replayState?.active && !replayState.playing);
       if (historySourceRef.current !== sourceKey) {
         historySourceRef.current = sourceKey;
         historyRef.current = {};
       }
       const byId = {};
-      for (const r of state.robots) {
-        byId[r.id] = r;
+      for (const r of state.robots) byId[r.id] = r;
+      if (Array.isArray(state.samples)) {
+        // full-rate history: every feedback packet the backend saw since the
+        // previous frame (see registry.ts sample ring)
+        // Each updated robot gets a NEW array: consumers memoize on the history
+        // reference (useMemo([hist])), and in-place push left them frozen.
+        const fresh = {};
+        for (const s of state.samples) {
+          const buf = fresh[s.id] ?? (fresh[s.id] = [...(historyRef.current[s.id] ?? [])]);
+          const last = buf[buf.length - 1];
+          if (last && s.t < last.t) continue; // stale frame from before a jump
+          buf.push({ t: s.t, r: s, key: s.seq });
+        }
+        for (const [id, buf] of Object.entries(fresh)) {
+          trimHistory(buf);
+          historyRef.current[id] = buf;
+        }
+      }
+      else for (const r of state.robots) {
         const buf = historyRef.current[r.id] ?? (historyRef.current[r.id] = []);
         // While replay is paused the backend keeps streaming the same current
         // replay frame. Keep one sample for newly visible robots, but do not
@@ -75,8 +115,8 @@ export function TelemetryProvider({ children }) {
         const last = buf[buf.length - 1];
         const duplicate = sampleKey !== null && last?.key === sampleKey;
         if ((!holdHistory || buf.length === 0) && !duplicate) {
-          buf.push({ t: replayState?.active ? replayState.currentMs : state.ts, r, key: sampleKey });
-          if (buf.length > HISTORY_LEN) buf.shift();
+          // new array (not push) so memoized consumers see the change
+          historyRef.current[r.id] = [...buf, { t: replayState?.active ? replayState.currentMs : state.ts, r, key: sampleKey }].slice(-HISTORY_LEN);
         }
       }
       setRobots(byId);
