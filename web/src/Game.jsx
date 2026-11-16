@@ -77,7 +77,7 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   );
 }
 
-function GcDetailPanel({ gc, field }) {
+function GcDetailPanel({ gc, field, sourceLabel = "LIVE" }) {
   const online = !!gc?.online;
   const visibleByTeam = useMemo(() => {
     const counts = { blue: 0, yellow: 0 };
@@ -92,7 +92,7 @@ function GcDetailPanel({ gc, field }) {
         <span>GC details</span>
         <span className={`online-pill ${online ? "on" : "off"}`}>
           <span className={`dot ${online ? "on" : "off"}`} />
-          {online ? "GC LIVE" : "NO GC"}
+          {online ? `GC ${sourceLabel}` : "NO GC"}
         </span>
       </div>
       <div className="game-gc-table" role="table" aria-label="Game controller team comparison">
@@ -138,7 +138,8 @@ function CompactTeamStats({ side, team, visibleRobots }) {
 
 export default function Game() {
   const navigate = useNavigate();
-  const { gc, field, config, robots } = useTelemetry();
+  const { gc, field, config, robots, replay } = useTelemetry();
+  const sourceLabel = replay?.active ? "REPLAY" : "LIVE";
   const ourTeam = config?.team ?? "blue";
   const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
   const scales = config?.scales;
@@ -162,7 +163,7 @@ export default function Game() {
           <span className="field-meta">
             <span className={`online-pill ${field?.online ? "on" : "off"}`}>
               <span className={`dot ${field?.online ? "on" : "off"}`} />
-              {field?.online ? "VISION LIVE" : "NO VISION"}
+              {field?.online ? `VISION ${sourceLabel}` : "NO VISION"}
             </span>
             <span className="field-legend">
               <span className="swatch blue" /> blue
@@ -202,7 +203,7 @@ export default function Game() {
         </div>
       </section>
 
-      <GcDetailPanel gc={gc} field={field} />
+      <GcDetailPanel gc={gc} field={field} sourceLabel={sourceLabel} />
 
       <section className="game-events-card">
         <div className="game-events-head">

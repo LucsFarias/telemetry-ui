@@ -4,14 +4,27 @@
  * + routed main area.
  */
 
+import { useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import RobotRail from "./RobotRail.jsx";
 import { TopBar } from "./TopBar.jsx";
 import { ReplayBar } from "./ReplayBar.jsx";
+import { useTelemetry } from "./TelemetryProvider.jsx";
+
+const BASE_TITLE = "Robot Telemetry Monitor";
 
 export default function AppShell() {
+  const { replay } = useTelemetry();
+  const replaying = !!replay?.active;
+
+  // the browser tab says REPLAY too, so a background tab is never mistaken for live
+  useEffect(() => {
+    document.title = replaying ? `▶ REPLAY · ${BASE_TITLE}` : BASE_TITLE;
+  }, [replaying]);
+
+  // replay-mode: violet frame around the whole app on every page (styles.css)
   return (
-    <div className="shell">
+    <div className={`shell ${replaying ? "replay-mode" : ""}`}>
       <RobotRail />
       <div className="shell-main">
         <TopBar />

@@ -1,5 +1,6 @@
 :root {
   --bg: #0e0f13;
+  --replay: #a970e0; /* replay mode accent (frame, badges) */
   --panel: #171922;
   --panel-2: #1d2030;
   --border: #2a2e3e;
@@ -3607,10 +3608,87 @@ body {
   align-items: center;
   gap: 10px;
   padding: 6px 12px;
-  background: rgba(79, 142, 240, 0.10);
-  border-bottom: 1px solid rgba(79, 142, 240, 0.35);
+  background: rgba(169, 112, 224, 0.14);
+  border-bottom: 1px solid rgba(169, 112, 224, 0.55);
   flex: none;
   min-height: 40px;
+}
+.replay-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--replay);
+  color: #14081f;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  flex: none;
+}
+.replay-badge small {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.replay-bar.paused .replay-badge {
+  background: transparent;
+  color: var(--replay);
+  box-shadow: inset 0 0 0 2px var(--replay);
+}
+
+/* Replay mode: a violet frame around the whole app on every page, so data
+   from a recording is never mistaken for live (pages can change mid-replay). */
+.shell.replay-mode {
+  position: relative;
+}
+.shell.replay-mode::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  border: 3px solid var(--replay);
+  pointer-events: none;
+  z-index: 2000;
+}
+.replay-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--replay);
+  border-radius: 999px;
+  background: rgba(169, 112, 224, 0.18);
+  color: #d9bdf5;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.replay-mode-pill small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: #c9a6ee;
+}
+.replay-mode-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--replay);
+}
+.replay-mode-pill.playing .replay-mode-dot {
+  animation: replay-pulse 1.2s ease-in-out infinite;
+}
+@keyframes replay-pulse {
+  50% { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay-mode-pill.playing .replay-mode-dot { animation: none; }
 }
 .replay-btn {
   display: inline-flex;
@@ -3629,8 +3707,8 @@ body {
 }
 .replay-btn:hover { background: var(--border); }
 .replay-btn.primary {
-  background: rgba(79, 142, 240, 0.28);
-  border-color: rgba(79, 142, 240, 0.65);
+  background: rgba(169, 112, 224, 0.30);
+  border-color: rgba(169, 112, 224, 0.75);
   color: #cfe0ff;
 }
 .replay-btn.danger {
@@ -3656,7 +3734,7 @@ body {
 }
 .replay-scrub {
   width: 100%;
-  accent-color: #4f8ef0;
+  accent-color: var(--replay);
 }
 .replay-goal-marker {
   position: absolute;

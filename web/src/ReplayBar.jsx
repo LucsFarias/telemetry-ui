@@ -110,7 +110,11 @@ export function ReplayBar() {
   if (!replay) return null;
 
   return (
-    <div className="replay-bar">
+    <div className={`replay-bar ${playing ? "playing" : "paused"}`}>
+      <span className="replay-badge" title="Every page shows this recording, not live data">
+        REPLAY
+        <small>{playing ? `playing ${speed}×` : "paused"}</small>
+      </span>
       <button
         className="replay-btn primary"
         onClick={() => post(playing ? "/api/replay/pause" : "/api/replay/play")}

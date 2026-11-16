@@ -297,9 +297,29 @@ function FleetSummary() {
   );
 }
 
+function fmtClock(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return "0:00";
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Shown on every page while a recording is replayed: data on screen is NOT live. */
+function ReplayModePill({ replay }) {
+  return (
+    <span
+      className={`replay-mode-pill ${replay.playing ? "playing" : "paused"}`}
+      title={`Replaying ${replay.name}. Every page shows the recording, not the network. Close it in the replay bar (✕) to go back to live.`}
+    >
+      <span className="replay-mode-dot" />
+      REPLAY
+      <small>{replay.playing ? "▶" : "⏸"} {fmtClock(replay.currentMs)}</small>
+    </span>
+  );
+}
+
 export function TopBar() {
   const { title, right } = useHeaderState();
-  const { offlineMode } = useTelemetry();
+  const { offlineMode, replay } = useTelemetry();
 
   return (
     <div className="topbar">
@@ -315,6 +335,7 @@ export function TopBar() {
         {!offlineMode ? <RecordingPill /> : null}
         {right ? <div className="topbar-slot">{right}</div> : null}
         <AccessPill />
+        {replay?.active ? <ReplayModePill replay={replay} /> : null}
         {offlineMode ? (
           <span className="runtime-mode-pill" title="Offline analysis mode: live network capture and robot controls are disabled.">
             ANALYSIS

@@ -270,7 +270,7 @@ export default function RobotDetail() {
           <span className="field-meta">
             <span className={`online-pill ${field?.online ? "on" : "off"}`}>
               <span className={`dot ${field?.online ? "on" : "off"}`} />
-              {field?.online ? "VISION LIVE" : "NO VISION"}
+              {field?.online ? (replay?.active ? "VISION REPLAY" : "VISION LIVE") : "NO VISION"}
             </span>
             <span className="field-legend">
               <span className="swatch blue" /> blue

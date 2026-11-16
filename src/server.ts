@@ -8,6 +8,7 @@
  *   GET /            -> tiny built-in dev page (replaced by the React build later)
  */
 
+import "./env"; // first: loads telemetry-ui/.env before other modules read process.env
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";

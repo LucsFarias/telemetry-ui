@@ -84,6 +84,7 @@ Shared shell components:
 | `metrics.ts` | Commanded × real metrics, definitions in ssl-embedded `docs/metrics.md` (levels 0–3 + IMU) plus level 3 with SSL-Vision: command × vision, odometry × vision (distance/rotation scale), real speed × wheels (slip) and yaw, with the vision delay estimated from the motion profile. `GET /api/log/metrics-csv/:id` exports the rows as CSV for offline analysis. |
 | `baseline.ts` | Per-robot baselines (`logs/baselines/robot-<id>.json`, mean ± sd per profile × speed, saved from the Testing page) and the list of recorded test runs (`GET /api/test/runs`). |
 | `serialize.ts` | Internal state → browser JSON shape. |
+| `env.ts` | Loads `telemetry-ui/.env` before anything reads `process.env` (imported first by `server.ts`). |
 
 ## Network and control behavior
 
