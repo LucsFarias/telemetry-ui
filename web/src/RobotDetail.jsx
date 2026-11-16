@@ -17,7 +17,7 @@ import { OdometryPathCard } from "./OdometryPathCard.jsx";
 import { FieldView } from "./FieldView.jsx";
 import { ControlPanel } from "./ControlPanel.jsx";
 import { robotStatus } from "./status.js";
-import { batteryColor, capacityColor, CYAN } from "./colors.js";
+import { batteryColor, capacityColor, capacitorState, CAPACITOR_LABEL, CYAN } from "./colors.js";
 import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
 
 const STATUS_LABEL = {
@@ -125,7 +125,7 @@ export default function RobotDetail() {
               label={<><span className="bolt">⚡</span> Charge</>}
               value={data.kickLoad.toFixed(0)}
               unit="%"
-              sub={data.kickLoad >= t.capacityCritical ? "charged" : data.kickLoad >= t.capacityWarn ? "charging" : "discharged"}
+              sub={CAPACITOR_LABEL[capacitorState(data.kickLoad, t)]}
               color={capacityColor(data.kickLoad, t)}
               spark={series((r) => r.kickLoad)}
               sparkColor={capacityColor(data.kickLoad, t)}

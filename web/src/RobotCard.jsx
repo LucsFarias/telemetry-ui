@@ -75,7 +75,7 @@ function RobotCard({ id, data, thresholds: t, scales: sc, name }) {
           <Bar
             label={<span className="bolt">⚡</span>}
             value={data.kickLoad}
-            max={100}
+            max={t.capacitorOver ?? 80} // full bar = firmware cut-off (+margin); ~75 % is "charged"
             unit="%"
             digits={0}
             color={capacityColor(data.kickLoad, t)}

@@ -20,11 +20,10 @@ export function evaluateAlerts(s: RobotSnapshot, t: Thresholds = getSettings().t
   // Current values are kept as grounding data for charts/replay, but current
   // alerts stay disabled until the sensor path is calibrated end-to-end.
 
-  // capacitor / kick charge (%) — higher is worse
-  if (s.kickLoad >= t.capacityCritical) {
-    alerts.push({ level: "critical", message: `CAPACITOR CRÍTICO: ${s.kickLoad.toFixed(0)}%` });
-  } else if (s.kickLoad >= t.capacityWarn) {
-    alerts.push({ level: "warn", message: `Capacitor carregado: ${s.kickLoad.toFixed(0)}%` });
+  // kicker capacitor: ~75 % is the normal charged state (see config.ts); only a
+  // charge above the firmware's cut-off is a problem
+  if (s.kickLoad >= t.capacitorOver) {
+    alerts.push({ level: "critical", message: `CAPACITOR ACIMA DO LIMITE: ${s.kickLoad.toFixed(0)}% (a carga não desligou?)` });
   }
 
   return alerts;

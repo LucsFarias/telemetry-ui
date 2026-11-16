@@ -36,8 +36,8 @@ const RUNTIME_HTTP_PORT = Number.isInteger(configuredHttpPort) && configuredHttp
 export interface Thresholds {
   batteryWarn: number;
   batteryCritical: number;
-  capacityWarn: number;
-  capacityCritical: number;
+  kickReady: number;
+  capacitorOver: number;
   currentWarn: number;
   currentCritical: number;
 }
@@ -167,8 +167,9 @@ function normalize(input: Partial<Settings> | undefined, base: Settings): Settin
     thresholds: {
       batteryWarn: num(t.batteryWarn, base.thresholds.batteryWarn),
       batteryCritical: num(t.batteryCritical, base.thresholds.batteryCritical),
-      capacityWarn: num(t.capacityWarn, base.thresholds.capacityWarn),
-      capacityCritical: num(t.capacityCritical, base.thresholds.capacityCritical),
+      // capacityWarn/capacityCritical (old, inverted meaning) are dropped on purpose
+      kickReady: num(t.kickReady, base.thresholds.kickReady),
+      capacitorOver: num(t.capacitorOver, base.thresholds.capacitorOver),
       currentWarn: num(t.currentWarn, base.thresholds.currentWarn),
       currentCritical: num(t.currentCritical, base.thresholds.currentCritical),
     },

@@ -68,7 +68,7 @@ Shared shell components:
 | `collector.ts` | Long-lived pipeline orchestration and replay/live mode switching. |
 | `receiver.ts` | UDP multicast socket binding and interface resolution. |
 | `proto.ts`, `visionProto.ts`, `gcProto.ts` | Vendored protobuf loading with `keepCase` where needed. |
-| `parser.ts` | Robot feedback protobuf → `RobotSnapshot`. Normalizes capacitor `0..1` to percent. |
+| `parser.ts` | Robot feedback protobuf → `RobotSnapshot`. Normalizes capacitor `0..1` to percent. The firmware stops charging at 75 % (`MAX_CHARGE`) and kicks from 65 % (`DEFAULT_MIN_CHARGE`): the UI shows ≥ `kickReady` (65) as ready/green and alerts only at ≥ `capacitorOver` (80, charge cut-off failed). |
 | `alerts.ts` | Robot alert evaluation from thresholds. |
 | `registry.ts` | Robot freshness and robot state, plus the per-robot sample ring that feeds full-rate chart history over SSE. |
 | `commandLog.ts` | Display-only last command per robot (this UI, other PCs, replayed type-5 records); never sends anything. |

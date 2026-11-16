@@ -51,14 +51,20 @@ export const SCALES = {
   bodySpeedMax: 10, // m/s — vx / vy limit
 } as const;
 
-// alert thresholds — battery: LOWER is worse; capacity: HIGHER is worse.
+// alert thresholds — battery: LOWER is worse.
+// Kicker capacitor (ssl-embedded lib/Kicker, lib/Utils/utils.h): the robot
+// reports the charge as a fraction of the capacitor's full-scale voltage and
+// stops charging at MAX_CHARGE = 0.75; it only kicks above DEFAULT_MIN_CHARGE
+// = 0.65 (0.3 during ball placement). So ~75 % is the normal "ready" state, not
+// a problem: only a charge clearly above MAX_CHARGE (+ MAX_CHARGE_MARGIN) means
+// the charge cut-off failed.
 // Current thresholds are still persisted for raw-current visualization, but
 // current alerts stay disabled until the sensor path is calibrated end-to-end.
 export const THRESHOLDS = {
   batteryWarn: 16.0, // V  — at/below -> warn
   batteryCritical: 15.5, // V  — at/below -> critical
-  capacityWarn: 40.0, // %  — at/above -> warn
-  capacityCritical: 70.0, // %  — at/above -> critical
+  kickReady: 65.0, // %  — at/above -> can kick (DEFAULT_MIN_CHARGE)
+  capacitorOver: 80.0, // % — at/above -> critical: charge did not stop (MAX_CHARGE + margin)
   currentWarn: 20.0, // A  — |x| at/above -> warn
   currentCritical: 32.0, // A  — |x| at/above -> critical
 } as const;

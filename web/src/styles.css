@@ -411,14 +411,15 @@ body {
   }
 }
 
-/* per-motor charts (compact — sidebar column, capped so charts don't dominate) */
+/* per-motor charts (compact — sidebar column). Rows take the chart's own height:
+   a fixed 240px grid squeezed each card below its 120px plot and the x-axis
+   labels spilled onto the card underneath. */
 .motor-charts {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
+  grid-template-rows: auto auto;
   gap: 6px;
   flex: none;
-  height: 240px;
 }
 .chart-card {
   background: var(--panel);
@@ -474,6 +475,7 @@ body {
   width: 100%;
   height: 100%;
   min-width: 0;
+  overflow: hidden; /* tick labels stay inside their own card */
 }
 .plotly-chart.compact {
   pointer-events: auto;
