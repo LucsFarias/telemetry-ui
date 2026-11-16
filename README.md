@@ -72,7 +72,7 @@ Shared shell components:
 | `alerts.ts` | Robot alert evaluation from thresholds. |
 | `registry.ts` | Robot freshness and robot state, plus the per-robot sample ring that feeds full-rate chart history over SSE. |
 | `commandLog.ts` | Display-only last command per robot (this UI, other PCs, replayed type-5 records); never sends anything. |
-| `field.ts` | SSL-Vision geometry/ball/robot registry with freshness expiry. Replay passes replay-time here. |
+| `field.ts` | SSL-Vision geometry/ball/robot registry with freshness expiry. Replay passes replay-time here. Also estimates each robot's velocity and acceleration from consecutive sightings (vision `t_capture`, exponential filter, 150/250 ms), drawn as arrows in the field view (white = velocity, orange = acceleration), live and in replay. |
 | `gc.ts` | Game Controller state, team cards/timers/fouls, action timer, and game events. |
 | `sender.ts` | Outbound command sender at `CONTROL_SEND_HZ = 100`, with stale command fail-safe. |
 | `recorder.ts` | `.rlog` writer/list/rename/trim/recover/export/delete. |

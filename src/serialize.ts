@@ -200,7 +200,7 @@ function serializeField(f: FieldSnapshot): FieldSnapshot {
     online: f.online,
     ageMs: f.ageMs,
     geometry: f.geometry,
-    robots: f.robots.map((r) => ({ ...r, x: r0(r.x), y: r0(r.y), orientation: r3(r.orientation) })),
+    robots: f.robots.map((r) => ({ ...r, x: r0(r.x), y: r0(r.y), orientation: r3(r.orientation), vx: r0(r.vx), vy: r0(r.vy), ax: r0(r.ax), ay: r0(r.ay) })),
     ball: f.ball ? { x: r0(f.ball.x), y: r0(f.ball.y) } : null,
   };
 }

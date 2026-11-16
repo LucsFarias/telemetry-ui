@@ -32,7 +32,49 @@ const TEAM_FILL = { blue: "#3b82f6", yellow: "#eab308" };
 const HIGHLIGHT = "#22d3ee";
 const OURS = "#33c46a"; // green border for our (RoboCIn) robots
 
+// Motion arrows from SSL-Vision (field.ts estimates vx/vy and ax/ay per robot).
+const VEL_COLOR = "#f8fafc";
+const ACC_COLOR = "#ff9f43";
+const VEL_BASE_MM = 140;        // minimum visible length (slow test runs, ~0.1 m/s)
+const VEL_MM_PER_MPS = 420;     // + this per m/s
+const VEL_MAX_MM = 1100;
+const VEL_MIN_MPS = 0.06;       // below this the robot is "stopped" (vision noise)
+const ACC_BASE_MM = 100;
+const ACC_MM_PER_MPS2 = 200;    // + this per m/s²
+const ACC_MAX_MM = 800;
+const ACC_MIN_MPS2 = 0.4;
+
+/**
+ * Arrow starting just outside the robot disc, pointing along (dx, dy) in field
+ * coordinates (y up), `len` mm long, drawn as a dark halo + coloured stroke so
+ * it reads on grass and over other robots.
+ */
+function MotionArrow({ cx, cy, dx, dy, len, color, width, head }) {
+  const n = Math.hypot(dx, dy);
+  if (!n || len <= 0) return null;
+  const ux = dx / n;
+  const uy = -dy / n; // svg y is flipped
+  const sx = cx + ux * (ROBOT_R + 20);
+  const sy = cy + uy * (ROBOT_R + 20);
+  const tx = sx + ux * len;
+  const ty = sy + uy * len;
+  const bx = tx - ux * head; // base of the head
+  const by = ty - uy * head;
+  const px = -uy * head * 0.55;
+  const py = ux * head * 0.55;
+  const tri = `${tx},${ty} ${bx + px},${by + py} ${bx - px},${by - py}`;
+  return (
+    <g pointerEvents="none">
+      <line x1={sx} y1={sy} x2={bx} y2={by} stroke="#020617" strokeWidth={width + 14} strokeLinecap="round" opacity={0.7} />
+      <polygon points={tri} fill="#020617" stroke="#020617" strokeWidth={14} strokeLinejoin="round" opacity={0.7} />
+      <line x1={sx} y1={sy} x2={bx} y2={by} stroke={color} strokeWidth={width} strokeLinecap="round" />
+      <polygon points={tri} fill={color} />
+    </g>
+  );
+}
+
 const s1 = (n) => (n == null || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
+const visionMotion = (r) => `${(Math.hypot(r.vx ?? 0, r.vy ?? 0) / 1000).toFixed(2)} m/s · ${(Math.hypot(r.ax ?? 0, r.ay ?? 0) / 1000).toFixed(1)} m/s²`;
 const currentText = (current) => current ? current.map((v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`).join(" / ") : "—";
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -117,6 +159,7 @@ function RobotTooltip({ hover, ours, data, name, thresholds, canOpen }) {
           <div><dt>🏃 Speed |v|</dt><dd>{speedMag != null ? speedMag.toFixed(2) : "—"} m/s</dd></div>
           <div><dt>↔️ vx / vy</dt><dd>{s1(data.vx)} / {s1(data.vy)} m/s</dd></div>
           <div><dt>↻ ω</dt><dd>{s1(data.w)} rad/s</dd></div>
+          <div><dt>👁 Vision |v| / |a|</dt><dd>{visionMotion(r)}</dd></div>
           <div><dt>🔌 Current</dt><dd>{currentText(data.current)} A</dd></div>
           {data.alerts?.length ? (
             <div><dt>⚠️ Alerts</dt><dd className="field-tip-alert">{data.alerts.length}</dd></div>
@@ -128,6 +171,7 @@ function RobotTooltip({ hover, ours, data, name, thresholds, canOpen }) {
         <dl className="field-tip-stats">
           <div><dt>🏳️ Team</dt><dd>{r.team}</dd></div>
           <div><dt>📍 Position</dt><dd>{Math.round(r.x)}, {Math.round(r.y)} mm</dd></div>
+          <div><dt>👁 |v| / |a|</dt><dd>{visionMotion(r)}</dd></div>
         </dl>
       )}
       {canOpen ? <div className="field-tip-action">click to open robot page</div> : null}
@@ -202,6 +246,8 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
           const cy = Y(r.y);
           const hx = cx + Math.cos(r.orientation) * ROBOT_R * 1.15;
           const hy = cy - Math.sin(r.orientation) * ROBOT_R * 1.15;
+          const speedMps = Math.hypot(r.vx ?? 0, r.vy ?? 0) / 1000;
+          const accMps2 = Math.hypot(r.ax ?? 0, r.ay ?? 0) / 1000;
           const telemetry = ours ? robotData?.[r.id] : null;
           const battery = telemetry ? batteryOverlay(r.team, telemetry.battery, scales) : null;
           const canOpen = ours && typeof onRobotClick === "function";
@@ -242,6 +288,12 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
                 />
               ) : null}
               <line x1={cx} y1={cy} x2={hx} y2={hy} stroke="#0b0f14" strokeWidth={22} strokeLinecap="round" />
+              {accMps2 >= ACC_MIN_MPS2 ? (
+                <MotionArrow cx={cx} cy={cy} dx={r.ax} dy={r.ay} len={clamp(ACC_BASE_MM + accMps2 * ACC_MM_PER_MPS2, 0, ACC_MAX_MM)} color={ACC_COLOR} width={18} head={70} />
+              ) : null}
+              {speedMps >= VEL_MIN_MPS ? (
+                <MotionArrow cx={cx} cy={cy} dx={r.vx} dy={r.vy} len={clamp(VEL_BASE_MM + speedMps * VEL_MM_PER_MPS, 0, VEL_MAX_MM)} color={VEL_COLOR} width={26} head={95} />
+              ) : null}
               <text
                 x={cx}
                 y={cy - ROBOT_R * 1.45}

@@ -30,6 +30,12 @@ export interface FieldRobot {
   x: number; // mm
   y: number; // mm
   orientation: number; // rad
+  /** Velocity estimated from vision (mm/s, field frame); 0 until two sightings. */
+  vx: number;
+  vy: number;
+  /** Acceleration from the filtered velocity (mm/s², field frame). */
+  ax: number;
+  ay: number;
 }
 
 export interface FieldBall {
@@ -59,6 +65,7 @@ interface RawBall {
 }
 interface RawWrapper {
   detection?: {
+    t_capture?: number; // s, vision server clock (same for every camera)
     balls?: RawBall[];
     robots_yellow?: RawRobot[];
     robots_blue?: RawRobot[];
@@ -67,6 +74,24 @@ interface RawWrapper {
 }
 
 const num = (v: number | undefined, d = 0) => (typeof v === "number" ? v : d);
+
+/**
+ * Velocity from consecutive vision sightings, smoothed with an exponential
+ * filter: robots seen by two cameras in the overlap jump a few mm between
+ * frames, which raw differences turn into noise.
+ */
+const VEL_TAU_S = 0.15;     // filter time constant
+const VEL_MIN_DT_S = 0.02;  // ignore sightings closer than this (other camera, same instant)
+const VEL_MAX_DT_S = 0.5;   // longer gap: lost track, restart from zero
+const ACC_TAU_S = 0.25;     // acceleration is a second derivative: smooth it more
+
+interface Track {
+  robot: FieldRobot;
+  t: number;        // freshness clock (performance.now() live, replay ms)
+  capS: number;     // capture time of the position the velocity is based on
+  baseX: number;
+  baseY: number;
+}
 
 function mapGeometry(f: Record<string, number>): FieldGeometry {
   return {
@@ -85,7 +110,7 @@ function mapGeometry(f: Record<string, number>): FieldGeometry {
 
 export class FieldRegistry {
   private geometry: FieldGeometry | null = null;
-  private robots = new Map<string, { robot: FieldRobot; t: number }>();
+  private robots = new Map<string, Track>();
   private ball: { ball: FieldBall; t: number } | null = null;
   private lastPacket = 0;
   private packets = 0;
@@ -99,12 +124,46 @@ export class FieldRegistry {
     const det = pkt.detection;
     if (!det) return;
 
+    // capture time keeps velocity right in replay and immune to network jitter;
+    // packets without it fall back to the arrival clock
+    const capS = typeof det.t_capture === "number" && det.t_capture > 0 ? det.t_capture : now / 1000;
     const upsert = (team: "blue" | "yellow", list: RawRobot[] | undefined) => {
       for (const r of list ?? []) {
         const id = num(r.robot_id);
-        this.robots.set(`${team}-${id}`, {
+        const key = `${team}-${id}`;
+        const x = num(r.x);
+        const y = num(r.y);
+        const prev = this.robots.get(key);
+        let vx = 0;
+        let vy = 0;
+        let ax = 0;
+        let ay = 0;
+        let baseX = x;
+        let baseY = y;
+        let baseCap = capS;
+        if (prev) {
+          const dt = capS - prev.capS;
+          if (dt > 0 && dt < VEL_MIN_DT_S) {
+            // same instant from another camera: keep the old base and velocity
+            vx = prev.robot.vx; vy = prev.robot.vy;
+            ax = prev.robot.ax; ay = prev.robot.ay;
+            baseX = prev.baseX; baseY = prev.baseY; baseCap = prev.capS;
+          } else if (dt >= VEL_MIN_DT_S && dt <= VEL_MAX_DT_S) {
+            const a = 1 - Math.exp(-dt / VEL_TAU_S);
+            vx = prev.robot.vx + a * ((x - prev.baseX) / dt - prev.robot.vx);
+            vy = prev.robot.vy + a * ((y - prev.baseY) / dt - prev.robot.vy);
+            const b = 1 - Math.exp(-dt / ACC_TAU_S);
+            ax = prev.robot.ax + b * ((vx - prev.robot.vx) / dt - prev.robot.ax);
+            ay = prev.robot.ay + b * ((vy - prev.robot.vy) / dt - prev.robot.ay);
+          }
+          // dt <= 0 (out of order) or > max (lost track): restart at zero
+        }
+        this.robots.set(key, {
           t: now,
-          robot: { team, id, x: num(r.x), y: num(r.y), orientation: num(r.orientation) },
+          capS: baseCap,
+          baseX,
+          baseY,
+          robot: { team, id, x, y, orientation: num(r.orientation), vx, vy, ax, ay },
         });
       }
     };
