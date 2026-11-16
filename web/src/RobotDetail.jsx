@@ -214,7 +214,7 @@ export default function RobotDetail() {
         )}
 
         {data ? <BodySpeedCard hist={chartHist} /> : null}
-        {data ? <OdometryPathCard hist={hist} /> : null}
+        {data ? <OdometryPathCard key={rid} hist={hist} /> : null}
 
         <div className="detail-charts">
           <div className="motor-charts-head">
