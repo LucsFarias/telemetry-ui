@@ -6,7 +6,7 @@
  */
 
 import { useState, useMemo } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTelemetry, recentHistory } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
@@ -110,6 +110,10 @@ export default function RobotDetail() {
 
   return (
     <div className="detail">
+      {/* phones/tablets: the keyboard ControlPanel is useless there, so offer the touch driver */}
+      <Link to={`/drive/${rid}`} className="detail-mobile-drive">
+        🎮 Controlar #{rid} pelo celular
+      </Link>
       <div className="detail-left">
         {data ? (
           <div className="stat-grid">

@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    host: true, // reachable from phones on the LAN (/drive)
     proxy: {
       "/api": "http://localhost:8080",
       "/stream": {

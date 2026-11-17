@@ -11,6 +11,7 @@ import Game from "./Game.jsx";
 import Analysis from "./Analysis.jsx";
 import Testing from "./Testing.jsx";
 import Network from "./Network.jsx";
+import MobileControl from "./MobileControl.jsx";
 import "./styles.css";
 
 createRoot(document.getElementById("root")).render(
@@ -19,6 +20,9 @@ createRoot(document.getElementById("root")).render(
       <PageHeaderProvider>
         <BrowserRouter>
           <Routes>
+            {/* phone driver: full screen, outside the desktop shell */}
+            <Route path="/drive" element={<MobileControl />} />
+            <Route path="/drive/:id" element={<MobileControl />} />
             <Route element={<AppShell />}>
               <Route path="/" element={<Game />} />
               <Route path="/game" element={<Game />} />

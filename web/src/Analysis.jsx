@@ -4,7 +4,7 @@
  * one motor/metric pair, so robot-to-robot behavior is directly comparable.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
 import { RobotPattern } from "./RobotPattern.jsx";
@@ -121,6 +121,81 @@ function MetricMotorChart({ metric, motor, selectedIds, historyByRobot, names, y
   );
 }
 
+function SplitRobotChart({ metric, motor, id, history, yScale, newestT }) {
+  const series = [{
+    id,
+    label: `#${id}`,
+    hoverLabel: `#${id} M${motor + 1}`,
+    color: robotColor(id),
+    data: history.map((sample) => sample.r[metric.key]?.[motor]),
+    x: history.map((sample) => (sample.t - newestT) / 1000),
+  }];
+  return (
+    <div className="chart-card analysis-split-chart">
+      <div className="chart-head">
+        <span className="chart-title">M{motor + 1}</span>
+      </div>
+      <PlotlyChart
+        series={series}
+        unit={metric.unit}
+        yMin={yScale?.min}
+        yMax={yScale?.max}
+        height={140}
+        showSeriesInHover
+      />
+    </div>
+  );
+}
+
+/**
+ * Full-screen view of one metric with each selected robot on its own row
+ * (M1-M4 columns) instead of overlaid. Y scale is shared across all charts.
+ */
+function SplitMetricOverlay({ metric, selectedIds, historyByRobot, names, yScale, newestT, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="analysis-split-overlay" role="dialog" aria-modal="true" aria-label={`${metric.label} per robot`}>
+      <div className="analysis-split-head">
+        <div className="analysis-split-title">
+          <span>{metric.label}</span>
+          <small>{selectedIds.length} robot{selectedIds.length === 1 ? "" : "s"} · separate charts · shared scale{metric.unit ? ` · ${metric.unit}` : ""}</small>
+        </div>
+        <button className="btn small" type="button" onClick={onClose}>Close (Esc)</button>
+      </div>
+      <div className="analysis-split-body">
+        {selectedIds.map((id) => (
+          <section className="analysis-split-row" key={id}>
+            <div className="analysis-split-robot">
+              <RobotPattern id={id} size={26} />
+              <b>#{id}</b>
+              <small>{robotName(names, id)}</small>
+              <i style={{ background: robotColor(id) }} />
+            </div>
+            <div className="analysis-split-grid">
+              {MOTOR_INDEXES.map((motor) => (
+                <SplitRobotChart
+                  key={motor}
+                  metric={metric}
+                  motor={motor}
+                  id={id}
+                  history={historyByRobot[id] ?? []}
+                  yScale={yScale}
+                  newestT={newestT}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Analysis() {
   const { robots, config, replay, getHistory } = useTelemetry();
   const thresholds = config?.thresholds ?? DEFAULT_THRESHOLDS;
@@ -135,6 +210,9 @@ export default function Analysis() {
   const [selectedIds, setSelectedIds] = useState([]);
   // "Clear charts" hides samples up to this time (per source)
   const [clearedAt, setClearedAt] = useState(null);
+  // metric key shown in the full-screen per-robot view (null = closed)
+  const [splitMetricKey, setSplitMetricKey] = useState(null);
+  const closeSplit = useCallback(() => setSplitMetricKey(null), []);
   const sourceRef = useRef("live");
   const userSelectedRef = useRef(false);
   const pausedReplay = !!(replay?.active && !replay.playing);
@@ -190,6 +268,8 @@ export default function Analysis() {
     for (const metric of metrics) out[metric.key] = chartScale(historyByRobot, selectedIds, metric.key);
     return out;
   }, [historyByRobot, metrics, selectedIds]);
+
+  const splitMetric = splitMetricKey ? metrics.find((m) => m.key === splitMetricKey) ?? null : null;
 
   const toggleRobot = (id) => {
     userSelectedRef.current = true;
@@ -259,7 +339,17 @@ export default function Analysis() {
             <section className="analysis-metric-section" key={metric.key}>
               <div className="analysis-metric-head">
                 <span>{metric.label}</span>
-                <small>same scale across M1-M4; selected robots overlaid</small>
+                <div className="analysis-metric-head-right">
+                  <small>same scale across M1-M4; selected robots overlaid</small>
+                  <button
+                    className="btn small"
+                    type="button"
+                    onClick={() => setSplitMetricKey(metric.key)}
+                    title="Open full screen with one chart row per robot"
+                  >
+                    ⛶ Per robot
+                  </button>
+                </div>
               </div>
               <div className="analysis-chart-grid">
                 {MOTOR_INDEXES.map((motor) => (
@@ -282,6 +372,18 @@ export default function Analysis() {
         <div className="analysis-empty">
           <span className="offline-status muted"><span className="dot off" />SELECT ONE OR MORE ROBOTS</span>
         </div>
+      )}
+
+      {splitMetric && selectedIds.length > 0 && (
+        <SplitMetricOverlay
+          metric={splitMetric}
+          selectedIds={selectedIds}
+          historyByRobot={historyByRobot}
+          names={names}
+          yScale={metricScales[splitMetric.key]}
+          newestT={newestT}
+          onClose={closeSplit}
+        />
       )}
     </div>
   );
