@@ -31,7 +31,7 @@ Keep it current when behavior changes.
 
 ### Capacitor colors
 
-The firmware stops charging at 75 % (`MAX_CHARGE`) and kicks from 65 % (`DEFAULT_MIN_CHARGE`). The UI shows ≥ `kickReady` (65) as ready/green and alerts only at ≥ `capacitorOver` (80), which means the charge cut-off failed.
+The firmware stops charging at 75 % (`MAX_CHARGE`) and kicks from 65 % (`DEFAULT_MIN_CHARGE`). The UI shows ≥ `kickReady` (65) as ready/green and alerts only at ≥ `capacitorOver` (85), which means the charge cut-off failed.
 
 ### Field arrows
 

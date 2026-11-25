@@ -64,7 +64,7 @@ export const THRESHOLDS = {
   batteryWarn: 16.0, // V  — at/below -> warn
   batteryCritical: 15.5, // V  — at/below -> critical
   kickReady: 65.0, // %  — at/above -> can kick (DEFAULT_MIN_CHARGE)
-  capacitorOver: 80.0, // % — at/above -> critical: charge did not stop (MAX_CHARGE + margin)
+  capacitorOver: 85.0, // % — at/above -> critical: charge did not stop (MAX_CHARGE + margin)
   currentWarn: 20.0, // A  — |x| at/above -> warn
   currentCritical: 32.0, // A  — |x| at/above -> critical
 } as const;

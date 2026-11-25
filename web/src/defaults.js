@@ -7,7 +7,7 @@ export const DEFAULT_THRESHOLDS = {
   batteryWarn: 16.0,
   batteryCritical: 15.5,
   kickReady: 65,      // % — can kick (firmware DEFAULT_MIN_CHARGE)
-  capacitorOver: 80,  // % — charge did not stop (MAX_CHARGE 75 + margin)
+  capacitorOver: 85,  // % — charge did not stop (MAX_CHARGE 75 + margin)
   currentWarn: 20,
   currentCritical: 32,
 };

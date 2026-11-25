@@ -25,7 +25,7 @@ export const CAPACITOR_EMPTY = 10; // % — firmware NO_LOAD (0.1)
 /** "over" | "ready" | "charging" | "empty", from the firmware's kicker limits. */
 export function capacitorState(v, t) {
   const ready = t.kickReady ?? 65;
-  const over = t.capacitorOver ?? 80;
+  const over = t.capacitorOver ?? 85;
   if (v >= over) return "over";
   if (v >= ready) return "ready";
   if (v >= CAPACITOR_EMPTY) return "charging";
