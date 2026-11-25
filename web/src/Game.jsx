@@ -38,6 +38,8 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   const alerts = robot?.alerts?.length ?? 0;
   const label = name || `Robot ${id}`;
   const currentPeak = robot?.current?.length ? Math.max(...robot.current.map((v) => Math.abs(v))) : null;
+  // dribbler asked for by the command in effect (unification, this UI or replay)
+  const dribbler = !!robot?.command?.dribbler;
   return (
     <Link className={`game-robot-mini ${st}`} to={`/robot/${id}`}>
       <div className="game-robot-id">
@@ -55,6 +57,9 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
         <div className={`game-robot-ir ${robot?.irBall ? "on" : "off"}`} title={robot?.irBall ? "IR sees ball" : "IR no ball"}>
           💡
         </div>
+        <div className={`game-robot-drib ${dribbler ? "on" : "off"}`} title={dribbler ? "Dribbler on" : "Dribbler off"}>
+          <span className="game-robot-drib-dot" />
+        </div>
         <div className="game-robot-stat capacitor" title="Capacitor charge" style={{ color: robot ? capacityColor(robot.kickLoad, thresholds) : undefined }}>
           ⚡ {robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}
         </div>
@@ -69,6 +74,7 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
         <div><span>Battery</span><b>{robot ? `${robot.battery.toFixed(2)} V` : "—"}</b></div>
         <div><span>Current</span><b>{robot ? robot.current.map((v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`).join(" / ") + " A" : "—"}</b></div>
         <div><span>IR ball</span><b>{robot?.irBall ? "yes" : "no"}</b></div>
+        <div><span>Dribbler</span><b>{dribbler ? "on" : "off"}</b></div>
         <div><span>Capacitor</span><b>{robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}</b></div>
         {alerts ? <div><span>Alerts</span><b>{alerts}</b></div> : null}
         <div className="game-robot-hover-foot">click to open robot page</div>

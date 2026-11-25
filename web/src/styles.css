@@ -1850,7 +1850,7 @@ body {
 .game-robot-metrics {
   grid-column: auto;
   display: grid;
-  grid-template-columns: minmax(58px, 1.1fr) minmax(48px, 0.85fr) 17px minmax(52px, 0.9fr) minmax(34px, 0.6fr);
+  grid-template-columns: minmax(58px, 1.1fr) minmax(48px, 0.85fr) 17px 13px minmax(52px, 0.9fr) minmax(34px, 0.6fr);
   align-items: center;
   gap: 2px;
   min-width: 0;
@@ -1882,6 +1882,24 @@ body {
 .game-robot-ir.on {
   opacity: 1;
   filter: drop-shadow(0 0 4px rgba(255, 236, 140, 0.85));
+}
+/* dribbler: orange dot while the command has it on, grey when off (same orange as the field dot) */
+.game-robot-drib {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+.game-robot-drib-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4b5163;
+  border: 1px solid #0b0f14;
+}
+.game-robot-drib.on .game-robot-drib-dot {
+  background: #f97316;
+  box-shadow: 0 0 5px rgba(249, 115, 22, 0.8);
 }
 .game-robot-risk {
   min-width: 0;
