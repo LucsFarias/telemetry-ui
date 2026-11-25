@@ -31,6 +31,11 @@ const ROBOT_R = 90; // mm
 const TEAM_FILL = { blue: "#3b82f6", yellow: "#eab308" };
 const HIGHLIGHT = "#22d3ee";
 const OURS = "#33c46a"; // green border for our (RoboCIn) robots
+// Small dot on the robot's top-right while its command has the dribbler on.
+const DRIBBLER_COLOR = "#f97316";
+const DRIBBLER_R = 28; // mm
+// Centre offset along x and y from the robot centre: clear of the green "ours" ring.
+const DRIBBLER_OFFSET = ROBOT_R * 1.3; // mm
 
 // Motion arrows from SSL-Vision (field.ts estimates vx/vy and ax/ay per robot).
 const VEL_COLOR = "#f8fafc";
@@ -251,6 +256,8 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
           const telemetry = ours ? robotData?.[r.id] : null;
           const battery = telemetry ? batteryOverlay(r.team, telemetry.battery, scales) : null;
           const canOpen = ours && typeof onRobotClick === "function";
+          // command in effect (unification, this UI or replay) asks for the dribbler
+          const dribbling = !!telemetry?.command?.dribbler;
           return (
             <g
               key={`${r.team}-${r.id}`}
@@ -288,6 +295,18 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
                 />
               ) : null}
               <line x1={cx} y1={cy} x2={hx} y2={hy} stroke="#0b0f14" strokeWidth={22} strokeLinecap="round" />
+              {dribbling ? (
+                <circle
+                  cx={cx + DRIBBLER_OFFSET}
+                  cy={cy - DRIBBLER_OFFSET}
+                  r={DRIBBLER_R}
+                  fill={DRIBBLER_COLOR}
+                  stroke="#0b0f14"
+                  strokeWidth={10}
+                >
+                  <title>dribbler on</title>
+                </circle>
+              ) : null}
               {accMps2 >= ACC_MIN_MPS2 ? (
                 <MotionArrow cx={cx} cy={cy} dx={r.ax} dy={r.ay} len={clamp(ACC_BASE_MM + accMps2 * ACC_MM_PER_MPS2, 0, ACC_MAX_MM)} color={ACC_COLOR} width={18} head={70} />
               ) : null}
