@@ -48,6 +48,9 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
       </div>
       <div className={`game-robot-vision ${visionOnline ? "on" : "off"}`} title={visionOnline ? "Seen by SSL-Vision" : "Not seen by SSL-Vision"}>👁</div>
       <div className="game-robot-metrics">
+        <div className={`game-robot-drib ${dribbler ? "on" : "off"}`} title={dribbler ? "Dribbler on" : "Dribbler off"}>
+          <span className="game-robot-drib-dot" />
+        </div>
         <div className="game-robot-stat battery" title="Battery" style={{ color: robot ? batteryColor(robot.battery, thresholds) : undefined }}>
           {robot && robot.battery <= thresholds.batteryWarn ? "🪫" : "🔋"} {robot ? `${robot.battery.toFixed(2)}V` : "—"}
         </div>
@@ -56,9 +59,6 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
         </div>
         <div className={`game-robot-ir ${robot?.irBall ? "on" : "off"}`} title={robot?.irBall ? "IR sees ball" : "IR no ball"}>
           💡
-        </div>
-        <div className={`game-robot-drib ${dribbler ? "on" : "off"}`} title={dribbler ? "Dribbler on" : "Dribbler off"}>
-          <span className="game-robot-drib-dot" />
         </div>
         <div className="game-robot-stat capacitor" title="Capacitor charge" style={{ color: robot ? capacityColor(robot.kickLoad, thresholds) : undefined }}>
           ⚡ {robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}
@@ -71,10 +71,10 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
         <div className="game-robot-hover-title">#{id} · {label}</div>
         <div><span>Status</span><b>{robot ? (robot.online ? "online" : "offline") : "no telemetry"}</b></div>
         <div><span>Vision</span><b>{visionOnline ? "seen" : "missing"}</b></div>
+        <div><span>Dribbler</span><b>{dribbler ? "on" : "off"}</b></div>
         <div><span>Battery</span><b>{robot ? `${robot.battery.toFixed(2)} V` : "—"}</b></div>
         <div><span>Current</span><b>{robot ? robot.current.map((v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`).join(" / ") + " A" : "—"}</b></div>
         <div><span>IR ball</span><b>{robot?.irBall ? "yes" : "no"}</b></div>
-        <div><span>Dribbler</span><b>{dribbler ? "on" : "off"}</b></div>
         <div><span>Capacitor</span><b>{robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}</b></div>
         {alerts ? <div><span>Alerts</span><b>{alerts}</b></div> : null}
         <div className="game-robot-hover-foot">click to open robot page</div>
@@ -193,7 +193,7 @@ export default function Game() {
       <section className="game-robots-card">
         <div className="game-robots-head">
           <span>Robots</span>
-          <span className="game-robots-sub">🔋 bat · 🔌 cur · 🛑 risk · 💡 IR · ⚡ cap · ⚠️</span>
+          <span className="game-robots-sub">● dribbler · 🔋 bat · 🔌 cur · 🛑 risk · 💡 IR · ⚡ cap · ⚠️</span>
         </div>
         <div className="game-robots-list">
           {robotIds.map((id) => (

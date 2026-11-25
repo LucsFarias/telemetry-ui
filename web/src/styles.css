@@ -1850,7 +1850,7 @@ body {
 .game-robot-metrics {
   grid-column: auto;
   display: grid;
-  grid-template-columns: minmax(58px, 1.1fr) minmax(48px, 0.85fr) 17px 13px minmax(52px, 0.9fr) minmax(34px, 0.6fr);
+  grid-template-columns: 13px minmax(58px, 1.1fr) minmax(48px, 0.85fr) 17px minmax(52px, 0.9fr) minmax(34px, 0.6fr);
   align-items: center;
   gap: 2px;
   min-width: 0;
