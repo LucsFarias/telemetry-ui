@@ -40,6 +40,7 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   const currentPeak = robot?.current?.length ? Math.max(...robot.current.map((v) => Math.abs(v))) : null;
   // dribbler asked for by the command in effect (unification, this UI or replay)
   const dribbler = !!robot?.command?.dribbler;
+  const locked = !!robot?.command?.robotLockedToMove;
   return (
     <Link className={`game-robot-mini ${st}`} to={`/robot/${id}`}>
       <div className="game-robot-id">
@@ -48,6 +49,9 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
       </div>
       <div className={`game-robot-vision ${visionOnline ? "on" : "off"}`} title={visionOnline ? "Seen by SSL-Vision" : "Not seen by SSL-Vision"}>👁</div>
       <div className="game-robot-metrics">
+        <div className={`game-robot-drib locked ${locked ? "on" : "off"}`} title={locked ? "Locked to move" : "Not locked to move"}>
+          <span className="game-robot-drib-dot" />
+        </div>
         <div className={`game-robot-drib ${dribbler ? "on" : "off"}`} title={dribbler ? "Dribbler on" : "Dribbler off"}>
           <span className="game-robot-drib-dot" />
         </div>
@@ -71,6 +75,7 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
         <div className="game-robot-hover-title">#{id} · {label}</div>
         <div><span>Status</span><b>{robot ? (robot.online ? "online" : "offline") : "no telemetry"}</b></div>
         <div><span>Vision</span><b>{visionOnline ? "seen" : "missing"}</b></div>
+        <div><span>Locked to move</span><b>{locked ? "yes" : "no"}</b></div>
         <div><span>Dribbler</span><b>{dribbler ? "on" : "off"}</b></div>
         <div><span>Battery</span><b>{robot ? `${robot.battery.toFixed(2)} V` : "—"}</b></div>
         <div><span>Current</span><b>{robot ? robot.current.map((v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`).join(" / ") + " A" : "—"}</b></div>
@@ -193,7 +198,7 @@ export default function Game() {
       <section className="game-robots-card">
         <div className="game-robots-head">
           <span>Robots</span>
-          <span className="game-robots-sub">● dribbler · 🔋 bat · 🔌 cur · 🛑 risk · 💡 IR · ⚡ cap · ⚠️</span>
+          <span className="game-robots-sub">● locked · ● dribbler · 🔋 bat · 🔌 cur · 🛑 risk · 💡 IR · ⚡ cap · ⚠️</span>
         </div>
         <div className="game-robots-list">
           {robotIds.map((id) => (

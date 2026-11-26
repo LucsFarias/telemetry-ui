@@ -878,6 +878,7 @@ const CSV_COLUMNS = [
   "current_m1", "current_m2", "current_m3", "current_m4",
   "pwm_m1", "pwm_m2", "pwm_m3", "pwm_m4",
   "charge", "dribbler", "kick_strength", "dribbler_speed", "front", "chip",
+  "robot_locked_to_move",
 ] as const;
 
 function csvCell(value: unknown): string {
@@ -1036,6 +1037,7 @@ export async function exportLogAsCsv(id: string): Promise<LogFileInfo> {
               dribbler_speed: speed.dribblerSpeed,
               front: speed.front,
               chip: speed.chip,
+              robot_locked_to_move: speed.robotLockedToMove,
             })));
           }
         }

@@ -1850,7 +1850,7 @@ body {
 .game-robot-metrics {
   grid-column: auto;
   display: grid;
-  grid-template-columns: 13px minmax(58px, 1.1fr) minmax(48px, 0.85fr) 17px minmax(52px, 0.9fr) minmax(34px, 0.6fr);
+  grid-template-columns: 13px 13px minmax(58px, 1.1fr) minmax(48px, 0.85fr) 17px minmax(52px, 0.9fr) minmax(34px, 0.6fr);
   align-items: center;
   gap: 2px;
   min-width: 0;
@@ -1900,6 +1900,11 @@ body {
 .game-robot-drib.on .game-robot-drib-dot {
   background: #f97316;
   box-shadow: 0 0 5px rgba(249, 115, 22, 0.8);
+}
+/* robotLockedToMove: same dot in purple (same purple as the field dot) */
+.game-robot-drib.locked.on .game-robot-drib-dot {
+  background: #a855f7;
+  box-shadow: 0 0 5px rgba(168, 85, 247, 0.8);
 }
 .game-robot-risk {
   min-width: 0;

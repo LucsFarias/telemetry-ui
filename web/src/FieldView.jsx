@@ -36,6 +36,8 @@ const DRIBBLER_COLOR = "#f97316";
 const DRIBBLER_R = 28; // mm
 // Centre offset along x and y from the robot centre: clear of the green "ours" ring.
 const DRIBBLER_OFFSET = ROBOT_R * 1.3; // mm
+// Same dot on the top-left while the command has Speed.robotLockedToMove set.
+const LOCKED_COLOR = "#a855f7";
 
 // Motion arrows from SSL-Vision (field.ts estimates vx/vy and ax/ay per robot).
 const VEL_COLOR = "#f8fafc";
@@ -258,6 +260,7 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
           const canOpen = ours && typeof onRobotClick === "function";
           // command in effect (unification, this UI or replay) asks for the dribbler
           const dribbling = !!telemetry?.command?.dribbler;
+          const lockedToMove = !!telemetry?.command?.robotLockedToMove;
           return (
             <g
               key={`${r.team}-${r.id}`}
@@ -305,6 +308,18 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
                   strokeWidth={10}
                 >
                   <title>dribbler on</title>
+                </circle>
+              ) : null}
+              {lockedToMove ? (
+                <circle
+                  cx={cx - DRIBBLER_OFFSET}
+                  cy={cy - DRIBBLER_OFFSET}
+                  r={DRIBBLER_R}
+                  fill={LOCKED_COLOR}
+                  stroke="#0b0f14"
+                  strokeWidth={10}
+                >
+                  <title>locked to move</title>
                 </circle>
               ) : null}
               {accMps2 >= ACC_MIN_MPS2 ? (

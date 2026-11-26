@@ -21,6 +21,7 @@ export interface CommandView {
   kickStrength: number;
   dribbler: boolean;
   dribblerSpeed: number;
+  robotLockedToMove: boolean;
   feedbackPeriodMs: number;
   source: CommandSource;
   ageMs: number;
@@ -39,6 +40,7 @@ interface RawSpeed {
   kickStrength?: number;
   dribbler?: boolean;
   dribblerSpeed?: number;
+  robotLockedToMove?: boolean;
   feedbackPeriodMs?: number;
 }
 
@@ -62,6 +64,7 @@ export class CommandLog {
         kickStrength: num(s.kickStrength),
         dribbler: !!s.dribbler,
         dribblerSpeed: num(s.dribblerSpeed),
+        robotLockedToMove: !!s.robotLockedToMove,
         feedbackPeriodMs: num(s.feedbackPeriodMs),
         source,
         at: now,

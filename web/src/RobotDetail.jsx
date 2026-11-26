@@ -205,6 +205,7 @@ export default function RobotDetail() {
                     ["chip", data.command.chip],
                     ["charge", data.command.charge],
                     ["drib", data.command.dribbler],
+                    ["locked", data.command.robotLockedToMove],
                   ].map(([k, on]) => <span key={k} className={`command-flag ${on ? "on" : ""}`}>{k}</span>)}
                   <span>{data.command.source}{data.command.feedbackPeriodMs ? ` · fb ${data.command.feedbackPeriodMs} ms` : ""}</span>
                 </span>
