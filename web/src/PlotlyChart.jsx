@@ -10,6 +10,12 @@ const MUTED = "#7c8194";
 // stays smooth when each series is thinned to about this many points.
 const MAX_POINTS = 600;
 
+// Each chart redraws at most this often. The SSE pushes at 10 Hz and the robot
+// page has ~17 charts: one Plotly.react per chart per frame kept the page at
+// 100 % CPU (~7 fps) and the stream looked frozen. The newest data always wins.
+const REDRAW_MS = 250;
+const PLOT_CONFIG = { displayModeBar: false, responsive: true, scrollZoom: false };
+
 /**
  * Min/max decimation: each bucket keeps its lowest and highest point (in x
  * order), so spikes and steps survive the thinning, unlike every-nth sampling.
@@ -78,11 +84,15 @@ export function PlotlyChart({
   const ref = useRef(null);
   const lastPlotElRef = useRef(null);
   const hasPlotRef = useRef(false);
+  const lastDrawRef = useRef(0);
+  const timerRef = useRef(0);
+  const nextRef = useRef(null); // newest { el, data, layout } not drawn yet
   const visible = useMemo(() => finiteSeries(series, maxPoints), [series, maxPoints]);
 
   useEffect(() => {
     const el = ref.current;
     if (!visible.length) {
+      nextRef.current = null;
       if (hasPlotRef.current && lastPlotElRef.current) {
         Plotly.purge(lastPlotElRef.current);
         hasPlotRef.current = false;
@@ -137,16 +147,27 @@ export function PlotlyChart({
       },
     };
 
-    Plotly.react(el, data, layout, {
-      displayModeBar: false,
-      responsive: true,
-      scrollZoom: false,
-    });
-    hasPlotRef.current = true;
+    nextRef.current = { el, data, layout };
+    if (timerRef.current) return; // a redraw is already scheduled: it takes the newest
+    const draw = () => {
+      timerRef.current = 0;
+      const next = nextRef.current;
+      nextRef.current = null;
+      if (!next || !next.el.isConnected) return;
+      lastDrawRef.current = performance.now();
+      Plotly.react(next.el, next.data, next.layout, PLOT_CONFIG);
+      hasPlotRef.current = true;
+    };
+    const wait = REDRAW_MS - (performance.now() - lastDrawRef.current);
+    if (wait <= 0) draw(); // first draw (and any after a quiet spell) is immediate
+    else timerRef.current = setTimeout(draw, wait);
   }, [compact, height, showLegend, showSeriesInHover, unit, visible, yMax, yMin]);
 
   useEffect(() => {
     return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = 0;
+      nextRef.current = null;
       if (hasPlotRef.current && lastPlotElRef.current) {
         Plotly.purge(lastPlotElRef.current);
         hasPlotRef.current = false;

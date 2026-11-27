@@ -10,18 +10,30 @@ import { apiFetch } from "./api.js";
 
 const TelemetryContext = createContext(null);
 
-const HISTORY_LEN = 300; // fallback without samples: ~30 s at 10 Hz
 export const HISTORY_WINDOW_MS = 30_000;
 const HISTORY_MAX = 6000; // 30 s at 200 Hz, hard cap per robot
 
-/** Keep the last HISTORY_WINDOW_MS of samples (by sample time), capped. */
+// Buffers are trimmed in place only once they run this far past the window or
+// the cap, so the O(n) splice happens every few seconds instead of every frame.
+const TRIM_SLACK_MS = 3000;
+const TRIM_SLACK_SAMPLES = 600;
+const EMPTY_HISTORY = Object.freeze([]);
+
+/** Index of the first sample within the last HISTORY_WINDOW_MS (by sample time), capped. */
+function windowStart(buf) {
+  if (!buf.length) return 0;
+  const newest = buf[buf.length - 1].t;
+  let i = 0;
+  while (i < buf.length && newest - buf[i].t > HISTORY_WINDOW_MS) i++;
+  return Math.max(i, buf.length - HISTORY_MAX);
+}
+
+/** Drop old samples in place, but only past the slack (see TRIM_SLACK_*). */
 function trimHistory(buf) {
   if (!buf.length) return;
-  const newest = buf[buf.length - 1].t;
-  let drop = 0;
-  while (drop < buf.length && newest - buf[drop].t > HISTORY_WINDOW_MS) drop++;
-  drop = Math.max(drop, buf.length - HISTORY_MAX);
-  if (drop > 0) buf.splice(0, drop);
+  const overCap = buf.length > HISTORY_MAX + TRIM_SLACK_SAMPLES;
+  const overAge = buf[buf.length - 1].t - buf[0].t > HISTORY_WINDOW_MS + TRIM_SLACK_MS;
+  if (overCap || overAge) buf.splice(0, windowStart(buf));
 }
 
 /** Samples of `hist` within the last `ms` (by sample time). */
@@ -45,8 +57,13 @@ export function TelemetryProvider({ children }) {
   const [config, setConfig] = useState(null);
   const [connected, setConnected] = useState(false);
 
-  // rolling per-robot history (kept in a ref; components re-render via `robots`)
-  const historyRef = useRef({}); // { [id]: Array<{ t, r }> }
+  // Rolling per-robot history (kept in a ref; components re-render via `robots`).
+  // The buffers are appended in place on every SSE frame; getHistory() hands out
+  // a copy made at most once per change, and only for the robots actually read
+  // (copying all 16 buffers of up to 6000 samples on every frame was the cost).
+  const historyRef = useRef({}); // { [id]: Array<{ t, r, key }> }, mutable
+  const versionRef = useRef({}); // { [id]: number }, bumped on every append
+  const snapshotRef = useRef({}); // { [id]: { version, hist } }
   const historySourceRef = useRef("live");
 
   const reloadConfig = useCallback(
@@ -82,28 +99,31 @@ export function TelemetryProvider({ children }) {
       if (historySourceRef.current !== sourceKey) {
         historySourceRef.current = sourceKey;
         historyRef.current = {};
+        versionRef.current = {};
+        snapshotRef.current = {};
       }
       const byId = {};
       for (const r of state.robots) byId[r.id] = r;
+      const bufFor = (id) => historyRef.current[id] ?? (historyRef.current[id] = []);
+      const bump = (id) => { versionRef.current[id] = (versionRef.current[id] ?? 0) + 1; };
       if (Array.isArray(state.samples)) {
         // full-rate history: every feedback packet the backend saw since the
         // previous frame (see registry.ts sample ring)
-        // Each updated robot gets a NEW array: consumers memoize on the history
-        // reference (useMemo([hist])), and in-place push left them frozen.
-        const fresh = {};
+        const touched = new Set();
         for (const s of state.samples) {
-          const buf = fresh[s.id] ?? (fresh[s.id] = [...(historyRef.current[s.id] ?? [])]);
+          const buf = bufFor(s.id);
           const last = buf[buf.length - 1];
           if (last && s.t < last.t) continue; // stale frame from before a jump
           buf.push({ t: s.t, r: s, key: s.seq });
+          touched.add(s.id);
         }
-        for (const [id, buf] of Object.entries(fresh)) {
-          trimHistory(buf);
-          historyRef.current[id] = buf;
+        for (const id of touched) {
+          trimHistory(historyRef.current[id]);
+          bump(id);
         }
       }
       else for (const r of state.robots) {
-        const buf = historyRef.current[r.id] ?? (historyRef.current[r.id] = []);
+        const buf = bufFor(r.id);
         // While replay is paused the backend keeps streaming the same current
         // replay frame. Keep one sample for newly visible robots, but do not
         // append duplicate paused frames; Robot detail charts should hold.
@@ -115,8 +135,9 @@ export function TelemetryProvider({ children }) {
         const last = buf[buf.length - 1];
         const duplicate = sampleKey !== null && last?.key === sampleKey;
         if ((!holdHistory || buf.length === 0) && !duplicate) {
-          // new array (not push) so memoized consumers see the change
-          historyRef.current[r.id] = [...buf, { t: replayState?.active ? replayState.currentMs : state.ts, r, key: sampleKey }].slice(-HISTORY_LEN);
+          buf.push({ t: replayState?.active ? replayState.currentMs : state.ts, r, key: sampleKey });
+          trimHistory(buf);
+          bump(r.id);
         }
       }
       setRobots(byId);
@@ -152,7 +173,18 @@ export function TelemetryProvider({ children }) {
     return () => es.close();
   }, [reloadConfig]);
 
-  const getHistory = useCallback((id) => historyRef.current[id] ?? [], []);
+  // A new array only when the robot's history changed since the last read, so
+  // consumers memoizing on the reference (useMemo([hist])) still see updates.
+  const getHistory = useCallback((id) => {
+    const buf = historyRef.current[id];
+    if (!buf?.length) return EMPTY_HISTORY;
+    const version = versionRef.current[id] ?? 0;
+    const snap = snapshotRef.current[id];
+    if (snap && snap.version === version) return snap.hist;
+    const hist = buf.slice(windowStart(buf)); // the trim slack stays out of view
+    snapshotRef.current[id] = { version, hist };
+    return hist;
+  }, []);
 
   const setGameOnRemote = useCallback(async (next) => {
     // optimistic: flip the UI immediately, then reconcile via /api/config
