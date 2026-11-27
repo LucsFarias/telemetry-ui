@@ -5,8 +5,9 @@
  */
 
 import { useEffect } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import RobotRail from "./RobotRail.jsx";
+import { ErrorBoundary } from "./ErrorBoundary.jsx";
 import { TopBar } from "./TopBar.jsx";
 import { ReplayBar } from "./ReplayBar.jsx";
 import { useTelemetry } from "./TelemetryProvider.jsx";
@@ -16,6 +17,7 @@ const BASE_TITLE = "Robot Telemetry Monitor";
 export default function AppShell() {
   const { replay } = useTelemetry();
   const replaying = !!replay?.active;
+  const location = useLocation();
 
   // the browser tab says REPLAY too, so a background tab is never mistaken for live
   useEffect(() => {
@@ -30,7 +32,10 @@ export default function AppShell() {
         <TopBar />
         <ReplayBar />
         <div className="shell-content">
-          <Outlet />
+          {/* keyed by route: leaving a page that crashed resets the boundary */}
+          <ErrorBoundary key={location.pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </div>
     </div>

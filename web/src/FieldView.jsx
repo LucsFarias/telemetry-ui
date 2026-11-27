@@ -143,7 +143,9 @@ function RobotTooltip({ hover, ours, data, name, thresholds, canOpen }) {
     left = Math.max(M, Math.min(left, cw - w - M));
     let top = py - h / 2;
     top = Math.max(M, Math.min(top, ch - h - M));
-    setPos({ left, top, ready: true });
+    // `data` changes on every SSE frame: bail out when nothing moved, or this
+    // effect forced an extra synchronous render per frame while hovering
+    setPos((p) => (p.ready && p.left === left && p.top === top ? p : { left, top, ready: true }));
   }, [px, py, cw, ch, ours, data, name]);
 
   return (

@@ -99,6 +99,7 @@ export default function Settings() {
   const [network, setNetwork] = useState(DEFAULT_NETWORK);
   const [interfaces, setInterfaces] = useState([]);
   const [replayBroadcast, setReplayBroadcast] = useState(false);
+  const [visionFilter, setVisionFilter] = useState(false);
   const [status, setStatus] = useState("");
 
   useEffect(() => {
@@ -112,6 +113,7 @@ export default function Settings() {
     setNetwork(prunedNetwork);
     setInterfaces(currentInterfaces);
     setReplayBroadcast(!!config.replayBroadcast);
+    setVisionFilter(!!config.visionFilter);
   }, [config]);
 
   const numHandler = (obj, setter, key) => (e) => {
@@ -161,6 +163,7 @@ export default function Settings() {
           maxRobots: Number(maxRobots),
           names,
           replayBroadcast,
+          visionFilter,
           network: {
             telemetry:      endpointPayload(network.telemetry),
             vision:         endpointPayload(network.vision),
@@ -306,6 +309,18 @@ export default function Settings() {
                 type="checkbox"
                 checked={replayBroadcast}
                 onChange={(e) => setReplayBroadcast(e.target.checked)}
+              />
+            </label>
+            <label className={`field replay-toggle ${visionFilter ? "on" : "off"}`}>
+              <span>
+                Vision filter (Kalman)
+                <small>Fuses the cameras, rejects outlier detections and estimates velocity with a Kalman filter. Applies to the field view, replay and test analysis.</small>
+              </span>
+              <b className={`settings-chip ${visionFilter ? "live" : "muted"}`}>{visionFilter ? "ON" : "OFF"}</b>
+              <input
+                type="checkbox"
+                checked={visionFilter}
+                onChange={(e) => setVisionFilter(e.target.checked)}
               />
             </label>
             <div className="endpoint-card http-endpoint-card">

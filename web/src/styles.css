@@ -1879,9 +1879,11 @@ body {
   opacity: 0.26;
   filter: grayscale(1);
 }
+/* text-shadow instead of filter: drop-shadow — far cheaper to repaint at 10 Hz */
 .game-robot-ir.on {
   opacity: 1;
-  filter: drop-shadow(0 0 4px rgba(255, 236, 140, 0.85));
+  filter: none;
+  text-shadow: 0 0 4px rgba(255, 236, 140, 0.85);
 }
 /* dribbler: orange dot while the command has it on, grey when off (same orange as the field dot) */
 .game-robot-drib {
@@ -1916,17 +1918,18 @@ body {
 .game-robot-risk.on {
   color: var(--yellow);
   opacity: 1;
-  filter: drop-shadow(0 0 4px rgba(224, 169, 46, 0.75));
+  text-shadow: 0 0 4px rgba(224, 169, 46, 0.75);
 }
 .game-robot-vision {
   justify-self: center;
   font-size: 13px;
   opacity: 0.12;
-  filter: grayscale(1) blur(0.2px);
+  filter: grayscale(1);
 }
 .game-robot-vision.on {
   opacity: 1;
-  filter: drop-shadow(0 0 4px rgba(79, 142, 240, 0.75));
+  filter: none;
+  text-shadow: 0 0 4px rgba(79, 142, 240, 0.75);
 }
 .game-robot-alert {
   min-width: 0;
@@ -5022,4 +5025,21 @@ body {
   .mc-hint { display: none; }
   .mc-btn { height: 52px; }
   .mc-stop { height: 46px; }
+}
+
+/* ErrorBoundary.jsx: a page that crashed while rendering */
+.page-error {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 16px;
+  padding: 14px;
+  border: 1px solid var(--red);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+.page-error code {
+  color: var(--red);
+  white-space: pre-wrap;
+  word-break: break-word;
 }

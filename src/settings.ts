@@ -80,6 +80,7 @@ export interface Settings {
   network: Network;
   gameOn: boolean; // when true, backend refuses to forward robot control commands
   replayBroadcast: boolean; // when true, replay re-emits vision/referee to replay endpoints
+  visionFilter: boolean; // when true, SSL-Vision detections go through the Kalman filter (visionFilter.ts)
 }
 
 const DEFAULT_NAMES: Record<string, string> = {
@@ -124,6 +125,7 @@ function defaults(): Settings {
     },
     gameOn: false,
     replayBroadcast: false,
+    visionFilter: false,
   };
 }
 
@@ -195,6 +197,7 @@ function normalize(input: Partial<Settings> | undefined, base: Settings): Settin
     },
     gameOn: typeof input?.gameOn === "boolean" ? input.gameOn : base.gameOn,
     replayBroadcast: typeof input?.replayBroadcast === "boolean" ? input.replayBroadcast : base.replayBroadcast,
+    visionFilter: typeof input?.visionFilter === "boolean" ? input.visionFilter : base.visionFilter,
   };
 }
 

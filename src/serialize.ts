@@ -217,6 +217,7 @@ export function serializeConfig() {
     gameOn: s.gameOn,
     runtimeMode: RUNTIME_MODE,
     replayBroadcast: s.replayBroadcast,
+    visionFilter: s.visionFilter,
     staleMs: STALE_MS,
     network: s.network,
     localInterfaces: listNetworkInterfaces(),

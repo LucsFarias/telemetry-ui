@@ -156,8 +156,13 @@ export class Collector {
   });
   private localIp = "";
   private unsubscribeSettings: (() => void) | null = null;
+  private unsubscribeVisionFilter: (() => void) | null = null;
 
   async start(): Promise<void> {
+    // vision filter applies to live and replay alike, offline mode included
+    this.field.setFilter(getSettings().visionFilter);
+    this.unsubscribeVisionFilter = onSettingsChange((next) => this.field.setFilter(next.visionFilter));
+
     if (OFFLINE_MODE) {
       console.log("collector running in offline analysis mode");
       return;
@@ -497,6 +502,7 @@ export class Collector {
 
   stop(): void {
     if (this.unsubscribeSettings) this.unsubscribeSettings();
+    if (this.unsubscribeVisionFilter) this.unsubscribeVisionFilter();
     if (this.reopenTimer) { clearInterval(this.reopenTimer); this.reopenTimer = null; }
     this.pis.stop();
     this.robotTable.save();

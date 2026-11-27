@@ -5,7 +5,7 @@
  * Both feeds come from the shared SSE stream via useTelemetry.
  */
 
-import { useMemo } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTelemetry } from "./TelemetryProvider.jsx";
 import { usePageHeader } from "./PageHeaderContext.jsx";
@@ -33,6 +33,8 @@ const activeYellowText = (team) => {
 };
 
 function RobotMini({ id, robot, name, thresholds, visionOnline }) {
+  // the hover card is only mounted while hovered (CSS still controls its look)
+  const [hovered, setHovered] = useState(false);
   const st = robotStatus(robot);
   const critical = robot?.alerts?.some((a) => a.level === "critical");
   const alerts = robot?.alerts?.length ?? 0;
@@ -42,7 +44,12 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
   const dribbler = !!robot?.command?.dribbler;
   const locked = !!robot?.command?.robotLockedToMove;
   return (
-    <Link className={`game-robot-mini ${st}`} to={`/robot/${id}`}>
+    <Link
+      className={`game-robot-mini ${st}`}
+      to={`/robot/${id}`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
       <div className="game-robot-id">
         <RobotPattern id={id} size={18} />
         <span>#{id}</span>
@@ -71,22 +78,53 @@ function RobotMini({ id, robot, name, thresholds, visionOnline }) {
           {alerts ? `⚠️ ${alerts}` : "✓"}
         </div>
       </div>
-      <div className="game-robot-hover">
-        <div className="game-robot-hover-title">#{id} · {label}</div>
-        <div><span>Status</span><b>{robot ? (robot.online ? "online" : "offline") : "no telemetry"}</b></div>
-        <div><span>Vision</span><b>{visionOnline ? "seen" : "missing"}</b></div>
-        <div><span>Locked to move</span><b>{locked ? "yes" : "no"}</b></div>
-        <div><span>Dribbler</span><b>{dribbler ? "on" : "off"}</b></div>
-        <div><span>Battery</span><b>{robot ? `${robot.battery.toFixed(2)} V` : "—"}</b></div>
-        <div><span>Current</span><b>{robot ? robot.current.map((v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`).join(" / ") + " A" : "—"}</b></div>
-        <div><span>IR ball</span><b>{robot?.irBall ? "yes" : "no"}</b></div>
-        <div><span>Capacitor</span><b>{robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}</b></div>
-        {alerts ? <div><span>Alerts</span><b>{alerts}</b></div> : null}
-        <div className="game-robot-hover-foot">click to open robot page</div>
-      </div>
+      {hovered ? (
+        <div className="game-robot-hover">
+          <div className="game-robot-hover-title">#{id} · {label}</div>
+          <div><span>Status</span><b>{robot ? (robot.online ? "online" : "offline") : "no telemetry"}</b></div>
+          <div><span>Vision</span><b>{visionOnline ? "seen" : "missing"}</b></div>
+          <div><span>Locked to move</span><b>{locked ? "yes" : "no"}</b></div>
+          <div><span>Dribbler</span><b>{dribbler ? "on" : "off"}</b></div>
+          <div><span>Battery</span><b>{robot ? `${robot.battery.toFixed(2)} V` : "—"}</b></div>
+          <div><span>Current</span><b>{robot ? robot.current.map((v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`).join(" / ") + " A" : "—"}</b></div>
+          <div><span>IR ball</span><b>{robot?.irBall ? "yes" : "no"}</b></div>
+          <div><span>Capacitor</span><b>{robot ? `${robot.kickLoad.toFixed(0)}%` : "—"}</b></div>
+          {alerts ? <div><span>Alerts</span><b>{alerts}</b></div> : null}
+          <div className="game-robot-hover-foot">click to open robot page</div>
+        </div>
+      ) : null}
     </Link>
   );
 }
+
+/**
+ * What a RobotMini shows, as text: the SSE hands over brand-new robot objects
+ * 10x per second, so a shallow memo would never skip. Comparing the rendered
+ * values lets the 16 rows skip re-rendering when nothing visible changed.
+ */
+function robotMiniKey(r) {
+  if (!r) return "";
+  const alerts = r.alerts ?? [];
+  return [
+    r.online ? 1 : 0,
+    alerts.length,
+    alerts.some((a) => a.level === "critical") ? 1 : 0,
+    r.battery?.toFixed(2),
+    r.kickLoad?.toFixed(0),
+    r.irBall ? 1 : 0,
+    (r.current ?? []).map((v) => v.toFixed(1)).join(","),
+    r.command?.dribbler ? 1 : 0,
+    r.command?.robotLockedToMove ? 1 : 0,
+  ].join("|");
+}
+
+const MemoRobotMini = memo(RobotMini, (a, b) =>
+  a.id === b.id &&
+  a.name === b.name &&
+  a.thresholds === b.thresholds &&
+  a.visionOnline === b.visionOnline &&
+  robotMiniKey(a.robot) === robotMiniKey(b.robot),
+);
 
 function GcDetailPanel({ gc, field, sourceLabel = "LIVE" }) {
   const online = !!gc?.online;
@@ -164,6 +202,8 @@ export default function Game() {
     return seen;
   }, [field, ourTeam]);
 
+  const openRobot = useCallback((id) => navigate(`/robot/${id}`), [navigate]);
+
   usePageHeader({ title: "Game" });
 
   return (
@@ -191,7 +231,7 @@ export default function Game() {
           names={config?.names}
           thresholds={thresholds}
           scales={scales}
-          onRobotClick={(id) => navigate(`/robot/${id}`)}
+          onRobotClick={openRobot}
         />
       </div>
 
@@ -202,7 +242,7 @@ export default function Game() {
         </div>
         <div className="game-robots-list">
           {robotIds.map((id) => (
-            <RobotMini
+            <MemoRobotMini
               key={id}
               id={id}
               robot={robots[id]}

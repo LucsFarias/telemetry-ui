@@ -7,9 +7,14 @@
  * SSL-Vision sends one SSL_DetectionFrame per camera at a high rate; a robot may
  * be seen by several cameras, so we key positions by (team, id) and keep the
  * freshest sighting rather than trusting any single frame to hold every robot.
+ *
+ * With the vision filter on (setFilter), robot detections go through a per-robot
+ * Kalman filter (visionFilter.ts) instead: cameras are fused, outliers rejected and
+ * velocity comes from the filter state.
  */
 
 import { VISION_STALE_MS } from "./config";
+import { VisionTracker, type FilterStats } from "./visionFilter";
 
 export interface FieldGeometry {
   fieldLength: number; // mm, goal-to-goal (x)
@@ -114,6 +119,24 @@ export class FieldRegistry {
   private ball: { ball: FieldBall; t: number } | null = null;
   private lastPacket = 0;
   private packets = 0;
+  private filterOn = false;
+  private tracker = new VisionTracker();
+
+  /** Turns the Kalman vision filter on/off; tracks restart so the two modes never mix. */
+  setFilter(on: boolean): void {
+    if (on === this.filterOn) return;
+    this.filterOn = on;
+    this.robots.clear();
+    this.tracker = new VisionTracker();
+  }
+
+  get filtering(): boolean {
+    return this.filterOn;
+  }
+
+  get filterStats(): FilterStats {
+    return this.tracker.stats;
+  }
 
   ingest(pkt: RawWrapper, now = performance.now()): void {
     this.lastPacket = now;
@@ -134,6 +157,10 @@ export class FieldRegistry {
         const x = num(r.x);
         const y = num(r.y);
         const prev = this.robots.get(key);
+        if (this.filterOn) {
+          this.upsertFiltered(team, id, key, capS, x, y, num(r.orientation), now, prev);
+          continue;
+        }
         let vx = 0;
         let vy = 0;
         let ax = 0;
@@ -177,11 +204,49 @@ export class FieldRegistry {
     }
   }
 
+  /** Filter mode: Kalman pose/velocity; acceleration from the filtered velocity, smoothed as above. */
+  private upsertFiltered(
+    team: "blue" | "yellow", id: number, key: string,
+    capS: number, x: number, y: number, w: number, now: number, prev: Track | undefined,
+  ): void {
+    const { pose } = this.tracker.update(key, capS, x / 1000, y / 1000, w);
+    if (!pose) return; // outlier, stale or not yet confirmed: keep showing the previous estimate
+    const vx = pose.vx * 1000;
+    const vy = pose.vy * 1000;
+    let ax = 0;
+    let ay = 0;
+    let baseCap = pose.t;
+    let baseVx = vx;
+    let baseVy = vy;
+    if (prev) {
+      const dt = pose.t - prev.capS;
+      if (dt >= 0 && dt < VEL_MIN_DT_S) {
+        // same instant (other camera): keep the acceleration base
+        ax = prev.robot.ax; ay = prev.robot.ay;
+        baseCap = prev.capS; baseVx = prev.baseX; baseVy = prev.baseY;
+      } else if (dt >= VEL_MIN_DT_S && dt <= VEL_MAX_DT_S) {
+        const b = 1 - Math.exp(-dt / ACC_TAU_S);
+        ax = prev.robot.ax + b * ((vx - prev.baseX) / dt - prev.robot.ax);
+        ay = prev.robot.ay + b * ((vy - prev.baseY) / dt - prev.robot.ay);
+      }
+    }
+    this.robots.set(key, {
+      t: now,
+      capS: baseCap,
+      // in filter mode the base is the velocity the acceleration is measured from
+      baseX: baseVx,
+      baseY: baseVy,
+      robot: { team, id, x: pose.x * 1000, y: pose.y * 1000, orientation: pose.w, vx, vy, ax, ay },
+    });
+  }
+
   view(staleMs: number = VISION_STALE_MS, now = performance.now()): FieldSnapshot {
     const robots: FieldRobot[] = [];
     for (const [key, entry] of this.robots) {
-      if (now - entry.t >= staleMs) this.robots.delete(key);
-      else robots.push(entry.robot);
+      if (now - entry.t >= staleMs) {
+        this.robots.delete(key);
+        this.tracker.delete(key);
+      } else robots.push(entry.robot);
     }
     if (this.ball && now - this.ball.t >= staleMs) this.ball = null;
 
@@ -203,6 +268,7 @@ export class FieldRegistry {
   clear(): void {
     this.geometry = null;
     this.robots.clear();
+    this.tracker = new VisionTracker();
     this.ball = null;
     this.lastPacket = 0;
   }
