@@ -64,9 +64,6 @@ function pingOnce(ip: string): Promise<{ reachable: boolean; timeMs: number | nu
 import { TestRunner } from "./testRunner";
 import { KICK_STRENGTH_MAX_MS } from "./sender";
 import { analyzeLog, deleteSidecar, metricsCsv } from "./testLog";
-
-/** ?filter=1|0 overrides the vision filter setting for one analysis (A/B comparisons). */
-const visionOpts = (v: string | null) => (v === "1" ? { filter: true } : v === "0" ? { filter: false } : {});
 import { listTestRuns, readBaseline, saveBaseline, type Baseline } from "./baseline";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -389,7 +386,6 @@ async function main(): Promise<void> {
           id,
           robot !== null && robot !== "" ? Number(robot) : undefined,
           team === "blue" || team === "yellow" ? team : undefined,
-          visionOpts(query.get("filter")),
         ));
       } catch (e) {
         sendJson(res, { error: (e as Error).message }, 400);
@@ -406,7 +402,6 @@ async function main(): Promise<void> {
           id,
           robot !== null && robot !== "" ? Number(robot) : undefined,
           team === "blue" || team === "yellow" ? team : undefined,
-          visionOpts(query.get("filter")),
         );
         res.writeHead(200, {
           "Content-Type": "text/csv; charset=utf-8",

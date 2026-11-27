@@ -11,8 +11,7 @@
     "install:web": "npm --prefix web install",
     "dev": "concurrently -n api,web -c blue,green \"tsx watch src/server.ts\" \"npm --prefix web run dev\"",
     "kill:fakes": "pids=$(ps -axo pid=,command= | awk '/fake_(robot|vision|gc)\\.py/ && !/awk/ {print $1}'); if [ -n \"$pids\" ]; then kill $pids && echo \"Killed fake packet emitters: $pids\"; else echo \"No fake packet emitters running\"; fi",
-    "start": "npm run serve",
-    "eval:vision": "tsx scripts/vision-eval.ts"
+    "start": "npm run serve"
   },
   "dependencies": {
     "protobufjs": "^7.4.0",

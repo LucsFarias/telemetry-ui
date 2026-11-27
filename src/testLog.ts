@@ -16,12 +16,6 @@ import { loadFeedbackType, loadWrapperMessageType } from "./proto";
 import { loadVisionWrapperType } from "./visionProto";
 import { getSettings, type TeamColor } from "./settings";
 import { analyze, type Cmd, type Row } from "./metrics";
-import { VisionTracker, type FilterStats } from "./visionFilter";
-
-export interface VisionOptions {
-  /** Run the detections through the Kalman vision filter (default: the Settings toggle). */
-  filter?: boolean;
-}
 
 export const TESTS_DIR = path.join(LOGS_DIR, "tests");
 const VISION = 1;
@@ -104,7 +98,7 @@ export interface LogRows {
   robots: Array<{ id: number; feedback: number }>;
   rows: Row[];
   sidecar: TestSidecar | null;
-  vision: { samples: number; cameras: number[]; filtered: boolean; filter?: FilterStats };
+  vision: { samples: number; cameras: number[] };
 }
 
 interface VisionSample {
@@ -139,24 +133,8 @@ function visionAt(byCamera: Map<number, VisionSample[]>, t: number): [number, nu
   return n ? [sx / n, sy / n, Math.atan2(ss, sc)] : null;
 }
 
-/** All cameras through the Kalman filter, as one series (key -1) for visionAt(). */
-function filterVision(byCamera: Map<number, VisionSample[]>): { series: Map<number, VisionSample[]>; stats: FilterStats } {
-  const all = [...byCamera.values()].flat().sort((a, b) => a.t - b.t);
-  const tracker = new VisionTracker();
-  const out: VisionSample[] = [];
-  for (const s of all) {
-    const { pose } = tracker.update("robot", s.t, s.x, s.y, s.w);
-    if (!pose) continue;
-    const sample = { t: s.t, x: pose.x, y: pose.y, w: pose.w };
-    if (out.length && out[out.length - 1].t === s.t) out[out.length - 1] = sample; // same frame, other camera
-    else out.push(sample);
-  }
-  return { series: new Map([[-1, out]]), stats: tracker.stats };
-}
-
 /** Metrics rows for one robot (default: the sidecar's robot, else the one with most feedback). */
-export function rowsFromLog(id: string, robotId?: number, team?: TeamColor, opts: VisionOptions = {}): LogRows {
-  const useFilter = opts.filter ?? getSettings().visionFilter;
+export function rowsFromLog(id: string, robotId?: number, team?: TeamColor): LogRows {
   const file = logPath(id);
   if (!file) throw new Error("log not found");
   const sidecar = readSidecar(id);
@@ -175,7 +153,7 @@ export function rowsFromLog(id: string, robotId?: number, team?: TeamColor, opts
   }
   const robots = [...counts.entries()].map(([rid, feedback]) => ({ id: rid, feedback })).sort((a, b) => a.id - b.id);
   const rid = robotId ?? sidecar?.robotId ?? [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  if (rid === undefined) return { robotId: -1, team: color, robots, rows: [], sidecar, vision: { samples: 0, cameras: [], filtered: useFilter } };
+  if (rid === undefined) return { robotId: -1, team: color, robots, rows: [], sidecar, vision: { samples: 0, cameras: [] } };
 
   // command timeline for this robot: (time, command) at every change, zero when stale
   const timeline: Array<{ t: number; cmd: Cmd }> = [];
@@ -282,10 +260,9 @@ export function rowsFromLog(id: string, robotId?: number, team?: TeamColor, opts
   }
   // vision pose at each feedback time (field frame, m and rad); vision_valid = 0 when unseen
   for (const samples of byCamera.values()) samples.sort((a, b) => a.t - b.t);
-  const filtered = useFilter && visionSamples ? filterVision(byCamera) : null;
   if (visionSamples) {
     for (const row of rows) {
-      const v = visionAt(filtered?.series ?? byCamera, row.pc_time);
+      const v = visionAt(byCamera, row.pc_time);
       row.vision_valid = v ? 1 : 0;
       row.vision_x = v ? v[0] : 0;
       row.vision_y = v ? v[1] : 0;
@@ -294,23 +271,18 @@ export function rowsFromLog(id: string, robotId?: number, team?: TeamColor, opts
   }
   return {
     robotId: rid, team: color, robots, rows, sidecar,
-    vision: {
-      samples: visionSamples,
-      cameras: [...byCamera.keys()].sort((a, b) => a - b),
-      filtered: useFilter,
-      ...(filtered ? { filter: filtered.stats } : {}),
-    },
+    vision: { samples: visionSamples, cameras: [...byCamera.keys()].sort((a, b) => a - b) },
   };
 }
 
-export function analyzeLog(id: string, robotId?: number, team?: TeamColor, opts: VisionOptions = {}) {
-  const { robotId: rid, team: color, robots, rows, sidecar, vision } = rowsFromLog(id, robotId, team, opts);
+export function analyzeLog(id: string, robotId?: number, team?: TeamColor) {
+  const { robotId: rid, team: color, robots, rows, sidecar, vision } = rowsFromLog(id, robotId, team);
   return { id, robotId: rid, team: color, robots, sidecar, visionSource: vision, ...analyze(rows) };
 }
 
 /** As linhas das métricas em CSV (campos do Feedback + comando + passo + visão), para análise offline. */
-export function metricsCsv(id: string, robotId?: number, team?: TeamColor, opts: VisionOptions = {}): string {
-  const { rows } = rowsFromLog(id, robotId, team, opts);
+export function metricsCsv(id: string, robotId?: number, team?: TeamColor): string {
+  const { rows } = rowsFromLog(id, robotId, team);
   if (!rows.length) return "";
   const feedbackCols = loadFeedbackType().fieldsArray.map((f) => f.name);
   const cols = ["pc_time", ...feedbackCols, "cmd_vx", "cmd_vy", "cmd_w", "step_index", "step_start"];

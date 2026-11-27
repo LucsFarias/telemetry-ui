@@ -65,48 +65,6 @@ export function TelemetryProvider({ children }) {
     reloadConfig();
 
     const es = new EventSource("/stream");
-    // Frames are parsed and folded into history as they arrive (cheap), but the
-    // React state is applied at most once per animation frame, from the newest
-    // frame. Rendering every SSE frame let a slow render (GC pause, busy page)
-    // build a backlog the page never caught up with until a reload.
-    let pending = null;
-    let raf = 0;
-    const apply = () => {
-      raf = 0;
-      const state = pending;
-      pending = null;
-      if (!state) return;
-      const byId = {};
-      for (const r of state.robots) byId[r.id] = r;
-      setRobots(byId);
-      setSummary(state.summary);
-      setField(state.field ?? null);
-      setGc(state.gameController ?? null);
-      setRecording(state.recording ?? { active: false, id: null, name: "", durationMs: 0, bytes: 0 });
-      setReplay(state.replay ?? null);
-      setGameOn(!!state.gameOn);
-      setRuntimeMode(state.runtimeMode === "offline" ? "offline" : "live");
-      setConfig((prev) => {
-        const team = state.team ?? prev?.team ?? "blue";
-        const teamMode = state.teamMode ?? prev?.teamMode ?? "auto";
-        const detectedTeam = state.detectedTeam ?? null;
-        if (
-          prev &&
-          prev.team === team &&
-          prev.teamMode === teamMode &&
-          prev.detectedTeam === detectedTeam
-        ) {
-          return prev;
-        }
-        return {
-          ...(prev ?? {}),
-          team,
-          teamMode,
-          detectedTeam,
-        };
-      });
-      setConnected(true);
-    };
     es.onopen = () => setConnected(true);
     es.onerror = () => setConnected(false);
     es.onmessage = (e) => {
@@ -125,6 +83,8 @@ export function TelemetryProvider({ children }) {
         historySourceRef.current = sourceKey;
         historyRef.current = {};
       }
+      const byId = {};
+      for (const r of state.robots) byId[r.id] = r;
       if (Array.isArray(state.samples)) {
         // full-rate history: every feedback packet the backend saw since the
         // previous frame (see registry.ts sample ring)
@@ -159,14 +119,37 @@ export function TelemetryProvider({ children }) {
           historyRef.current[r.id] = [...buf, { t: replayState?.active ? replayState.currentMs : state.ts, r, key: sampleKey }].slice(-HISTORY_LEN);
         }
       }
-      pending = state;
-      if (!raf) raf = requestAnimationFrame(apply);
+      setRobots(byId);
+      setSummary(state.summary);
+      setField(state.field ?? null);
+      setGc(state.gameController ?? null);
+      setRecording(state.recording ?? { active: false, id: null, name: "", durationMs: 0, bytes: 0 });
+      setReplay(state.replay ?? null);
+      setGameOn(!!state.gameOn);
+      setRuntimeMode(state.runtimeMode === "offline" ? "offline" : "live");
+      setConfig((prev) => {
+        const team = state.team ?? prev?.team ?? "blue";
+        const teamMode = state.teamMode ?? prev?.teamMode ?? "auto";
+        const detectedTeam = state.detectedTeam ?? null;
+        if (
+          prev &&
+          prev.team === team &&
+          prev.teamMode === teamMode &&
+          prev.detectedTeam === detectedTeam
+        ) {
+          return prev;
+        }
+        return {
+          ...(prev ?? {}),
+          team,
+          teamMode,
+          detectedTeam,
+        };
+      });
+      setConnected(true);
     };
 
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      es.close();
-    };
+    return () => es.close();
   }, [reloadConfig]);
 
   const getHistory = useCallback((id) => historyRef.current[id] ?? [], []);
