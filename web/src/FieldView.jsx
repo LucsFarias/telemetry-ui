@@ -32,10 +32,13 @@ const TEAM_FILL = { blue: "#3b82f6", yellow: "#eab308" };
 const HIGHLIGHT = "#22d3ee";
 const OURS = "#33c46a"; // green border for our (RoboCIn) robots
 // Small dot on the robot's top-right while its command has the dribbler on.
+// It shows the command in effect, not the motor: the feedback has no dribbler state.
 const DRIBBLER_COLOR = "#f97316";
 const DRIBBLER_R = 28; // mm
 // Centre offset along x and y from the robot centre: clear of the green "ours" ring.
 const DRIBBLER_OFFSET = ROBOT_R * 1.3; // mm
+// On the highlighted robot the dots move out past the cyan ring (outer edge ~158 mm).
+const DRIBBLER_OFFSET_HIGHLIGHT = ROBOT_R * 1.6; // mm
 // Same dot on the top-left while the command has Speed.robotLockedToMove set.
 const LOCKED_COLOR = "#a855f7";
 
@@ -261,6 +264,7 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
           // command in effect (unification, this UI or replay) asks for the dribbler
           const dribbling = !!telemetry?.command?.dribbler;
           const lockedToMove = !!telemetry?.command?.robotLockedToMove;
+          const dotOffset = mine ? DRIBBLER_OFFSET_HIGHLIGHT : DRIBBLER_OFFSET;
           return (
             <g
               key={`${r.team}-${r.id}`}
@@ -300,26 +304,26 @@ export function FieldView({ field, team = "blue", highlightId, ourTeam, robotDat
               <line x1={cx} y1={cy} x2={hx} y2={hy} stroke="#0b0f14" strokeWidth={22} strokeLinecap="round" />
               {dribbling ? (
                 <circle
-                  cx={cx + DRIBBLER_OFFSET}
-                  cy={cy - DRIBBLER_OFFSET}
+                  cx={cx + dotOffset}
+                  cy={cy - dotOffset}
                   r={DRIBBLER_R}
                   fill={DRIBBLER_COLOR}
                   stroke="#0b0f14"
                   strokeWidth={10}
                 >
-                  <title>dribbler on</title>
+                  <title>dribbler on (commanded)</title>
                 </circle>
               ) : null}
               {lockedToMove ? (
                 <circle
-                  cx={cx - DRIBBLER_OFFSET}
-                  cy={cy - DRIBBLER_OFFSET}
+                  cx={cx - dotOffset}
+                  cy={cy - dotOffset}
                   r={DRIBBLER_R}
                   fill={LOCKED_COLOR}
                   stroke="#0b0f14"
                   strokeWidth={10}
                 >
-                  <title>locked to move</title>
+                  <title>locked to move (commanded)</title>
                 </circle>
               ) : null}
               {accMps2 >= ACC_MIN_MPS2 ? (
