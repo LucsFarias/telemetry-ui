@@ -8,7 +8,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { settingsPath } from "./paths";
 import {
   MAX_ROBOTS,
   SCALES,
@@ -23,11 +23,7 @@ import {
 } from "./config";
 import { realInterfaces } from "./receiver";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const configuredSettingsPath = process.env.TELEMETRY_SETTINGS_PATH?.trim();
-const SETTINGS_PATH = configuredSettingsPath
-  ? path.resolve(configuredSettingsPath)
-  : path.resolve(here, "../settings.json");
+const SETTINGS_PATH = settingsPath();
 const configuredHttpPort = Number(process.env.TELEMETRY_HTTP_PORT);
 const RUNTIME_HTTP_PORT = Number.isInteger(configuredHttpPort) && configuredHttpPort >= 1 && configuredHttpPort <= 65535
   ? configuredHttpPort

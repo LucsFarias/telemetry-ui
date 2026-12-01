@@ -10,11 +10,8 @@
  */
 
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import protobuf from "protobufjs";
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const PROTO_DIR = path.resolve(here, "../proto");
+import { PROTO_DIR } from "./paths";
 
 export function loadVisionWrapperType(): protobuf.Type {
   const root = new protobuf.Root();

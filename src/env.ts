@@ -1,6 +1,6 @@
 /**
  * env.ts
- * Loads telemetry-ui/.env (git-ignored) into process.env before any module
+ * Loads .env (git-ignored) into process.env before any module
  * reads it, so `npm start` / `npm run dev` see TELEMETRY_TOKEN and
  * TELEMETRY_UI_PORT like start-live.ps1 and compose.live.yml do.
  * Variables already set in the environment win (process.loadEnvFile does not
@@ -8,14 +8,12 @@
  */
 
 import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { ENV_FILE } from "./paths";
 
-const envPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".env");
-if (fs.existsSync(envPath) && typeof process.loadEnvFile === "function") {
+if (fs.existsSync(ENV_FILE) && typeof process.loadEnvFile === "function") {
   try {
-    process.loadEnvFile(envPath);
+    process.loadEnvFile(ENV_FILE);
   } catch (e) {
-    console.warn(`could not read ${envPath}:`, (e as Error).message);
+    console.warn(`could not read ${ENV_FILE}:`, (e as Error).message);
   }
 }

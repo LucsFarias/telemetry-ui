@@ -30,17 +30,15 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { logsDir } from "./paths";
 import { once } from "node:events";
 import type { Writable } from "node:stream";
-import { fileURLToPath } from "node:url";
 import { createGzip, gunzipSync } from "node:zlib";
 import { loadRefereeType } from "./gcProto";
 import { loadFeedbackType, loadWrapperMessageType } from "./proto";
 import { loadVisionWrapperType } from "./visionProto";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const configuredLogsDir = process.env.TELEMETRY_LOGS_DIR?.trim();
-export const LOGS_DIR = configuredLogsDir ? path.resolve(configuredLogsDir) : path.resolve(here, "../logs");
+export const LOGS_DIR = logsDir();
 export const RECORDINGS_LOGS_DIR = path.join(LOGS_DIR, "recordings");
 export const TRIMMED_LOGS_DIR = path.join(LOGS_DIR, "trimmed");
 export const BACKUP_LOGS_DIR = path.join(LOGS_DIR, "backups");

@@ -7,11 +7,10 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import protobuf from "protobufjs";
+import { PROTO_DIR } from "./paths";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const PROTO_PATH = path.resolve(here, "../proto/SSLMessage.proto");
+const PROTO_PATH = path.join(PROTO_DIR, "SSLMessage.proto");
 
 function loadRoot(): protobuf.Root {
   const source = fs.readFileSync(PROTO_PATH, "utf8");

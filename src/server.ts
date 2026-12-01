@@ -12,8 +12,8 @@ import "./env"; // first: loads telemetry-ui/.env before other modules read proc
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { WEB_DIST_DIR } from "./paths";
 import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { PUSH_HZ } from "./config";
 import { getSettings } from "./settings";
 import { Collector } from "./collector";
@@ -66,8 +66,7 @@ import { KICK_STRENGTH_MAX_MS } from "./sender";
 import { analyzeLog, deleteSidecar, metricsCsv } from "./testLog";
 import { listTestRuns, readBaseline, saveBaseline, type Baseline } from "./baseline";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const DIST = path.resolve(here, "../web/dist"); // built React app (npm run build:web)
+const DIST = WEB_DIST_DIR; // built React app (npm run build:web)
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",

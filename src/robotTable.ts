@@ -3,7 +3,7 @@
  * Robot id <-> Raspberry IP bindings, shared with ssl-pi's
  * `src/namingResolution.py` (main branch). Same file, same format:
  *
- *   <repo>/generated/namingResolution/robot_table.json
+ *   data folder/robot_table.json, or ssl-pi's file via TELEMETRY_ROBOT_TABLE (paths.ts)
  *   { "4": { "ip": "199.199.1.124", "last_seen": "2026-11-04 15:02:11" }, ... }
  *
  * The robot id lives on the main board and Raspberries are swapped between
@@ -19,12 +19,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { robotTablePath } from "./paths";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const TABLE_PATH = process.env.TELEMETRY_ROBOT_TABLE?.trim()
-  ? path.resolve(process.env.TELEMETRY_ROBOT_TABLE.trim())
-  : path.resolve(here, "../../generated/namingResolution/robot_table.json");
+const TABLE_PATH = robotTablePath();
 
 const SAVE_EVERY_MS = 5000;
 
