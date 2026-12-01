@@ -18,7 +18,7 @@
 
 import dgram, { type RemoteInfo } from "node:dgram";
 import os from "node:os";
-import { MULTICAST_GROUP, RECEIVE_PORT } from "./config";
+import { MULTICAST_GROUP, RECEIVE_PORT } from "../config";
 
 export type PacketHandler = (data: Buffer, remote: RemoteInfo) => void;
 

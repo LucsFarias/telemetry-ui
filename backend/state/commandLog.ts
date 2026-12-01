@@ -7,7 +7,7 @@
  * feedback, live and in replay.
  */
 
-import { CONTROL_STALE_MS } from "./config";
+import { CONTROL_STALE_MS } from "../config";
 
 export type CommandSource = "local" | "external" | "replay";
 

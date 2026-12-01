@@ -21,7 +21,7 @@ import {
   CONTROL_PORT,
   HTTP_PORT,
 } from "./config";
-import { realInterfaces } from "./receiver";
+import { realInterfaces } from "./network/receiver";
 
 const SETTINGS_PATH = settingsPath();
 const configuredHttpPort = Number(process.env.TELEMETRY_HTTP_PORT);

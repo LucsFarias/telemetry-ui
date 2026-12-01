@@ -7,18 +7,18 @@
 
 import { useState, useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useTelemetry, recentHistory } from "./TelemetryProvider.jsx";
-import { usePageHeader } from "./PageHeaderContext.jsx";
-import { RobotPattern } from "./RobotPattern.jsx";
-import { StatTile } from "./StatTile.jsx";
-import { MotorChartCard, buildMetrics } from "./MotorChartCard.jsx";
-import { BodySpeedCard } from "./BodySpeedCard.jsx";
-import { OdometryPathCard } from "./OdometryPathCard.jsx";
-import { FieldView } from "./FieldView.jsx";
-import { ControlPanel } from "./ControlPanel.jsx";
-import { robotStatus } from "./status.js";
-import { batteryColor, capacityColor, capacitorState, CAPACITOR_LABEL, CYAN } from "./colors.js";
-import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
+import { useTelemetry, recentHistory } from "../lib/TelemetryProvider.jsx";
+import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { RobotPattern } from "../features/field/RobotPattern.jsx";
+import { StatTile } from "../components/StatTile.jsx";
+import { MotorChartCard, buildMetrics } from "../features/robot/MotorChartCard.jsx";
+import { BodySpeedCard } from "../features/robot/BodySpeedCard.jsx";
+import { OdometryPathCard } from "../features/robot/OdometryPathCard.jsx";
+import { FieldView } from "../features/field/FieldView.jsx";
+import { ControlPanel } from "../features/robot/ControlPanel.jsx";
+import { robotStatus } from "../lib/status.js";
+import { batteryColor, capacityColor, capacitorState, CAPACITOR_LABEL, CYAN } from "../lib/colors.js";
+import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "../lib/defaults.js";
 
 const STATUS_LABEL = {
   empty: "no data",

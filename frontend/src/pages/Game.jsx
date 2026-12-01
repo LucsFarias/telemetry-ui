@@ -7,14 +7,14 @@
 
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useTelemetry } from "./TelemetryProvider.jsx";
-import { usePageHeader } from "./PageHeaderContext.jsx";
-import { FieldView } from "./FieldView.jsx";
-import { GcEventsList } from "./GameControllerBar.jsx";
-import { RobotPattern } from "./RobotPattern.jsx";
-import { robotStatus } from "./status.js";
-import { batteryColor, capacityColor, currentColor } from "./colors.js";
-import { DEFAULT_THRESHOLDS } from "./defaults.js";
+import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { FieldView } from "../features/field/FieldView.jsx";
+import { GcEventsList } from "../layout/GameControllerBar.jsx";
+import { RobotPattern } from "../features/field/RobotPattern.jsx";
+import { robotStatus } from "../lib/status.js";
+import { batteryColor, capacityColor, currentColor } from "../lib/colors.js";
+import { DEFAULT_THRESHOLDS } from "../lib/defaults.js";
 
 function fmtTimeMs(ms) {
   if (ms == null || !Number.isFinite(ms)) return "—";

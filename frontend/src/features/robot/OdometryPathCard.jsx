@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Plotly from "plotly.js-basic-dist-min";
-import { CYAN, GREEN } from "./colors.js";
+import { CYAN, GREEN } from "../../lib/colors.js";
 
 const GRID = "rgba(124, 129, 148, 0.22)";
 const TEXT = "#d7dae3";

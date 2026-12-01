@@ -19,7 +19,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { robotTablePath } from "./paths";
+import { robotTablePath } from "../paths";
 
 const TABLE_PATH = robotTablePath();
 

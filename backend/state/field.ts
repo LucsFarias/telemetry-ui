@@ -9,7 +9,7 @@
  * freshest sighting rather than trusting any single frame to hold every robot.
  */
 
-import { VISION_STALE_MS } from "./config";
+import { VISION_STALE_MS } from "../config";
 
 export interface FieldGeometry {
   fieldLength: number; // mm, goal-to-goal (x)

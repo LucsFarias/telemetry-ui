@@ -9,10 +9,10 @@
  */
 
 import { useEffect, useState } from "react";
-import { useTelemetry } from "./TelemetryProvider.jsx";
-import { usePageHeader } from "./PageHeaderContext.jsx";
-import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
-import { apiFetch } from "./api.js";
+import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "../lib/defaults.js";
+import { apiFetch } from "../lib/api.js";
 
 const T_FIELDS = [
   ["batteryWarn", "Battery warn (V)"],

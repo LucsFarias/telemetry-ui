@@ -17,9 +17,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { apiFetch, unlock, useAuth } from "./api.js";
-import { useTelemetry } from "./TelemetryProvider.jsx";
-import { DEFAULT_THRESHOLDS, robotName } from "./defaults.js";
+import { apiFetch, unlock, useAuth } from "../lib/api.js";
+import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { DEFAULT_THRESHOLDS, robotName } from "../lib/defaults.js";
 
 const POST_HZ = 20;
 const POST_TIMEOUT_MS = 400; // phone Wi-Fi often exceeds 150 ms; stay under the 500 ms hold

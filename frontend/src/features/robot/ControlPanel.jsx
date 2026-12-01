@@ -27,7 +27,7 @@
  */
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { apiFetch, useAuth } from "./api.js";
+import { apiFetch, useAuth } from "../../lib/api.js";
 
 const POST_HZ = 10;
 const POST_TIMEOUT_MS = 150;

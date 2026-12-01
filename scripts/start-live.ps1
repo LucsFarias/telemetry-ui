@@ -5,10 +5,10 @@
 
 .DESCRIPTION
   - Installs dependencies when node_modules is missing.
-  - Builds the web UI when web/dist is missing or older than web/src.
+  - Builds the web UI when frontend/dist is missing or older than frontend/src.
   - Reads TELEMETRY_TOKEN / TELEMETRY_UI_PORT from .env.
   - Offers to add a Windows Firewall rule for the port (needs admin once).
-  - Starts the backend (`npm start`), which serves the UI and prints the
+  - Starts the backend (`npm run serve`), which serves the UI and prints the
     addresses to share.
 
   Docker Desktop cannot pass multicast to containers on Windows, so this runs
@@ -52,23 +52,17 @@ if (-not (Test-Path (Join-Path $root "node_modules"))) {
   npm ci
   if (-not $?) { throw "npm ci failed" }
 }
-if (-not (Test-Path (Join-Path $root "web\node_modules"))) {
-  Write-Host "Installing web dependencies..."
-  npm --prefix web ci
-  if (-not $?) { throw "npm --prefix web ci failed" }
-}
-
 if (-not $SkipBuild) {
   Write-Host "[2/4] Checking web build..."
-  $dist = Join-Path $root "web\dist\index.html"
-  # Recurse only into web\src: in Windows PowerShell, a file path together with
-  # -Recurse searches the whole parent folder (web\node_modules) for that name.
-  $sources = @(Get-ChildItem -LiteralPath (Join-Path $root "web\src") -Recurse -File) +
-    @(Get-Item -LiteralPath (Join-Path $root "web\index.html"))
+  $dist = Join-Path $root "frontend\dist\index.html"
+  # Recurse only into frontend\src: in Windows PowerShell, a file path together with
+  # -Recurse searches the whole parent folder (node_modules) for that name.
+  $sources = @(Get-ChildItem -LiteralPath (Join-Path $root "frontend\src") -Recurse -File) +
+    @(Get-Item -LiteralPath (Join-Path $root "frontend\index.html"))
   $newestSrc = ($sources | Measure-Object -Property LastWriteTime -Maximum).Maximum
   if (-not (Test-Path $dist) -or (Get-Item $dist).LastWriteTime -lt $newestSrc) {
     Write-Host "      building web UI..."
-    npm run build:web
+    npm run build:frontend
     if (-not $?) { throw "web build failed" }
   }
 }
@@ -96,4 +90,4 @@ if (-not $SkipFirewall) {
 
 Write-Host "[4/4] Starting telemetry-ui live on port $port (Ctrl+C to stop)..."
 Write-Host "      The terminal stays busy while the server runs: that is expected."
-npm start
+npm run serve

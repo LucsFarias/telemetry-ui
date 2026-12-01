@@ -10,7 +10,7 @@
  */
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { DEFAULT_SCALES, DEFAULT_THRESHOLDS } from "./defaults.js";
+import { DEFAULT_SCALES, DEFAULT_THRESHOLDS } from "../../lib/defaults.js";
 
 const DEFAULT_GEOMETRY = {
   fieldLength: 9000,

@@ -13,15 +13,15 @@
 
 import fs from "node:fs";
 import type protobuf from "protobufjs";
-import type { FieldRegistry } from "./field";
-import type { GcRegistry } from "./gc";
-import type { RobotRegistry } from "./registry";
-import type { CommandLog } from "./commandLog";
-import type { Alert } from "./types";
+import type { FieldRegistry } from "../state/field";
+import type { GcRegistry } from "../state/gc";
+import type { RobotRegistry } from "../state/registry";
+import type { CommandLog } from "../state/commandLog";
+import type { Alert } from "../state/types";
 import { REC_TYPE } from "./recorder";
-import { parseFeedback } from "./parser";
-import { evaluateAlerts } from "./alerts";
-import { VISION_STALE_MS } from "./config";
+import { parseFeedback } from "../decode/parser";
+import { evaluateAlerts } from "../state/alerts";
+import { VISION_STALE_MS } from "../config";
 
 const HEADER_LEN = 12 + 4;
 const REC_HEADER_LEN = 8 + 4 + 4;

@@ -12,9 +12,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTelemetry } from "./TelemetryProvider.jsx";
-import { usePageHeader } from "./PageHeaderContext.jsx";
-import { apiFetch } from "./api.js";
+import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { apiFetch } from "../lib/api.js";
 
 function fmtBytes(n) {
   if (!Number.isFinite(n) || n <= 0) return "0 B";

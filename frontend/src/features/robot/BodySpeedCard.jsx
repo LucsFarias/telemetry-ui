@@ -9,8 +9,8 @@
  * error (docs/metrics.md level 2 in ssl-embedded). Old firmware sends target = 0.
  */
 
-import { PlotlyChart } from "./PlotlyChart.jsx";
-import { CYAN, GREEN, YELLOW } from "./colors.js";
+import { PlotlyChart } from "../../components/PlotlyChart.jsx";
+import { CYAN, GREEN, YELLOW } from "../../lib/colors.js";
 
 const AXES = [
   { key: "vx", label: "vx", unit: "m/s" },

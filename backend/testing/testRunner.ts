@@ -10,8 +10,8 @@
  * own after 300 ms without commands).
  */
 
-import type { Collector } from "./collector";
-import { getSettings } from "./settings";
+import type { Collector } from "../collector";
+import { getSettings } from "../settings";
 import { writeSidecar, type TestStepRecord } from "./testLog";
 
 const HEARTBEAT_MS = 20;

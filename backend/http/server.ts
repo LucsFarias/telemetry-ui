@@ -8,20 +8,20 @@
  *   GET /            -> tiny built-in dev page (replaced by the React build later)
  */
 
-import "./env"; // first: loads telemetry-ui/.env before other modules read process.env
+import "../env"; // first: loads telemetry-ui/.env before other modules read process.env
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { WEB_DIST_DIR } from "./paths";
+import { WEB_DIST_DIR } from "../paths";
 import { spawn } from "node:child_process";
-import { PUSH_HZ } from "./config";
-import { getSettings } from "./settings";
-import { Collector } from "./collector";
+import { PUSH_HZ } from "../config";
+import { getSettings } from "../settings";
+import { Collector } from "../collector";
 import { serializeConfig, serializeState } from "./serialize";
-import { updateSettings, type Settings } from "./settings";
-import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath, importSslLogToolsLog, exportLogAsCsv, exportedCsvLogPath } from "./recorder";
-import { OFFLINE_MODE, RUNTIME_MODE } from "./runtime";
-import { listNetworkInterfaces, realInterfaces, resolveLocalIpSync } from "./receiver";
+import { updateSettings, type Settings } from "../settings";
+import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath, importSslLogToolsLog, exportLogAsCsv, exportedCsvLogPath } from "../recording/recorder";
+import { OFFLINE_MODE, RUNTIME_MODE } from "../runtime";
+import { listNetworkInterfaces, realInterfaces, resolveLocalIpSync } from "../network/receiver";
 import { AUTH_REQUIRED, hasValidToken, needsToken } from "./auth";
 import { execFile } from "node:child_process";
 
@@ -61,12 +61,12 @@ function pingOnce(ip: string): Promise<{ reachable: boolean; timeMs: number | nu
     });
   });
 }
-import { TestRunner } from "./testRunner";
-import { KICK_STRENGTH_MAX_MS } from "./sender";
-import { analyzeLog, deleteSidecar, metricsCsv } from "./testLog";
-import { listTestRuns, readBaseline, saveBaseline, type Baseline } from "./baseline";
+import { TestRunner } from "../testing/testRunner";
+import { KICK_STRENGTH_MAX_MS } from "../control/sender";
+import { analyzeLog, deleteSidecar, metricsCsv } from "../testing/testLog";
+import { listTestRuns, readBaseline, saveBaseline, type Baseline } from "../testing/baseline";
 
-const DIST = WEB_DIST_DIR; // built React app (npm run build:web)
+const DIST = WEB_DIST_DIR; // built React app (npm run build:frontend)
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -142,7 +142,7 @@ function readRawBody(req: http.IncomingMessage, maxBytes = 600_000_000): Promise
 }
 
 /**
- * Serves the built React app from web/dist when present. Returns false if dist
+ * Serves the built React app from frontend/dist when present. Returns false if dist
  * doesn't exist yet (dev mode — Vite serves the UI instead). Unknown paths fall
  * back to index.html so client-side routing works.
  */
@@ -748,7 +748,7 @@ async function main(): Promise<void> {
     // built React app (production single-process mode)
     if (tryServeStatic(url, res)) return;
 
-    // dev fallback: tiny built-in probe page when web/dist isn't built yet
+    // dev fallback: tiny built-in probe page when frontend/dist isn't built yet
     if (url === "/") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", ...CORS });
       res.end(DEV_PAGE);

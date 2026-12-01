@@ -6,9 +6,9 @@
  */
 
 import { memo } from "react";
-import { Bar, SignedBar } from "./Bar.jsx";
-import { RobotPattern } from "./RobotPattern.jsx";
-import { batteryColor, capacityColor, speedColor } from "./colors.js";
+import { Bar, SignedBar } from "../../components/Bar.jsx";
+import { RobotPattern } from "../field/RobotPattern.jsx";
+import { batteryColor, capacityColor, speedColor } from "../../lib/colors.js";
 
 const s1 = (n) => `${n >= 0 ? "+" : ""}${n.toFixed(1)}`;
 

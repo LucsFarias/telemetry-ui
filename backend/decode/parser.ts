@@ -6,7 +6,7 @@
  */
 
 import type protobuf from "protobufjs";
-import type { RobotSnapshot } from "./types";
+import type { RobotSnapshot } from "../state/types";
 
 export function parseFeedback(
   FeedbackType: protobuf.Type,

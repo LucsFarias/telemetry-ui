@@ -30,13 +30,13 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { logsDir } from "./paths";
+import { logsDir } from "../paths";
 import { once } from "node:events";
 import type { Writable } from "node:stream";
 import { createGzip, gunzipSync } from "node:zlib";
-import { loadRefereeType } from "./gcProto";
-import { loadFeedbackType, loadWrapperMessageType } from "./proto";
-import { loadVisionWrapperType } from "./visionProto";
+import { loadRefereeType } from "../decode/gcProto";
+import { loadFeedbackType, loadWrapperMessageType } from "../decode/proto";
+import { loadVisionWrapperType } from "../decode/visionProto";
 
 export const LOGS_DIR = logsDir();
 export const RECORDINGS_LOGS_DIR = path.join(LOGS_DIR, "recordings");

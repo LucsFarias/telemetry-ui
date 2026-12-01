@@ -11,10 +11,10 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { LOGS_DIR, logPath } from "./recorder";
-import { loadFeedbackType, loadWrapperMessageType } from "./proto";
-import { loadVisionWrapperType } from "./visionProto";
-import { getSettings, type TeamColor } from "./settings";
+import { LOGS_DIR, logPath } from "../recording/recorder";
+import { loadFeedbackType, loadWrapperMessageType } from "../decode/proto";
+import { loadVisionWrapperType } from "../decode/visionProto";
+import { getSettings, type TeamColor } from "../settings";
 import { analyze, type Cmd, type Row } from "./metrics";
 
 export const TESTS_DIR = path.join(LOGS_DIR, "tests");

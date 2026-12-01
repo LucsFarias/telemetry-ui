@@ -1,6 +1,6 @@
 /**
  * Testing.jsx
- * Movement tests with commanded × real metrics. The backend runs each test (src/testRunner.ts: warm-up zeros, steps, zero
+ * Movement tests with commanded × real metrics. The backend runs each test (backend/testing/testRunner.ts: warm-up zeros, steps, zero
  * tail, own recording), so timing does not depend on this tab; the page picks the profile,
  * speed factor and repetitions, follows the run and shows the report (MetricsReport.jsx).
  * Results of the session are summarized as mean ± sd per profile and speed.
@@ -8,11 +8,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useTelemetry } from "./TelemetryProvider.jsx";
-import { usePageHeader } from "./PageHeaderContext.jsx";
-import { BUILTIN_PROFILES } from "./profiles.js";
-import { MetricsReport, fmt, verdictOf } from "./MetricsReport.jsx";
-import { apiFetch } from "./api.js";
+import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { BUILTIN_PROFILES } from "../features/testing/profiles.js";
+import { MetricsReport, fmt, verdictOf } from "../features/testing/MetricsReport.jsx";
+import { apiFetch } from "../lib/api.js";
 
 const STORAGE_KEY = "telemetry-ui.testing.v2";
 const POLL_MS = 200;

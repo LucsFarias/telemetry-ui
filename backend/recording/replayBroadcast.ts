@@ -8,8 +8,8 @@
 
 import dgram from "node:dgram";
 import { REC_TYPE } from "./recorder";
-import { resolveLocalIp, resolveLocalIpSync } from "./receiver";
-import { getSettings, type Endpoint } from "./settings";
+import { resolveLocalIp, resolveLocalIpSync } from "../network/receiver";
+import { getSettings, type Endpoint } from "../settings";
 
 export class ReplayBroadcaster {
   private sock: dgram.Socket | null = null;

@@ -5,10 +5,10 @@
  */
 
 import { Link } from "react-router-dom";
-import { useTelemetry } from "./TelemetryProvider.jsx";
-import { usePageHeader } from "./PageHeaderContext.jsx";
-import RobotCard from "./RobotCard.jsx";
-import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "./defaults.js";
+import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import RobotCard from "../features/robot/RobotCard.jsx";
+import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "../lib/defaults.js";
 
 export default function Overview() {
   const { robots, config } = useTelemetry();

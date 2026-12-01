@@ -4,7 +4,7 @@
  * list of Alert. Mirrors telemetry_monitor/telemetry/alert_engine.py.
  */
 
-import { getSettings, type Thresholds } from "./settings";
+import { getSettings, type Thresholds } from "../settings";
 import type { Alert, RobotSnapshot } from "./types";
 
 export function evaluateAlerts(s: RobotSnapshot, t: Thresholds = getSettings().thresholds): Alert[] {

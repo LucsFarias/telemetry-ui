@@ -2,10 +2,10 @@
  * paths.ts
  * The only place that knows where things live on disk.
  *
- * - RESOURCES_DIR: read-only files shipped with the app (proto/, web/dist/).
+ * - RESOURCES_DIR: read-only files shipped with the app (proto/, frontend/dist/).
  * - DATA_DIR: files that must survive updates (.env, settings, logs, robot table).
  *
- * Both default to the repository root. The desktop app overrides them with
+ * Both default to the repository root (this file runs from backend/ or, bundled, from build/). The desktop app overrides them with
  * TELEMETRY_RESOURCES_DIR / TELEMETRY_DATA_DIR. Import env.ts (which loads
  * .env) before this module is used from an entry point.
  */
@@ -24,7 +24,7 @@ export const RESOURCES_DIR = fromEnv("TELEMETRY_RESOURCES_DIR", ROOT);
 export const DATA_DIR = fromEnv("TELEMETRY_DATA_DIR", ROOT);
 
 export const PROTO_DIR = path.join(RESOURCES_DIR, "proto");
-export const WEB_DIST_DIR = path.join(RESOURCES_DIR, "web", "dist");
+export const WEB_DIST_DIR = path.join(RESOURCES_DIR, "frontend", "dist");
 export const ENV_FILE = fromEnv("TELEMETRY_ENV_FILE", path.join(DATA_DIR, ".env"));
 
 // Functions: .env may set these, and it is loaded after this module is evaluated.

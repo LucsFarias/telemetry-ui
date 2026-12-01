@@ -5,7 +5,7 @@
  * current metric's latest value crosses its threshold.
  */
 
-import { LineChart } from "./LineChart.jsx";
+import { LineChart } from "../../components/LineChart.jsx";
 
 export function buildMetrics(t, sc) {
   const overSpeed = (v) => (Math.abs(v) >= sc.motorSpeedMax ? "warn" : "");

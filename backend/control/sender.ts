@@ -11,10 +11,10 @@
 
 import dgram, { type RemoteInfo } from "node:dgram";
 import type protobuf from "protobufjs";
-import { CONTROL_SEND_HZ, CONTROL_STALE_MS } from "./config";
-import { loadWrapperMessageType } from "./proto";
-import { listNetworkInterfaces, resolveLocalIp, resolveLocalIpSync } from "./receiver";
-import { getSettings, type Endpoint } from "./settings";
+import { CONTROL_SEND_HZ, CONTROL_STALE_MS } from "../config";
+import { loadWrapperMessageType } from "../decode/proto";
+import { listNetworkInterfaces, resolveLocalIp, resolveLocalIpSync } from "../network/receiver";
+import { getSettings, type Endpoint } from "../settings";
 
 /**
  * Speed.kickStrength is the kicker solenoid pulse width in milliseconds:

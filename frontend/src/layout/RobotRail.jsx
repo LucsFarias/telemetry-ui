@@ -7,10 +7,10 @@
  */
 
 import { NavLink } from "react-router-dom";
-import { useTelemetry } from "./TelemetryProvider.jsx";
-import { RobotPattern } from "./RobotPattern.jsx";
-import { robotStatus } from "./status.js";
-import { robotName } from "./defaults.js";
+import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { RobotPattern } from "../features/field/RobotPattern.jsx";
+import { robotStatus } from "../lib/status.js";
+import { robotName } from "../lib/defaults.js";
 
 export default function RobotRail() {
   const { robots, config, summary } = useTelemetry();

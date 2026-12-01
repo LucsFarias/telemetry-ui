@@ -17,8 +17,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { usePageHeader } from "./PageHeaderContext.jsx";
-import { apiFetch } from "./api.js";
+import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { apiFetch } from "../lib/api.js";
 
 const POLL_MS = 1000;
 const SSH_USER = "rc-ssl";

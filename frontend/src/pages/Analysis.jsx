@@ -5,12 +5,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTelemetry } from "./TelemetryProvider.jsx";
-import { usePageHeader } from "./PageHeaderContext.jsx";
-import { RobotPattern } from "./RobotPattern.jsx";
-import { buildMetrics } from "./MotorChartCard.jsx";
-import { PlotlyChart } from "./PlotlyChart.jsx";
-import { DEFAULT_SCALES, DEFAULT_THRESHOLDS, robotName } from "./defaults.js";
+import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { RobotPattern } from "../features/field/RobotPattern.jsx";
+import { buildMetrics } from "../features/robot/MotorChartCard.jsx";
+import { PlotlyChart } from "../components/PlotlyChart.jsx";
+import { DEFAULT_SCALES, DEFAULT_THRESHOLDS, robotName } from "../lib/defaults.js";
 
 const MOTOR_INDEXES = [0, 1, 2, 3];
 const ROBOT_COLORS = [

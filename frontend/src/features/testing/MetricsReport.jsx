@@ -1,6 +1,6 @@
 /**
  * MetricsReport.jsx
- * Report for GET /api/log/analysis/:id (src/metrics.ts, same levels and limits as
+ * Report for GET /api/log/analysis/:id (backend/testing/metrics.ts, same levels and limits as
  * ssl-embedded docs/metrics.md). Laid out in level order: a summary strip with one tile
  * per level, then Level 0 data, Level 1 wheels, Level 2 body speed, gyro (IMU) and a
  * single Level 3 trajectory with odometry and vision side by side. Key numbers are drawn
@@ -9,10 +9,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Plotly from "plotly.js-basic-dist-min";
-import { PlotlyChart } from "./PlotlyChart.jsx";
-import { CYAN, GREEN, YELLOW } from "./colors.js";
+import { PlotlyChart } from "../../components/PlotlyChart.jsx";
+import { CYAN, GREEN, YELLOW } from "../../lib/colors.js";
 
-// same table as src/metrics.ts LIMITS: [ok, warn]
+// same table as backend/testing/metrics.ts LIMITS: [ok, warn]
 const LIMITS = {
   lost_pct: [0, 2], wheel_ss_pct: [5, 10], wheel_settle_s: [0.2, 0.5], wheel_overshoot_pct: [10, 25],
   wheel_sat_pct: [0, 5], pwm_rest: [2, 5], wheel_asym_pct: [3, 6], sigma_evn: [0.03, 0.06], evn_max_ss: [0.1, 0.2],
