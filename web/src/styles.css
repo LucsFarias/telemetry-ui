@@ -652,6 +652,36 @@ body {
   min-width: 0;
   flex: 1;
 }
+.feed-loss {
+  display: flex;
+  gap: 6px;
+  align-self: center;
+  flex-shrink: 0;
+}
+.feed-loss-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
+  border-radius: 999px;
+  color: var(--red);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.feed-loss-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: feed-loss-pulse 1.6s ease-in-out infinite;
+}
+@keyframes feed-loss-pulse {
+  50% { opacity: 0.3; }
+}
 .topbar-title {
   font-size: 16px;
   font-weight: 700;

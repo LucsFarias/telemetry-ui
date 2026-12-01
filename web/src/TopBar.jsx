@@ -317,6 +317,42 @@ function ReplayModePill({ replay }) {
   );
 }
 
+function fmtAge(ms) {
+  const s = Math.floor(ms / 1000);
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Subtle per-feed signal-loss chips (GC, Vision), shown while a feed is
+ * offline. Live only: a replayed log without that feed must not nag.
+ */
+function FeedLossChips() {
+  const { gc, field, replay, offlineMode } = useTelemetry();
+  if (replay?.active || offlineMode) return null;
+  const lost = [
+    ["GC", gc],
+    ["VISION", field],
+  ].filter(([, s]) => !s?.online);
+  if (!lost.length) return null;
+  return (
+    <div className="feed-loss">
+      {lost.map(([label, s]) => {
+        const seen = Number.isFinite(s?.ageMs);
+        return (
+          <span
+            key={label}
+            className="feed-loss-chip"
+            title={seen ? `No ${label} packets for ${fmtAge(s.ageMs)}` : `No ${label} packets received since the backend started`}
+          >
+            <span className="feed-loss-dot" />
+            {label} {seen ? fmtAge(s.ageMs) : "—"}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 export function TopBar() {
   const { title, right } = useHeaderState();
   const { offlineMode, replay } = useTelemetry();
@@ -325,6 +361,7 @@ export function TopBar() {
     <div className="topbar">
       <div className="topbar-left">
         <div className="topbar-title">{title || "\u00A0"}</div>
+        <FeedLossChips />
       </div>
       <div className="topbar-center">
         <GameControllerBar />
