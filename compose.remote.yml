@@ -3,8 +3,8 @@ services:
     image: robocin/telemetry-ui:local
     container_name: ssl-ui
     build:
-      context: ..
-      dockerfile: telemetry-ui/Dockerfile
+      context: .
+      dockerfile: Dockerfile
     restart: unless-stopped
     init: true
     environment:

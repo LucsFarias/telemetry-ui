@@ -6,7 +6,7 @@
 .DESCRIPTION
   - Installs dependencies when node_modules is missing.
   - Builds the web UI when web/dist is missing or older than web/src.
-  - Reads TELEMETRY_TOKEN / TELEMETRY_UI_PORT from telemetry-ui/.env.
+  - Reads TELEMETRY_TOKEN / TELEMETRY_UI_PORT from .env.
   - Offers to add a Windows Firewall rule for the port (needs admin once).
   - Starts the backend (`npm start`), which serves the UI and prints the
     addresses to share.
@@ -43,7 +43,7 @@ $env:TELEMETRY_HTTP_PORT = "$port"
 $env:TELEMETRY_MODE = "live"
 
 if (-not $env:TELEMETRY_TOKEN) {
-  Write-Warning "TELEMETRY_TOKEN is empty: anyone who opens the page can command robots. Set it in telemetry-ui\.env."
+  Write-Warning "TELEMETRY_TOKEN is empty: anyone who opens the page can command robots. Set it in .env."
 }
 
 Write-Host "[1/4] Checking dependencies..."

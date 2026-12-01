@@ -4,3 +4,5 @@ dist/
 settings.json
 logs/
 .env
+__pycache__/
+*_pb2.py

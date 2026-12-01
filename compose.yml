@@ -2,8 +2,8 @@ services:
   telemetry-ui:
     image: robocin/telemetry-ui:local
     build:
-      context: ..
-      dockerfile: telemetry-ui/Dockerfile
+      context: .
+      dockerfile: Dockerfile
     restart: unless-stopped
     init: true
     environment:

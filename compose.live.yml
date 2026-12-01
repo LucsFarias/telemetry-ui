@@ -4,19 +4,19 @@
 # commands, so it needs the host network: Docker's bridge network (and Docker
 # Desktop on Windows/macOS) does not pass multicast to the container.
 #
-#   cp telemetry-ui/.env.example telemetry-ui/.env   # set TELEMETRY_TOKEN
-#   docker compose -f telemetry-ui/compose.live.yml up -d --build
+#   cp .env.example .env   # set TELEMETRY_TOKEN
+#   docker compose -f compose.live.yml up -d --build
 #
 # Everyone else opens http://<host-ip>:8080 (the addresses are printed in
-# `docker compose -f telemetry-ui/compose.live.yml logs` and shown in the
+# `docker compose -f compose.live.yml logs` and shown in the
 # top bar under SHARE / LOCKED).
 services:
   telemetry-ui:
     image: robocin/telemetry-ui:local
     container_name: telemetry-ui-live
     build:
-      context: ..
-      dockerfile: telemetry-ui/Dockerfile
+      context: .
+      dockerfile: Dockerfile
     restart: unless-stopped
     init: true
     network_mode: host

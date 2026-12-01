@@ -22,12 +22,12 @@ npm run install:web
 npm run dev        # http://localhost:5173
 ```
 
-No robots? Send fake data (from the repository root):
+No robots? Send fake data (needs `pip install -r tools/requirements.txt`):
 
 ```bash
-python telemetry_monitor/test/fake_robot.py --robots 16 --hz 10
-python telemetry_monitor/test/fake_vision.py --robots 6 --hz 30
-python telemetry_monitor/test/fake_gc.py --hz 2
+python tools/fake_robot.py --robots 16 --hz 10
+python tools/fake_vision.py --robots 6 --hz 30
+python tools/fake_gc.py --hz 2
 ```
 
 `npm run serve` runs API + built UI in one process on http://localhost:8080.
@@ -52,7 +52,7 @@ First, copy `.env.example` to `.env` and set `TELEMETRY_TOKEN` (the team passwor
 **Linux (Docker):**
 
 ```bash
-docker compose -f telemetry-ui/compose.live.yml up -d --build
+docker compose -f compose.live.yml up -d --build
 ```
 
 **Windows** (Docker Desktop does not pass multicast, so run Node directly):
@@ -70,10 +70,10 @@ To control robots from the UI, click **🔒 LOCKED** in the top bar and enter th
 Read-only log viewer: no multicast, no robot commands.
 
 ```bash
-docker compose -f telemetry-ui/compose.yml up -d --build   # http://<host>:8090
+docker compose -f compose.yml up -d --build   # http://<host>:8090
 ```
 
-Put `.rlog` files in `telemetry-ui/logs/recordings/` or upload official logs with **Import SSL log**.
+Put `.rlog` files in `logs/recordings/` or upload official logs with **Import SSL log**.
 
 > [!WARNING]
 > The offline analyzer has no authentication. Expose it only on a trusted network or behind a VPN/proxy.

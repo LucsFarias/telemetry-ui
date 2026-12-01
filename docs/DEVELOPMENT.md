@@ -39,7 +39,7 @@ Each robot's velocity and acceleration are estimated from consecutive SSL-Vision
 
 ## Team password details
 
-Set `TELEMETRY_TOKEN` in `telemetry-ui/.env` (see `.env.example`).
+Set `TELEMETRY_TOKEN` in `.env` (see `.env.example`).
 
 - **Protected:** every request that changes state, meaning anything but GET on `/api/*`: robot control, GAME ON, team color, replay, recordings, tests, settings, network rescan/ping. These need the `X-Telemetry-Token` header.
 - **Open:** watching (`/stream`, `/api/state`, log list, downloads).
@@ -53,7 +53,7 @@ Without `TELEMETRY_TOKEN` nothing is checked (local dev), and the server warns a
 
 ### Live host
 
-- **Linux:** `compose.live.yml` uses `network_mode: host`, which multicast needs. Recordings go to `telemetry-ui/logs/`, settings to the `telemetry-ui-live-settings` volume. It restarts with the machine. Follow output with `docker compose -f telemetry-ui/compose.live.yml logs -f` (shows the share URLs).
+- **Linux:** `compose.live.yml` uses `network_mode: host`, which multicast needs. Recordings go to `logs/`, settings to the `telemetry-ui-live-settings` volume. It restarts with the machine. Follow output with `docker compose -f compose.live.yml logs -f` (shows the share URLs).
 - **Windows:** `scripts/start-live.ps1` installs dependencies if missing, rebuilds `web/dist` when `web/src` changed, offers a firewall rule for the port (Private/Domain networks, admin once) and runs `npm start`.
 - Prefer viewers on the field cable or a separate network: each open tab gets the SSE stream at 10 Hz and should not compete with robot commands on the robot Wi-Fi.
 - Replay is global: loading one pauses live for every viewer (that is why it needs the password).
@@ -65,16 +65,16 @@ Never joins multicast groups, never sends robot commands and cannot start live r
 
 - Legacy `.rlog` files at the logs root remain supported.
 - The logs directory is a writable host bind mount, so imports, trims, exports and deletes persist. Container settings use the `telemetry-ui-settings` named volume.
-- Different host port: `TELEMETRY_UI_PORT=8091 docker compose -f telemetry-ui/compose.yml up -d`.
+- Different host port: `TELEMETRY_UI_PORT=8091 docker compose -f compose.yml up -d`.
 
 ## Remote deployment
 
 Use the repository checkout on the host:
 
 ```bash
-cd ~/homelab/ssl-pi
+cd ~/homelab/telemetry-ui
 git pull --ff-only
-sudo docker compose -f telemetry-ui/compose.remote.yml up -d --build
+sudo docker compose -f compose.remote.yml up -d --build
 ```
 
 `compose.remote.yml` joins the existing external `proxy` network and exposes port `8090` only within that network; it does not publish the application port on the host. Recordings are stored in `/mnt/ssl-logs` by default so the container can use network-backed storage instead of the Docker host disk. Override the host path with `TELEMETRY_LOGS_HOST_DIR`.
@@ -151,7 +151,7 @@ Replay
 | `metrics.ts` | Commanded × real metrics (see below). |
 | `baseline.ts` | Per-robot baselines (`logs/baselines/robot-<id>.json`, mean ± sd per profile × speed, saved from Testing) and the list of recorded test runs (`GET /api/test/runs`). |
 | `serialize.ts` | Internal state → browser JSON shape. |
-| `env.ts` | Loads `telemetry-ui/.env` before anything reads `process.env` (imported first by `server.ts`). |
+| `env.ts` | Loads `.env` before anything reads `process.env` (imported first by `server.ts`). |
 
 **`metrics.ts` in detail.** Definitions follow ssl-embedded `docs/metrics.md` (levels 0–3 + IMU), plus a level 3 with SSL-Vision: command × vision, odometry × vision (distance/rotation scale), real speed × wheels (slip) and yaw, with the vision delay estimated from the motion profile. `GET /api/log/metrics-csv/:id` exports the rows as CSV for offline analysis.
 
@@ -188,7 +188,7 @@ Manual controls and test scripts send `POST /api/control` heartbeats. The backen
 
 ## Recording format
 
-Recordings live under `telemetry-ui/logs/recordings/` and are gitignored. Imported official SSL logs are converted to `.rlog` and stored there alongside native recordings. telemetry-ui `.rlog` files use `SSL_LOG_FILE` framing but include telemetry-ui-local record types. Use **Export SSL** / `exportLogForSslLogTools()` to create `logs/ssl-logtools/<id>.log.gz` for the official SSL LogPlayer / ssl-go-tools.
+Recordings live under `logs/recordings/` and are gitignored. Imported official SSL logs are converted to `.rlog` and stored there alongside native recordings. telemetry-ui `.rlog` files use `SSL_LOG_FILE` framing but include telemetry-ui-local record types. Use **Export SSL** / `exportLogForSslLogTools()` to create `logs/ssl-logtools/<id>.log.gz` for the official SSL LogPlayer / ssl-go-tools.
 
 ```text
 Header:
@@ -270,7 +270,7 @@ Replay suspends live packet ingestion in `collector.ts` so log state never mixes
 
 ## Handy log scripts
 
-Run these from `telemetry-ui/`. They avoid adding ad-hoc source files for one-off analysis.
+Run these from the repository root. They avoid adding ad-hoc source files for one-off analysis.
 
 List logs with packet counts:
 
@@ -300,12 +300,12 @@ npx tsx -e "import fs from 'node:fs'; import path from 'node:path'; import proto
 - Preserve active-recording guards in `server.ts` routes: active recordings must not be renamed, trimmed, restored, exported or deleted.
 - Preserve log-id/path safety. Use the existing `logPath`, `exportedSslLogPath`, `safeLogName` and related helpers instead of accepting arbitrary paths.
 - Keep tournament safety defaults: GAME ON and replay block controls.
-- Do not commit `telemetry-ui/logs/`, `settings.json`, generated `web/dist/` or temporary analysis output.
+- Do not commit `logs/`, `settings.json`, generated `web/dist/` or temporary analysis output.
 
 **Before you push**, run the check that matches your change (install dependencies first with `npm install` and `npm run install:web` if needed):
 
 | Changed | Run |
 |---|---|
-| Backend | `cd telemetry-ui && npx tsc --noEmit` |
-| Frontend | `npm --prefix telemetry-ui/web run build` |
+| Backend | `npx tsc --noEmit` |
+| Frontend | `npm --prefix web run build` |
 | Logs / recording | a small `npx tsx -e ...` smoke test (see [Handy log scripts](#handy-log-scripts)) |
