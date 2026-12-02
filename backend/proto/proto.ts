@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import protobuf from "protobufjs";
-import { PROTO_DIR } from "../paths";
+import { PROTO_DIR } from "../config/paths";
 
 const PROTO_PATH = path.join(PROTO_DIR, "SSLMessage.proto");
 

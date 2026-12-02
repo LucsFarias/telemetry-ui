@@ -7,8 +7,8 @@
 
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useTelemetry } from "../lib/TelemetryProvider.jsx";
-import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { useTelemetry } from "../context/TelemetryProvider.jsx";
+import { usePageHeader } from "../context/PageHeaderContext.jsx";
 import { FieldView } from "../features/field/FieldView.jsx";
 import { GcEventsList } from "../layout/GameControllerBar.jsx";
 import { RobotPattern } from "../features/field/RobotPattern.jsx";

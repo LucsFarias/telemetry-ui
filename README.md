@@ -40,8 +40,22 @@ npm start
 
 | Path | What |
 |---|---|
-| `backend/` | Node/TypeScript server: multicast receivers, decoding, state, recording, HTTP API |
+| `backend/` | Node/TypeScript server (entry point: `backend/api/server.ts`) |
+| `backend/api/` | HTTP API, SSE stream, auth, JSON serialization |
+| `backend/benchmark/` | Movement tests: runner, metrics, baselines |
+| `backend/config/` | Constants, `.env`, disk paths, runtime mode, settings |
+| `backend/connection/` | Multicast receivers, Pi monitor, robot table |
+| `backend/controllers/` | Robot command sender |
+| `backend/core/` | Live state: robots, field, Game Controller, alerts, command log |
+| `backend/logs/` | Recording (`.rlog`) and replay |
+| `backend/proto/` | Protobuf loading and packet parsing |
 | `frontend/` | React UI (Vite) |
+| `frontend/src/components/` | Generic UI pieces: charts, tiles |
+| `frontend/src/context/` | React context providers (telemetry stream, page header) |
+| `frontend/src/features/` | Feature blocks: field, replay, robot, benchmark |
+| `frontend/src/layout/` | App shell, top bar, robot rail |
+| `frontend/src/lib/` | API client and helpers |
+| `frontend/src/pages/` | One file per route |
 | `proto/` | Protobuf definitions |
 | `scripts/` | Build and start-up scripts |
 | `tools/` | Python fake data emitters |

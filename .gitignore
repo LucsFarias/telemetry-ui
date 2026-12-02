@@ -3,7 +3,7 @@ dist/
 build/
 *.log
 settings.json
-logs/
+/logs/
 .env
 robot_table.json
 __pycache__/

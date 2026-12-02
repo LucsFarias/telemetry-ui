@@ -5,15 +5,25 @@
  * - RESOURCES_DIR: read-only files shipped with the app (proto/, frontend/dist/).
  * - DATA_DIR: files that must survive updates (.env, settings, logs, robot table).
  *
- * Both default to the repository root (this file runs from backend/ or, bundled, from build/). The desktop app overrides them with
- * TELEMETRY_RESOURCES_DIR / TELEMETRY_DATA_DIR. Import env.ts (which loads
- * .env) before this module is used from an entry point.
+ * Both default to the repository root: the nearest folder above this file
+ * with a package.json (this file runs from backend/config/ or, bundled, from
+ * build/). The desktop app overrides them with TELEMETRY_RESOURCES_DIR /
+ * TELEMETRY_DATA_DIR. Import env.ts (which loads .env) before this module is
+ * used from an entry point.
  */
 
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+function findRoot(start: string): string {
+  for (let dir = start; ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, "package.json"))) return dir;
+    if (path.dirname(dir) === dir) return start;
+  }
+}
+
+const ROOT = findRoot(path.dirname(fileURLToPath(import.meta.url)));
 
 function fromEnv(name: string, fallback: string): string {
   const value = process.env[name]?.trim();

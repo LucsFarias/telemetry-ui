@@ -5,8 +5,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTelemetry } from "../lib/TelemetryProvider.jsx";
-import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { useTelemetry } from "../context/TelemetryProvider.jsx";
+import { usePageHeader } from "../context/PageHeaderContext.jsx";
 import { RobotPattern } from "../features/field/RobotPattern.jsx";
 import { buildMetrics } from "../features/robot/MotorChartCard.jsx";
 import { PlotlyChart } from "../components/PlotlyChart.jsx";

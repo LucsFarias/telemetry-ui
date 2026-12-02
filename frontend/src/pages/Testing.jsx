@@ -8,10 +8,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useTelemetry } from "../lib/TelemetryProvider.jsx";
-import { usePageHeader } from "../layout/PageHeaderContext.jsx";
-import { BUILTIN_PROFILES } from "../features/testing/profiles.js";
-import { MetricsReport, fmt, verdictOf } from "../features/testing/MetricsReport.jsx";
+import { useTelemetry } from "../context/TelemetryProvider.jsx";
+import { usePageHeader } from "../context/PageHeaderContext.jsx";
+import { BUILTIN_PROFILES } from "../features/benchmark/profiles.js";
+import { MetricsReport, fmt, verdictOf } from "../features/benchmark/MetricsReport.jsx";
 import { apiFetch } from "../lib/api.js";
 
 const STORAGE_KEY = "telemetry-ui.testing.v2";

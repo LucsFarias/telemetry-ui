@@ -9,7 +9,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useTelemetry } from "../../lib/TelemetryProvider.jsx";
+import { useTelemetry } from "../../context/TelemetryProvider.jsx";
 import { apiFetch } from "../../lib/api.js";
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];

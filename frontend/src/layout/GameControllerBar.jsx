@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { useTelemetry } from "../context/TelemetryProvider.jsx";
 
 const COMMAND_CLASS = {
   HALT: "halt",

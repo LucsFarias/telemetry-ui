@@ -6,13 +6,13 @@
   "description": "RoboCIn SSL telemetry: Node backend + React frontend.",
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev:backend\" \"npm run dev:frontend\"",
-    "dev:backend": "tsx watch backend/http/server.ts",
+    "dev:backend": "tsx watch backend/api/server.ts",
     "dev:frontend": "vite frontend",
     "build": "npm run build:frontend && npm run build:backend",
     "build:frontend": "vite build frontend",
     "build:backend": "node scripts/build-backend.mjs",
     "typecheck": "tsc --noEmit",
-    "serve": "tsx backend/http/server.ts",
+    "serve": "tsx backend/api/server.ts",
     "start": "node build/server.mjs",
     "monitor": "tsx backend/monitor.ts"
   },

@@ -8,20 +8,20 @@
  *   GET /            -> tiny built-in dev page (replaced by the React build later)
  */
 
-import "../env"; // first: loads telemetry-ui/.env before other modules read process.env
+import "../config/env"; // first: loads telemetry-ui/.env before other modules read process.env
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { WEB_DIST_DIR } from "../paths";
+import { WEB_DIST_DIR } from "../config/paths";
 import { spawn } from "node:child_process";
-import { PUSH_HZ } from "../config";
-import { getSettings } from "../settings";
+import { PUSH_HZ } from "../config/constants";
+import { getSettings } from "../config/settings";
 import { Collector } from "../collector";
 import { serializeConfig, serializeState } from "./serialize";
-import { updateSettings, type Settings } from "../settings";
-import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath, importSslLogToolsLog, exportLogAsCsv, exportedCsvLogPath } from "../recording/recorder";
-import { OFFLINE_MODE, RUNTIME_MODE } from "../runtime";
-import { listNetworkInterfaces, realInterfaces, resolveLocalIpSync } from "../network/receiver";
+import { updateSettings, type Settings } from "../config/settings";
+import { LOGS_DIR, listLogs, logPath, deleteLog, renameLog, trimLogToGameProgress, restoreLogBackup, exportLogForSslLogTools, exportedSslLogPath, importSslLogToolsLog, exportLogAsCsv, exportedCsvLogPath } from "../logs/recorder";
+import { OFFLINE_MODE, RUNTIME_MODE } from "../config/runtime";
+import { listNetworkInterfaces, realInterfaces, resolveLocalIpSync } from "../connection/receiver";
 import { AUTH_REQUIRED, hasValidToken, needsToken } from "./auth";
 import { execFile } from "node:child_process";
 
@@ -61,10 +61,10 @@ function pingOnce(ip: string): Promise<{ reachable: boolean; timeMs: number | nu
     });
   });
 }
-import { TestRunner } from "../testing/testRunner";
-import { KICK_STRENGTH_MAX_MS } from "../control/sender";
-import { analyzeLog, deleteSidecar, metricsCsv } from "../testing/testLog";
-import { listTestRuns, readBaseline, saveBaseline, type Baseline } from "../testing/baseline";
+import { TestRunner } from "../benchmark/testRunner";
+import { KICK_STRENGTH_MAX_MS } from "../controllers/sender";
+import { analyzeLog, deleteSidecar, metricsCsv } from "../benchmark/testLog";
+import { listTestRuns, readBaseline, saveBaseline, type Baseline } from "../benchmark/baseline";
 
 const DIST = WEB_DIST_DIR; // built React app (npm run build:frontend)
 

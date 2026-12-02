@@ -5,8 +5,8 @@
  */
 
 import { Link } from "react-router-dom";
-import { useTelemetry } from "../lib/TelemetryProvider.jsx";
-import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { useTelemetry } from "../context/TelemetryProvider.jsx";
+import { usePageHeader } from "../context/PageHeaderContext.jsx";
 import RobotCard from "../features/robot/RobotCard.jsx";
 import { DEFAULT_THRESHOLDS, DEFAULT_SCALES } from "../lib/defaults.js";
 

@@ -4,18 +4,18 @@
  * the browser. velocity/current become [m1..m4] arrays — convenient for bars.
  */
 
-import { STALE_MS } from "../config";
-import { getSettings, updateSettings, type TeamColor } from "../settings";
-import { listNetworkInterfaces } from "../network/receiver";
+import { STALE_MS } from "../config/constants";
+import { getSettings, updateSettings, type TeamColor } from "../config/settings";
+import { listNetworkInterfaces } from "../connection/receiver";
 import type { Summary } from "../collector";
-import type { Alert } from "../state/types";
-import type { RobotSample, RobotView } from "../state/registry";
-import type { CommandView } from "../state/commandLog";
-import type { FieldSnapshot } from "../state/field";
-import type { GcSnapshot } from "../state/gc";
-import type { RecorderStatus } from "../recording/recorder";
-import type { ReplayStatus } from "../recording/replay";
-import { RUNTIME_MODE, type RuntimeMode } from "../runtime";
+import type { Alert } from "../core/types";
+import type { RobotSample, RobotView } from "../core/registry";
+import type { CommandView } from "../core/commandLog";
+import type { FieldSnapshot } from "../core/field";
+import type { GcSnapshot } from "../core/gc";
+import type { RecorderStatus } from "../logs/recorder";
+import type { ReplayStatus } from "../logs/replay";
+import { RUNTIME_MODE, type RuntimeMode } from "../config/runtime";
 
 export interface RobotJson {
   id: number;

@@ -6,7 +6,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { apiFetch } from "./api.js";
+import { apiFetch } from "../lib/api.js";
 
 const TelemetryContext = createContext(null);
 

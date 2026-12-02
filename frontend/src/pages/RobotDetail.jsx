@@ -7,8 +7,8 @@
 
 import { useState, useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useTelemetry, recentHistory } from "../lib/TelemetryProvider.jsx";
-import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { useTelemetry, recentHistory } from "../context/TelemetryProvider.jsx";
+import { usePageHeader } from "../context/PageHeaderContext.jsx";
 import { RobotPattern } from "../features/field/RobotPattern.jsx";
 import { StatTile } from "../components/StatTile.jsx";
 import { MotorChartCard, buildMetrics } from "../features/robot/MotorChartCard.jsx";

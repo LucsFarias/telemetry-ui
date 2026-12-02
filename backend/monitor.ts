@@ -11,9 +11,9 @@
  * text view — handy for validating the backend without a browser.
  */
 
-import { MULTICAST_GROUP, RECEIVE_PORT } from "./config";
+import { MULTICAST_GROUP, RECEIVE_PORT } from "./config/constants";
 import { Collector } from "./collector";
-import type { RobotView } from "./state/registry";
+import type { RobotView } from "./core/registry";
 
 function f(n: number, d = 2): string {
   return n.toFixed(d);

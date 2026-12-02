@@ -17,7 +17,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { usePageHeader } from "../layout/PageHeaderContext.jsx";
+import { usePageHeader } from "../context/PageHeaderContext.jsx";
 import { apiFetch } from "../lib/api.js";
 
 const POLL_MS = 1000;

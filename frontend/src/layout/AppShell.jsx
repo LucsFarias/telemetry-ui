@@ -9,7 +9,7 @@ import { Outlet } from "react-router-dom";
 import RobotRail from "./RobotRail.jsx";
 import { TopBar } from "./TopBar.jsx";
 import { ReplayBar } from "../features/replay/ReplayBar.jsx";
-import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { useTelemetry } from "../context/TelemetryProvider.jsx";
 
 const BASE_TITLE = "Robot Telemetry Monitor";
 

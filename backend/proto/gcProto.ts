@@ -10,7 +10,7 @@
 
 import path from "node:path";
 import protobuf from "protobufjs";
-import { PROTO_DIR } from "../paths";
+import { PROTO_DIR } from "../config/paths";
 
 export function loadRefereeType(): protobuf.Type {
   const root = new protobuf.Root();

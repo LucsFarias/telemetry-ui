@@ -10,8 +10,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useTelemetry } from "../lib/TelemetryProvider.jsx";
-import { useHeaderState } from "./PageHeaderContext.jsx";
+import { useTelemetry } from "../context/TelemetryProvider.jsx";
+import { useHeaderState } from "../context/PageHeaderContext.jsx";
 import { GameControllerBar } from "./GameControllerBar.jsx";
 import { DEFAULT_THRESHOLDS } from "../lib/defaults.js";
 import { apiFetch, lock, unlock, useAuth } from "../lib/api.js";

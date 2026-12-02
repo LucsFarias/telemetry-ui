@@ -8,26 +8,26 @@
  * re-binds its receivers whenever they change via POST /api/config.
  */
 
-import { loadFeedbackType, loadWrapperMessageType } from "./decode/proto";
-import { loadVisionWrapperType } from "./decode/visionProto";
-import { loadRefereeType } from "./decode/gcProto";
-import { parseFeedback } from "./decode/parser";
-import { evaluateAlerts } from "./state/alerts";
-import { MulticastReceiver, type ReceiverStatus } from "./network/receiver";
-import { RobotRegistry, type RobotSample, type RobotView } from "./state/registry";
-import { CommandLog } from "./state/commandLog";
-import { FieldRegistry, type FieldSnapshot } from "./state/field";
-import { GcRegistry, type GcSnapshot } from "./state/gc";
-import { CommandSender } from "./control/sender";
-import { Recorder, REC_TYPE, logPath } from "./recording/recorder";
-import { ReplayEngine, type ReplayStatus } from "./recording/replay";
-import { ReplayBroadcaster } from "./recording/replayBroadcast";
-import { getSettings, onSettingsChange, networkChanged, type Endpoint } from "./settings";
-import { OFFLINE_MODE } from "./runtime";
-import { STALE_MS } from "./config";
-import { RobotTable } from "./network/robotTable";
-import { PiMonitor } from "./network/piMonitor";
-import { resolveLocalIpSync } from "./network/receiver";
+import { loadFeedbackType, loadWrapperMessageType } from "./proto/proto";
+import { loadVisionWrapperType } from "./proto/visionProto";
+import { loadRefereeType } from "./proto/gcProto";
+import { parseFeedback } from "./proto/parser";
+import { evaluateAlerts } from "./core/alerts";
+import { MulticastReceiver, type ReceiverStatus } from "./connection/receiver";
+import { RobotRegistry, type RobotSample, type RobotView } from "./core/registry";
+import { CommandLog } from "./core/commandLog";
+import { FieldRegistry, type FieldSnapshot } from "./core/field";
+import { GcRegistry, type GcSnapshot } from "./core/gc";
+import { CommandSender } from "./controllers/sender";
+import { Recorder, REC_TYPE, logPath } from "./logs/recorder";
+import { ReplayEngine, type ReplayStatus } from "./logs/replay";
+import { ReplayBroadcaster } from "./logs/replayBroadcast";
+import { getSettings, onSettingsChange, networkChanged, type Endpoint } from "./config/settings";
+import { OFFLINE_MODE } from "./config/runtime";
+import { STALE_MS } from "./config/constants";
+import { RobotTable } from "./connection/robotTable";
+import { PiMonitor } from "./connection/piMonitor";
+import { resolveLocalIpSync } from "./connection/receiver";
 
 /**
  * A Pi counts as "sending" with the same grace as a robot counts as online

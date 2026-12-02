@@ -11,7 +11,7 @@
  */
 
 import type { Collector } from "../collector";
-import { getSettings } from "../settings";
+import { getSettings } from "../config/settings";
 import { writeSidecar, type TestStepRecord } from "./testLog";
 
 const HEARTBEAT_MS = 20;

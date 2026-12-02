@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { TelemetryProvider } from "./lib/TelemetryProvider.jsx";
-import { PageHeaderProvider } from "./layout/PageHeaderContext.jsx";
+import { TelemetryProvider } from "./context/TelemetryProvider.jsx";
+import { PageHeaderProvider } from "./context/PageHeaderContext.jsx";
 import AppShell from "./layout/AppShell.jsx";
 import RobotDetail from "./pages/RobotDetail.jsx";
 import Settings from "./pages/Settings.jsx";

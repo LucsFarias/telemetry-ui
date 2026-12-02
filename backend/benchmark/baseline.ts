@@ -7,7 +7,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { LOGS_DIR, logPath } from "../recording/recorder";
+import { LOGS_DIR, logPath } from "../logs/recorder";
 import { TESTS_DIR, type TestSidecar } from "./testLog";
 
 export const BASELINES_DIR = path.join(LOGS_DIR, "baselines");

@@ -20,8 +20,8 @@ import {
   CONTROL_GROUP,
   CONTROL_PORT,
   HTTP_PORT,
-} from "./config";
-import { realInterfaces } from "./network/receiver";
+} from "./constants";
+import { realInterfaces } from "../connection/receiver";
 
 const SETTINGS_PATH = settingsPath();
 const configuredHttpPort = Number(process.env.TELEMETRY_HTTP_PORT);

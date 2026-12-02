@@ -15,7 +15,7 @@
  * packet (100 Hz) instead of one per 10 Hz push.
  */
 
-import { STALE_MS } from "../config";
+import { STALE_MS } from "../config/constants";
 import type { CommandView } from "./commandLog";
 import type { Alert, RobotSnapshot, RobotState } from "./types";
 

@@ -2,7 +2,7 @@
 import { build } from "esbuild";
 
 await build({
-  entryPoints: ["backend/http/server.ts"],
+  entryPoints: ["backend/api/server.ts"],
   outfile: "build/server.mjs",
   bundle: true,
   platform: "node",

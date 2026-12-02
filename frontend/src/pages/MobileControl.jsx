@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiFetch, unlock, useAuth } from "../lib/api.js";
-import { useTelemetry } from "../lib/TelemetryProvider.jsx";
+import { useTelemetry } from "../context/TelemetryProvider.jsx";
 import { DEFAULT_THRESHOLDS, robotName } from "../lib/defaults.js";
 
 const POST_HZ = 20;
