@@ -18,8 +18,7 @@ Live browser dashboard for RoboCIn SSL: robot feedback, SSL-Vision and the Game 
 ```bash
 cd telemetry-ui
 npm install
-npm run install:web
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173 (backend on :8080)
 ```
 
 No robots? Send fake data (needs `pip install -r tools/requirements.txt`):
@@ -30,7 +29,30 @@ python tools/fake_vision.py --robots 6 --hz 30
 python tools/fake_gc.py --hz 2
 ```
 
-`npm run serve` runs API + built UI in one process on http://localhost:8080.
+To run API + UI in one process, as in production, on http://localhost:8080:
+
+```bash
+npm run build      # frontend/dist + build/server.mjs
+npm start
+```
+
+## Project layout
+
+| Path | What |
+|---|---|
+| `backend/` | Node/TypeScript server: multicast receivers, decoding, state, recording, HTTP API |
+| `frontend/` | React UI (Vite) |
+| `proto/` | Protobuf definitions |
+| `scripts/` | Build and start-up scripts |
+| `tools/` | Python fake data emitters |
+
+| Script | Does |
+|---|---|
+| `npm run dev` | Backend (watch) + Vite dev server |
+| `npm run build` | Builds the frontend and bundles the backend |
+| `npm start` | Runs the bundled server (`build/server.mjs`) |
+| `npm run serve` | Runs the backend from source with `tsx`, serving `frontend/dist` |
+| `npm run typecheck` | Type-checks the backend |
 
 ## Pages
 
@@ -58,7 +80,7 @@ docker compose -f compose.live.yml up -d --build
 **Windows** (Docker Desktop does not pass multicast, so run Node directly):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File telemetry-ui\scripts\start-live.ps1
+powershell -ExecutionPolicy Bypass -File scripts\start-live.ps1
 ```
 
 Mark the team Wi-Fi as a **Private** network, or other devices cannot connect.
