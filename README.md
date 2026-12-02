@@ -40,6 +40,7 @@ npm start
 
 | Path | What |
 |---|---|
+| `electron/` | Desktop app: splash, starts the bundled server, update window |
 | `backend/` | Node/TypeScript server (entry point: `backend/api/server.ts`) |
 | `backend/api/` | HTTP API, SSE stream, auth, JSON serialization |
 | `backend/benchmark/` | Movement tests: runner, metrics, baselines |
@@ -67,6 +68,21 @@ npm start
 | `npm start` | Runs the bundled server (`build/server.mjs`) |
 | `npm run serve` | Runs the backend from source with `tsx`, serving `frontend/dist` |
 | `npm run typecheck` | Type-checks the backend |
+| `npm run desktop` | Builds and opens the desktop app (Electron) |
+| `npm run dist:win` | Builds the Windows installer into `release/` |
+
+## Desktop app (Windows)
+
+Teammates who only use the telemetry install `RoboCIn-Telemetry-Setup-x.y.z.exe` from the [Releases](https://github.com/LucsFarias/telemetry-ui/releases) page: no Node, npm or clone needed. The app opens a splash while the server starts, keeps settings and logs in `%APPDATA%\RoboCIn Telemetry` and, when a newer release is published, shows its notes and offers to update.
+
+To release a version:
+
+1. Bump `version` in `package.json` and commit.
+2. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`.
+3. The **Release desktop app** workflow builds the installer and uploads it to a draft release.
+4. Write the release notes on that draft and publish it. Installed apps pick it up on their next start.
+
+The installer is not code-signed, so Windows SmartScreen warns on first install (**More info → Run anyway**).
 
 ## Pages
 

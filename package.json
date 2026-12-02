@@ -1,9 +1,16 @@
 {
   "name": "telemetry-ui",
+  "productName": "RoboCIn Telemetry",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "description": "RoboCIn SSL telemetry: Node backend + React frontend.",
+  "author": "RoboCIn",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LucsFarias/telemetry-ui.git"
+  },
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:backend": "tsx watch backend/api/server.ts",
@@ -14,15 +21,21 @@
     "typecheck": "tsc --noEmit",
     "serve": "tsx backend/api/server.ts",
     "start": "node build/server.mjs",
-    "monitor": "tsx backend/monitor.ts"
+    "monitor": "tsx backend/monitor.ts",
+    "desktop": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "release:win": "npm run build && electron-builder --win --publish always"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "protobufjs": "^7.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@vitejs/plugin-react": "^4.7.0",
     "concurrently": "^9.1.0",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "plotly.js-basic-dist-min": "^3.6.0",
     "react": "^18.3.1",
@@ -31,5 +44,57 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.4.3"
+  },
+  "build": {
+    "appId": "br.ufpe.cin.robocin.telemetry",
+    "productName": "RoboCIn Telemetry",
+    "directories": {
+      "output": "release",
+      "buildResources": "electron/assets"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build",
+        "to": "build",
+        "filter": [
+          "server.mjs"
+        ]
+      },
+      {
+        "from": "proto",
+        "to": "proto"
+      },
+      {
+        "from": "frontend/dist",
+        "to": "frontend/dist"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "electron/assets/icon.ico",
+      "artifactName": "RoboCIn-Telemetry-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "RoboCIn Telemetry"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "LucsFarias",
+        "repo": "telemetry-ui",
+        "releaseType": "draft"
+      }
+    ]
   }
 }

@@ -4,6 +4,9 @@ FROM node:22-alpine AS build
 
 WORKDIR /app
 
+# The Electron binary is only for the desktop app; the image never runs it.
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
+
 COPY package.json package-lock.json ./
 RUN npm ci
 
