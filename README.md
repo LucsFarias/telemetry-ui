@@ -113,7 +113,3 @@ Put `.rlog` files in `logs/recordings/` or upload official logs with **Import SS
 
 > [!WARNING]
 > The offline analyzer has no authentication. Expose it only on a trusted network or behind a VPN/proxy.
-
-## More
-
-Architecture, log format, replay internals, API, environment variables and contributing rules: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
