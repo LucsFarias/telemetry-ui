@@ -9,6 +9,7 @@
     "resolveJsonModule": true,
     "noUnusedLocals": true,
     "types": ["node"],
+    "rootDir": "backend",
     "outDir": "dist"
   },
   "include": ["backend"]
