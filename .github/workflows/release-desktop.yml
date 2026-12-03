@@ -1,7 +1,8 @@
 # Builds the Windows installer and the Linux AppImage/.deb and uploads them to
-# a draft GitHub Release. Write the release notes on that draft and publish it:
-# installed apps only see published releases, and show its notes in the update
-# window.
+# a draft GitHub Release. When every job is green, write the release notes on
+# that draft and publish it: installed apps only see published releases, and
+# show its notes in the update window. Publishing earlier makes apps find a
+# release with no files yet.
 name: Release desktop app
 
 on:
@@ -38,9 +39,9 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            script: release:win
+            script: dist:win
           - os: ubuntu-latest
-            script: release:linux
+            script: dist:linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -62,5 +63,20 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run ${{ matrix.script }}
+
+      # gh, not electron-builder, uploads: electron-builder silently skips a
+      # release that was published before the build finished.
+      - name: Upload to the release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          files=(release/RoboCIn-Telemetry-* release/latest*.yml)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::no build output in release/"
+            exit 1
+          fi
+          printf '%s\n' "${files[@]}"
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber

@@ -162,10 +162,23 @@ function createMainWindow() {
 
 // ---------- updates ----------
 
+/** Update checks fail silently on screen, so they leave a trail in logs/updater.log. */
+function updaterLogger() {
+  const file = path.join(app.getPath("userData"), "logs", "updater.log");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const write = (level) => (msg) => {
+    try {
+      fs.appendFileSync(file, `${new Date().toISOString()} ${level} ${msg instanceof Error ? msg.stack : msg}\n`);
+    } catch { /* logging must never break the app */ }
+  };
+  return { info: write("info"), warn: write("warn"), error: write("error"), debug: () => {} };
+}
+
 function setupUpdater() {
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.logger = null;
+  autoUpdater.logger = updaterLogger();
+  autoUpdater.logger.info(`app ${app.getVersion()} starting`);
   // Lets a test point the app at a local folder instead of GitHub Releases.
   if (process.env.TELEMETRY_UPDATE_URL) {
     autoUpdater.setFeedURL({ provider: "generic", url: process.env.TELEMETRY_UPDATE_URL });
@@ -188,12 +201,11 @@ async function checkForUpdate() {
   if (!canCheck) return null;
   if (!app.isPackaged) autoUpdater.forceDevUpdateConfig = true;
   try {
-    const check = autoUpdater.checkForUpdates();
-    const timeout = new Promise((r) => setTimeout(() => r(null), UPDATE_CHECK_TIMEOUT_MS));
-    const result = await Promise.race([check, timeout]);
+    const result = await autoUpdater.checkForUpdates();
     return result?.isUpdateAvailable ? result.updateInfo : null;
-  } catch {
-    return null; // offline, GitHub unreachable, no release yet: just start
+  } catch (e) {
+    autoUpdater.logger.error(e); // offline, GitHub unreachable, release without files: just start
+    return null;
   }
 }
 
@@ -264,8 +276,12 @@ async function start() {
     return; // backendDied already reported it
   }
 
+  // Wait a little for the check so the update shows right away, but never hold
+  // the app on a slow network: a late answer still opens the update window.
   progress(75, "Verificando atualizações…");
-  const update = await updateCheck;
+  const late = Symbol("late");
+  const timeout = new Promise((r) => setTimeout(() => r(late), UPDATE_CHECK_TIMEOUT_MS));
+  const update = await Promise.race([updateCheck, timeout]);
 
   progress(90, "Abrindo interface…");
   await createMainWindow();
@@ -274,7 +290,12 @@ async function start() {
   mainWindow.show();
   splash?.close();
 
-  if (update) showUpdateWindow(update);
+  if (update === late) {
+    autoUpdater.logger.info("update check still running after the splash; will show its answer when it comes");
+    updateCheck.then((info) => { if (info && mainWindow) showUpdateWindow(info); });
+  } else if (update) {
+    showUpdateWindow(update);
+  }
 }
 
 app.on("before-quit", () => {

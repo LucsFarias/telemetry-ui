@@ -25,9 +25,7 @@
     "monitor": "tsx backend/monitor.ts",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --publish never",
-    "release:win": "npm run build && electron-builder --win --publish always",
-    "dist:linux": "npm run build && electron-builder --linux --publish never",
-    "release:linux": "npm run build && electron-builder --linux --publish always"
+    "dist:linux": "npm run build && electron-builder --linux --publish never"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
