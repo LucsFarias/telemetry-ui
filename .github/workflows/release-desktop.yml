@@ -1,6 +1,7 @@
-# Builds the Windows installer and uploads it to a draft GitHub Release.
-# Write the release notes on that draft and publish it: installed apps only
-# see published releases, and show its notes in the update window.
+# Builds the Windows installer and the Linux AppImage/.deb and uploads them to
+# a draft GitHub Release. Write the release notes on that draft and publish it:
+# installed apps only see published releases, and show its notes in the update
+# window.
 name: Release desktop app
 
 on:
@@ -11,8 +12,15 @@ permissions:
   contents: write
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            script: release:win
+          - os: ubuntu-latest
+            script: release:linux
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,6 +40,6 @@ jobs:
 
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run release:win
+      - run: npm run ${{ matrix.script }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -70,16 +70,22 @@ npm start
 | `npm run typecheck` | Type-checks the backend |
 | `npm run desktop` | Builds and opens the desktop app (Electron) |
 | `npm run dist:win` | Builds the Windows installer into `release/` |
+| `npm run dist:linux` | Builds the AppImage and `.deb` into `release/` (run on Linux) |
 
-## Desktop app (Windows)
+## Desktop app
 
-Teammates who only use the telemetry install `RoboCIn-Telemetry-Setup-x.y.z.exe` from the [Releases](https://github.com/LucsFarias/telemetry-ui/releases) page: no Node, npm or clone needed. The app opens a splash while the server starts, keeps settings and logs in `%APPDATA%\RoboCIn Telemetry` and, when a newer release is published, shows its notes and offers to update.
+Teammates who only use the telemetry download it from the [Releases](https://github.com/LucsFarias/telemetry-ui/releases) page: no Node, npm or clone needed.
+
+- **Windows:** `RoboCIn-Telemetry-Setup-x.y.z.exe`, an installer.
+- **Linux:** `RoboCIn-Telemetry-x.y.z-x86_64.AppImage` (make it executable and run it; Ubuntu 22.04+ needs `sudo apt install libfuse2`, or `libfuse2t64` on 24.04) or the `.deb`.
+
+The app opens a splash while the server starts, keeps settings and logs in its data folder and, when a newer release is published, shows its notes and offers to update (with the `.deb`, Linux asks for the admin password to install it).
 
 To release a version:
 
 1. Bump `version` in `package.json` and commit.
 2. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`.
-3. The **Release desktop app** workflow builds the installer and uploads it to a draft release.
+3. The **Release desktop app** workflow builds the Windows and Linux packages and uploads them to a draft release.
 4. Write the release notes on that draft and publish it. Installed apps pick it up on their next start.
 
 The installer is not code-signed, so Windows SmartScreen warns on first install (**More info → Run anyway**).
@@ -97,21 +103,9 @@ The installer is not code-signed, so Windows SmartScreen warns on first install 
 
 ## Match day
 
-One machine runs telemetry-ui; everyone else opens `http://<host-ip>:8080` (the address is printed at start and shown in the top bar). The host needs the field cable and the robot Wi-Fi; pick each interface in **Settings → Network**.
+One machine runs the desktop app (see [Desktop app](#desktop-app)); everyone else opens `http://<host-ip>:8080` (the address is shown in the top bar under **SHARE**). The host needs the field cable and the robot Wi-Fi; pick each interface in **Settings → Network**.
 
-First, copy `.env.example` to `.env` and set `TELEMETRY_TOKEN` (the team password).
-
-**Linux (Docker):**
-
-```bash
-docker compose -f compose.live.yml up -d --build
-```
-
-**Windows** (Docker Desktop does not pass multicast, so run Node directly):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\start-live.ps1
-```
+To set the team password, put `TELEMETRY_TOKEN=...` in a `.env` file in the app's data folder (`%APPDATA%\RoboCIn Telemetry` on Windows, `~/.config/RoboCIn Telemetry` on Linux) and restart the app.
 
 Mark the team Wi-Fi as a **Private** network, or other devices cannot connect.
 

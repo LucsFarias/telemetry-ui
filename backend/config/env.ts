@@ -1,8 +1,8 @@
 /**
  * env.ts
  * Loads .env (git-ignored) into process.env before any module
- * reads it, so `npm start` / `npm run dev` see TELEMETRY_TOKEN and
- * TELEMETRY_UI_PORT like start-live.ps1 and compose.live.yml do.
+ * reads it, so `npm start`, `npm run dev` and the desktop app see
+ * TELEMETRY_TOKEN.
  * Variables already set in the environment win (process.loadEnvFile does not
  * override them). Import this first in entry points.
  */

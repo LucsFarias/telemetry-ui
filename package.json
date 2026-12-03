@@ -11,6 +11,7 @@
     "url": "https://github.com/LucsFarias/telemetry-ui.git"
   },
   "main": "electron/main.cjs",
+  "desktopName": "telemetry-ui.desktop",
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:backend": "tsx watch backend/api/server.ts",
@@ -24,7 +25,9 @@
     "monitor": "tsx backend/monitor.ts",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --publish never",
-    "release:win": "npm run build && electron-builder --win --publish always"
+    "release:win": "npm run build && electron-builder --win --publish always",
+    "dist:linux": "npm run build && electron-builder --linux --publish never",
+    "release:linux": "npm run build && electron-builder --linux --publish always"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
@@ -87,6 +90,20 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "RoboCIn Telemetry"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "electron/assets/icon.png",
+      "category": "Development",
+      "artifactName": "RoboCIn-Telemetry-${version}-${arch}.${ext}",
+      "synopsis": "RoboCIn SSL telemetry",
+      "syncDesktopName": true
+    },
+    "deb": {
+      "maintainer": "RoboCIn"
     },
     "publish": [
       {
