@@ -30,8 +30,7 @@
     "release:linux": "npm run build && electron-builder --linux --publish always"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11",
-    "protobufjs": "^7.4.0"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -41,6 +40,7 @@
     "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "plotly.js-basic-dist-min": "^3.6.0",
+    "protobufjs": "^7.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.7",
@@ -55,6 +55,11 @@
       "output": "release",
       "buildResources": "electron/assets"
     },
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US",
+      "pt-BR"
+    ],
     "files": [
       "electron/**/*",
       "package.json"
