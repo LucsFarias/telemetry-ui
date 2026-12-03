@@ -83,9 +83,9 @@ The app opens a splash while the server starts, keeps settings and logs in its d
 
 To release a version:
 
-1. Bump `version` in `package.json` and commit.
-2. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`.
-3. The **Release desktop app** workflow builds the Windows and Linux packages and uploads them to a draft release.
+1. `npm version 0.1.0` (or `0.1.0-beta.1` for a beta): sets the version, commits and tags `v0.1.0`.
+2. `git push --follow-tags`: pushes the commit and the tag.
+3. The **Release desktop app** workflow builds the Windows and Linux packages and uploads them to a draft release. Wait until it is green.
 4. Write the release notes on that draft and publish it. Installed apps pick it up on their next start.
 
 The installer is not code-signed, so Windows SmartScreen warns on first install (**More info → Run anyway**).
