@@ -1,7 +1,7 @@
 {
   "name": "telemetry-ui",
   "productName": "RoboCIn Telemetry",
-  "version": "0.0.1",
+  "version": "0.1.0-beta.1",
   "private": true,
   "type": "module",
   "description": "RoboCIn SSL telemetry: Node backend + React frontend.",
