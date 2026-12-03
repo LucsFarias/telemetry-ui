@@ -69,7 +69,11 @@ export default function RobotRail() {
         })}
       </div>
 
-      <NavLink to="/settings" className="rail-settings" title="Settings">
+      <NavLink
+        to="/settings"
+        className="rail-settings"
+        title={config?.appVersion ? `Settings · v${config.appVersion}` : "Settings"}
+      >
         ⚙
       </NavLink>
     </nav>

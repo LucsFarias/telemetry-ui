@@ -37,6 +37,12 @@ export const VISION_STALE_MS = 3000;
 // UI does not blink offline on missed bursts; true dropouts still show offline.
 export const STALE_MS = 7000;
 
+// Version shown in Settings: build-backend.mjs writes package.json's version in
+// (the one the desktop installer carries); `npm run dev`/`serve` read it from npm.
+declare const __APP_VERSION__: string | undefined;
+export const APP_VERSION: string =
+  (typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : process.env.npm_package_version) ?? "dev";
+
 // http / streaming
 export const HTTP_PORT = 8080;
 export const PUSH_HZ = 10; // SSE snapshots pushed per second

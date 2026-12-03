@@ -1236,6 +1236,16 @@ body {
   color: var(--muted);
   font-size: 10px;
 }
+.settings-version {
+  align-self: flex-start;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
 .settings-layout {
   display: grid;
   grid-template-columns: minmax(0, 2.2fr) minmax(260px, 0.9fr);

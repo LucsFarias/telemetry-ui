@@ -4,7 +4,7 @@
  * the browser. velocity/current become [m1..m4] arrays — convenient for bars.
  */
 
-import { STALE_MS } from "../config/constants";
+import { APP_VERSION, STALE_MS } from "../config/constants";
 import { getSettings, updateSettings, type TeamColor } from "../config/settings";
 import { listNetworkInterfaces } from "../connection/receiver";
 import type { Summary } from "../collector";
@@ -208,6 +208,7 @@ function serializeField(f: FieldSnapshot): FieldSnapshot {
 export function serializeConfig() {
   const s = getSettings();
   return {
+    appVersion: APP_VERSION,
     thresholds: s.thresholds,
     scales: s.scales,
     maxRobots: s.maxRobots,

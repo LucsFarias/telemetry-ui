@@ -207,6 +207,7 @@ export default function Settings() {
         <div>
           <span className="settings-action-title">Configuration</span>
           <span className="settings-action-sub">Network changes apply live after saving.</span>
+          {config?.appVersion ? <span className="settings-version">Version {config.appVersion}</span> : null}
         </div>
         <button className="btn primary" onClick={save}>
           Save settings
